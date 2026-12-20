@@ -1,0 +1,298 @@
+{
+  "schemaVersion": "1.2.0",
+  "id": "coupling-martin",
+  "title": "Afferent and efferent coupling, instability, abstractness and distance on four modules",
+  "covers": [
+    "ca",
+    "ce",
+    "instability",
+    "abstractness",
+    "distance",
+    "cbo",
+    "dit"
+  ],
+  "languages": [
+    "csharp",
+    "go",
+    "typescript",
+    "javascript",
+    "python",
+    "java",
+    "kotlin",
+    "ruby"
+  ],
+  "parity": [
+    {
+      "metric": "ca",
+      "scope": "module",
+      "entities": {
+        "csharp": "Shop.Domain",
+        "go": "shop/domain",
+        "typescript": "domain",
+        "javascript": "domain",
+        "python": "domain",
+        "java": "shop.domain",
+        "kotlin": "shop.domain",
+        "ruby": "Shop::Domain"
+      }
+    },
+    {
+      "metric": "ce",
+      "scope": "module",
+      "entities": {
+        "csharp": "Shop.Domain",
+        "go": "shop/domain",
+        "typescript": "domain",
+        "javascript": "domain",
+        "python": "domain",
+        "java": "shop.domain",
+        "kotlin": "shop.domain",
+        "ruby": "Shop::Domain"
+      }
+    },
+    {
+      "metric": "instability",
+      "scope": "module",
+      "entities": {
+        "csharp": "Shop.Domain",
+        "go": "shop/domain",
+        "typescript": "domain",
+        "javascript": "domain",
+        "python": "domain",
+        "java": "shop.domain",
+        "kotlin": "shop.domain",
+        "ruby": "Shop::Domain"
+      }
+    },
+    {
+      "metric": "abstractness",
+      "scope": "module",
+      "entities": {
+        "csharp": "Shop.Domain",
+        "go": "shop/domain",
+        "typescript": "domain",
+        "python": "domain",
+        "java": "shop.domain",
+        "kotlin": "shop.domain",
+        "ruby": "Shop::Domain"
+      }
+    },
+    {
+      "metric": "distance",
+      "scope": "module",
+      "entities": {
+        "csharp": "Shop.Domain",
+        "go": "shop/domain",
+        "typescript": "domain",
+        "python": "domain",
+        "java": "shop.domain",
+        "kotlin": "shop.domain",
+        "ruby": "Shop::Domain"
+      }
+    },
+    {
+      "metric": "ca",
+      "scope": "module",
+      "entities": {
+        "csharp": "Shop.Infra",
+        "go": "shop/infra",
+        "typescript": "infra",
+        "javascript": "infra",
+        "python": "infra",
+        "java": "shop.infra",
+        "kotlin": "shop.infra",
+        "ruby": "Shop::Infra"
+      }
+    },
+    {
+      "metric": "ce",
+      "scope": "module",
+      "entities": {
+        "csharp": "Shop.Infra",
+        "go": "shop/infra",
+        "typescript": "infra",
+        "javascript": "infra",
+        "python": "infra",
+        "java": "shop.infra",
+        "kotlin": "shop.infra",
+        "ruby": "Shop::Infra"
+      }
+    },
+    {
+      "metric": "instability",
+      "scope": "module",
+      "entities": {
+        "csharp": "Shop.Infra",
+        "go": "shop/infra",
+        "typescript": "infra",
+        "javascript": "infra",
+        "python": "infra",
+        "java": "shop.infra",
+        "kotlin": "shop.infra",
+        "ruby": "Shop::Infra"
+      }
+    },
+    {
+      "metric": "abstractness",
+      "scope": "module",
+      "entities": {
+        "csharp": "Shop.Infra",
+        "go": "shop/infra",
+        "typescript": "infra",
+        "python": "infra",
+        "java": "shop.infra",
+        "kotlin": "shop.infra",
+        "ruby": "Shop::Infra"
+      }
+    },
+    {
+      "metric": "distance",
+      "scope": "module",
+      "entities": {
+        "csharp": "Shop.Infra",
+        "go": "shop/infra",
+        "typescript": "infra",
+        "python": "infra",
+        "java": "shop.infra",
+        "kotlin": "shop.infra",
+        "ruby": "Shop::Infra"
+      }
+    },
+    {
+      "metric": "ca",
+      "scope": "module",
+      "entities": {
+        "csharp": "Shop.Services",
+        "go": "shop/services",
+        "typescript": "services",
+        "javascript": "services",
+        "python": "services",
+        "java": "shop.services",
+        "kotlin": "shop.services",
+        "ruby": "Shop::Services"
+      }
+    },
+    {
+      "metric": "ce",
+      "scope": "module",
+      "entities": {
+        "csharp": "Shop.Services",
+        "go": "shop/services",
+        "typescript": "services",
+        "javascript": "services",
+        "python": "services",
+        "java": "shop.services",
+        "kotlin": "shop.services",
+        "ruby": "Shop::Services"
+      }
+    },
+    {
+      "metric": "instability",
+      "scope": "module",
+      "entities": {
+        "csharp": "Shop.Services",
+        "go": "shop/services",
+        "typescript": "services",
+        "javascript": "services",
+        "python": "services",
+        "java": "shop.services",
+        "kotlin": "shop.services",
+        "ruby": "Shop::Services"
+      }
+    },
+    {
+      "metric": "abstractness",
+      "scope": "module",
+      "entities": {
+        "csharp": "Shop.Services",
+        "go": "shop/services",
+        "typescript": "services",
+        "python": "services",
+        "java": "shop.services",
+        "kotlin": "shop.services",
+        "ruby": "Shop::Services"
+      }
+    },
+    {
+      "metric": "distance",
+      "scope": "module",
+      "entities": {
+        "csharp": "Shop.Services",
+        "go": "shop/services",
+        "typescript": "services",
+        "python": "services",
+        "java": "shop.services",
+        "kotlin": "shop.services",
+        "ruby": "Shop::Services"
+      }
+    },
+    {
+      "metric": "ca",
+      "scope": "module",
+      "entities": {
+        "csharp": "Shop.App",
+        "go": "shop/app",
+        "typescript": "app",
+        "javascript": "app",
+        "python": "app",
+        "java": "shop.app",
+        "kotlin": "shop.app",
+        "ruby": "Shop::App"
+      }
+    },
+    {
+      "metric": "ce",
+      "scope": "module",
+      "entities": {
+        "csharp": "Shop.App",
+        "go": "shop/app",
+        "typescript": "app",
+        "javascript": "app",
+        "python": "app",
+        "java": "shop.app",
+        "kotlin": "shop.app",
+        "ruby": "Shop::App"
+      }
+    },
+    {
+      "metric": "instability",
+      "scope": "module",
+      "entities": {
+        "csharp": "Shop.App",
+        "go": "shop/app",
+        "typescript": "app",
+        "javascript": "app",
+        "python": "app",
+        "java": "shop.app",
+        "kotlin": "shop.app",
+        "ruby": "Shop::App"
+      }
+    },
+    {
+      "metric": "abstractness",
+      "scope": "module",
+      "entities": {
+        "csharp": "Shop.App",
+        "go": "shop/app",
+        "typescript": "app",
+        "python": "app",
+        "java": "shop.app",
+        "kotlin": "shop.app",
+        "ruby": "Shop::App"
+      }
+    },
+    {
+      "metric": "distance",
+      "scope": "module",
+      "entities": {
+        "csharp": "Shop.App",
+        "go": "shop/app",
+        "typescript": "app",
+        "python": "app",
+        "java": "shop.app",
+        "kotlin": "shop.app",
+        "ruby": "Shop::App"
+      }
+    }
+  ]
+}

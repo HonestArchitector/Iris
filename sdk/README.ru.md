@@ -1,0 +1,233 @@
+# `iris` (`iris-cli` / `iris-cli`) и `@aine/iris-sdk` — Zero-SDK CLI и опциональный SDK
+
+[English](README.md) · **Русский**
+
+Платформонезависимый CLI и опциональный SDK для **Iris** *(экосистема All In Eye, ранее Nomos; D-078, D-079)* — команды `iris`, `iris-cli` (и обратно совместимые алиасы `iris-cli`, `nomos`) для экспорта [`nomos-facts.schema.json`](contracts/nomos-facts.schema.json) (`1.0.0`) и публикации архитектурных снапшотов сервисов в **[All In Eye (AINE)](https://github.com/HonestArchitector/All-In-Eye)** из любого репозитория или CI/CD-пайплайна (GitHub Actions, GitLab CI, Jenkins, Azure DevOps) — **без единой зависимости в runtime-коде сервиса**, без IDE и строго без субъективных оценок и вердиктов (D-021).
+
+> **Сначала Zero-SDK:** в CI/CD запускайте автономный `iris` / `iris-cli` (через `npx` или Docker) — ваш сервис не импортирует ни одной библиотеки. Программный API `@aine/iris-sdk` ниже полностью опционален и нужен только командам, которые хотят писать архитектурные тесты прямо на TypeScript/Node.
+
+Поддерживаемые языки из коробки (через нативные анализаторы Iris): **Go, C#, TypeScript, JavaScript, Python, Java, Kotlin, Ruby**, а также точка расширения `LanguageAdapter` для дополнительных языков (например, Rust).
+
+---
+
+## Быстрый старт (Zero-SDK CLI)
+
+### 1. Просканировать сервис и записать `facts.json`
+```bash
+npx -y @aine/iris-sdk scan ./src --out facts.json --download-packs
+```
+(Либо через глобальный бинарник / Docker: `iris scan ./src --out facts.json --download-packs`.)
+
+### 2. Проверить `facts.json` по JSON Schema `nomos-facts.schema.json` (`1.0.0`)
+```bash
+npx -y @aine/iris-sdk validate facts.json
+```
+
+### 3. Просканировать и опубликовать в All In Eye (AINE) одной командой
+```bash
+npx -y @aine/iris-sdk scan ./src \
+  --upload \
+  --aine-url https://aine.internal \
+  --service svc:orders \
+  --version v1.4.2 \
+  --workspace production \
+  --token "$AINE_TOKEN" \
+  --download-packs \
+  --snapshot-release
+```
+
+Добавьте `--out facts.json`, если хотите также сохранить JSON-артефакт на диск рядом с загрузкой. Без `--out` флаг `--upload` не оставляет временных файлов.
+
+В выводе печатаются готовые deep-link URL для PR-комментариев и логов CI:
+- `https://aine.internal/?workspace=production&service=svc%3Aorders&view=architecture`
+- `https://aine.internal/?workspace=production&focus=svc%3Aorders`
+
+> **Обратная совместимость:** прежние флаги, имена конфигов и переменные окружения (`--atlas-url`, `ATLAS_URL`, `ATLAS_TOKEN`, `ATLAS_WORKSPACE`, `NOMOS_ATLAS_*`, `iris.aine.json`, `nomos.atlas.json`) продолжают работать как алиасы (`ATLAS_*` выводят однократное предупреждение в `stderr`, оставляя `stdout` чистым для `--json`).
+
+---
+
+## Команды и параметры CLI
+
+### Команды
+
+| Команда | Описание |
+|---|---|
+| `iris scan [dir]` | Проанализировать сервис в Zero-SDK режиме, записать `facts.json` (`--out`) и/или отправить `--upload` в All In Eye (AINE). |
+| `iris export [dir]` | Проанализировать сервис и записать `nomos-facts.schema.json` (`1.0.0`) в `--out` (по умолчанию `facts.json`, либо `-` для stdout). |
+| `iris publish` | Проанализировать (или загрузить `--facts`) и опубликовать снапшот(ы) в All In Eye (AINE). |
+| `iris snapshot` | Зафиксировать релизный снапшот топологии в All In Eye (AINE) (`POST /api/snapshots` с `--label`). |
+| `iris validate <file>` | Проверить файл `facts.json` по схеме `nomos-facts.schema.json` (`1.0.0`). |
+| `iris mcp` | Запустить автономный zero-dependency MCP-сервер поверх stdio (без VS Code). |
+
+### Основные флаги и переменные окружения
+
+| Флаг | Переменная окружения | Описание |
+|---|---|---|
+| `--root <папка>` | — | Корень сервиса (по умолчанию `.` или позиционный `[dir]`). |
+| `--config <файл>` | — | Путь к `iris.aine.json` (fallback: `iris.aine.json`, `nomos.atlas.json`). |
+| `--workspace-config <файл>` | — | Необязательный путь к `iris.json`. |
+| `--language <язык>` | — | Явно указать основной язык (`go`, `csharp`, `typescript`, `java`, `python`, `kotlin`, `ruby`, `javascript`). |
+| `--analyzers-dir <папка>` | — | Локальная папка с `analyzers.json`, распакованными пакетами или `.vsix` (offline / Air-Gapped). |
+| `--download-packs` | — | Скачивать недостающие языковые пакеты из GitHub Releases. |
+| `--release <тег>` | — | Тег релиза GitHub для `--download-packs` (по умолчанию `latest`). |
+| `--cache-dir <папка>` | — | Папка кэша для скачанных языковых пакетов. |
+| `--no-types` | — | Не включать `types` и `typeEdges` в экспортируемый `facts.json`. |
+| `--no-bindings` | — | Отключить статический сканер `resourceBindings`. |
+| `--aine-url <url>` | `AINE_URL` | Базовый URL All In Eye (AINE) (deprecated: `--atlas-url`, `ATLAS_URL`, `NOMOS_ATLAS_URL`). |
+| `--service <id>` | `IRIS_SERVICE_ID` / `IRIS_SERVICE_ID` | Идентификатор целевого сервиса. |
+| `--version <ver>` | — | Версия сервиса / git SHA (по умолчанию `latest`). |
+| `--workspace <ws>` | `AINE_WORKSPACE` | Multi-tenant workspace ID для Enterprise (`X-Atlas-Workspace`). |
+| `--token <token>` | `AINE_TOKEN` | Bearer / API-токен (`Authorization: Bearer ...` + `X-Atlas-Token`). |
+| `--snapshot-release` | — | Дополнительно вызвать `POST /api/snapshots` с `{ "label": "<version>" }`. |
+| `--dry-run` | — | Проанализировать и провалидировать без отправки HTTP-запросов. |
+| `--json` | — | Вывести машиночитаемую сводку в формате JSON в `stdout`. |
+
+---
+
+## Конфигурация (`iris.aine.json`)
+
+Порядок поиска по умолчанию: `iris.aine.json` → `iris.aine.json` → `nomos.atlas.json`.
+
+### Репозиторий одного сервиса
+```json
+{
+  "aineUrl": "https://aine.internal",
+  "workspace": "production",
+  "serviceId": "svc:orders",
+  "includeTypes": true,
+  "layerRules": {
+    "internal/grpc*": "api",
+    "pkg/postgres*": "infrastructure"
+  },
+  "resourceBindings": [
+    {
+      "resourceName": "orders.created",
+      "moduleId": "internal/kafka",
+      "filePath": "internal/kafka/producer.go:42",
+      "symbol": "PublishOrderCreated",
+      "operation": "publish"
+    }
+  ]
+}
+```
+
+### Монорепозиторий (несколько сервисов)
+```json
+{
+  "aineUrl": "https://aine.internal",
+  "workspace": "production",
+  "services": [
+    { "id": "svc:orders", "root": "services/orders", "language": "go" },
+    { "id": "svc:billing", "root": "services/billing", "language": "csharp" }
+  ]
+}
+```
+Команда `iris scan --upload --version v2.0.0 --snapshot-release` (или `iris publish --version v2.0.0 --snapshot-release`) проанализирует и опубликует каждый сервис из `services[]` и создаст единый релизный снапшот топологии (`POST /api/snapshots`).
+
+---
+
+## Автономный MCP-сервер (без VS Code)
+
+Запустите `iris mcp` в **Claude Code, Cursor, Windsurf, Zed или Neovim**, чтобы дать любому ИИ-ассистенту детерминированный архитектурный контекст (0 Score, 0 внешних зависимостей). Хорошо сочетается с `aine-mcp` из All In Eye (AINE):
+
+```json
+{
+  "mcpServers": {
+    "iris": {
+      "command": "npx",
+      "args": ["-y", "@aine/iris-sdk", "mcp", "--root", ".", "--download-packs"]
+    }
+  }
+}
+```
+
+Либо поверх заранее собранного `facts.json`:
+```json
+{
+  "mcpServers": {
+    "iris": {
+      "command": "npx",
+      "args": ["-y", "@aine/iris-sdk", "mcp", "--facts", "facts.json"]
+    }
+  }
+}
+```
+
+Доступные инструменты (строго факты, без вердиктов):
+- `iris_overview` — язык, распределение по слоям, число модулей/связей/типов/привязок и циклов.
+- `iris_modules` — модули с фильтрацией по `layer` или `query` и счётчиками входящих/исходящих связей.
+- `iris_dependencies` — входящие/исходящие связи и транзитивный `blastRadius` для выбранного модуля.
+- `iris_cycles` — все циклы зависимостей модулей (SCC Тарьяна).
+- `iris_types` — типы и `typeEdges` с фильтрацией по `moduleId` или `query`.
+- `iris_resource_bindings` — привязки Kafka/RabbitMQ/SQL/Redis к модулям, файлам и символам.
+- `iris_refresh` — перезапустить анализ или перечитать `facts.json` после правок.
+
+---
+
+## Примеры CI/CD и закрытого контура (Docker)
+
+### GitHub Actions
+```yaml
+- name: Scan & publish architecture facts to All In Eye (AINE)
+  env:
+    AINE_URL: ${{ secrets.AINE_URL }}
+    AINE_TOKEN: ${{ secrets.AINE_TOKEN }}
+  run: |
+    npx -y @aine/iris-sdk scan . \
+      --upload \
+      --service svc:orders \
+      --version "${{ github.sha }}" \
+      --workspace production \
+      --download-packs
+```
+
+### GitLab CI (Docker)
+```yaml
+aine-publish:
+  image: ghcr.io/honestarchitector/iris-sdk:latest
+  script:
+    - iris scan . --upload --aine-url "$AINE_URL" --token "$AINE_TOKEN" --service svc:orders --version "$CI_COMMIT_SHORT_SHA" --download-packs
+```
+
+### Закрытый контур (Air-Gapped)
+Примонтируйте локальную папку с заранее скачанными `.vsix` языковых пакетов и передайте `--analyzers-dir /opt/iris/packs` (без `--download-packs`).
+
+---
+
+## Опциональный программный API `@aine/iris-sdk` (для архитектурных тестов)
+
+Если вы хотите запускать проверки архитектуры внутри собственного TypeScript/Node-набора тестов:
+
+```ts
+import {
+  analyzeService,
+  AineClient,
+  buildAineDeepLinks,
+} from "@aine/iris-sdk";
+
+const { facts, language } = await analyzeService({
+  root: "./services/orders",
+  downloadPacks: true,
+  layerRules: { "internal/api*": "api" },
+});
+
+const aine = new AineClient({
+  baseUrl: process.env.AINE_URL!,
+  workspace: "production",
+  token: process.env.AINE_TOKEN,
+});
+
+await aine.publishServiceSnapshot("svc:orders", {
+  version: "v1.4.2",
+  language,
+  facts,
+});
+
+const links = buildAineDeepLinks(process.env.AINE_URL!, "svc:orders", "production");
+console.log(links.architectureUrl);
+```
+
+## Связанные документы
+
+- [Headless CI-раннер и GitHub Action (`ci/`)](../ci/README.ru.md)
+- [Архитектура](../docs/ARCHITECTURE.ru.md) · [Руководство пользователя и план развёртывания](../docs/USER_AND_DEPLOY_GUIDE.md) · [Сценарий испытаний](../docs/TEST_SCENARIOS.md)

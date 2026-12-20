@@ -1,0 +1,15 @@
+src/**
+scripts/**
+node_modules/**
+out/**
+!out/extension.js
+!out/mcp/server.js
+tsconfig.json
+**/*.map
+*.vsix
+.vscode-test/**
+AGENTS.md
+GEMINI.md
+bundle/**
+packs/**
+dist/**

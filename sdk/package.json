@@ -1,0 +1,55 @@
+{
+  "name": "@aine/iris-sdk",
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MIT",
+  "description": "Iris (by All In Eye) — platform-independent static architecture CLI (iris / iris-cli) and optional SDK for exporting facts.json (1.0.0) and publishing service snapshots to All In Eye (AINE).",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/HonestArchitector/Iris.git",
+    "directory": "sdk"
+  },
+  "keywords": [
+    "iris",
+    "iris-cli",
+    "all-in-eye",
+    "aine",
+    "architecture",
+    "static-analysis",
+    "sdk",
+    "cli",
+    "microservices"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "iris": "./dist/cli/index.js",
+    "iris-cli": "./dist/cli/index.js"
+  },
+  "files": [
+    "dist/**",
+    "contracts/*.schema.json",
+    "packs.json",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"src/**/*.test.ts\"",
+    "iris": "node src/cli/index.ts"
+  },
+  "dependencies": {
+    "ajv": "8.20.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.3.0",
+    "typescript": "5.9.2"
+  }
+}

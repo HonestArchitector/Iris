@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "1.2.0",
+  "id": "type-structure",
+  "title": "Members, type parameters, signatures and implicit implementation of facts 1.3.0 (spec/structure.md): member kinds, visibility, static members, collections, embedding",
+  "covers": [
+    "structure"
+  ],
+  "languages": [
+    "csharp",
+    "go",
+    "typescript",
+    "python",
+    "java",
+    "kotlin",
+    "ruby"
+  ],
+  "exceptions": [
+    {
+      "language": "javascript",
+      "reason": "The case checks types as written: typeName, parameter types and results. JavaScript sources have none; members and methods of JavaScript classes are checked by oop-cohesion and design-smells, and types from JSDoc by design-smells and paradigm-activation (D-055)."
+    }
+  ]
+}

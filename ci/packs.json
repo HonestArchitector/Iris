@@ -1,0 +1,69 @@
+[
+  {
+    "name": "iris-csharp",
+    "analyzers": [
+      {
+        "language": "csharp",
+        "files": ["**/*.cs"]
+      }
+    ]
+  },
+  {
+    "name": "iris-go",
+    "analyzers": [
+      {
+        "language": "go",
+        "files": ["**/*.go"]
+      }
+    ]
+  },
+  {
+    "name": "iris-typescript",
+    "analyzers": [
+      {
+        "language": "typescript",
+        "files": ["**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts"]
+      },
+      {
+        "language": "javascript",
+        "files": ["**/*.js", "**/*.jsx", "**/*.mjs", "**/*.cjs"]
+      }
+    ]
+  },
+  {
+    "name": "iris-python",
+    "analyzers": [
+      {
+        "language": "python",
+        "files": ["**/*.py"]
+      }
+    ]
+  },
+  {
+    "name": "iris-java",
+    "analyzers": [
+      {
+        "language": "java",
+        "files": ["**/*.java"]
+      }
+    ]
+  },
+  {
+    "name": "iris-kotlin",
+    "analyzers": [
+      {
+        "language": "kotlin",
+        "files": ["**/*.kt"]
+      }
+    ]
+  },
+  {
+    "name": "iris-ruby",
+    "analyzers": [
+      {
+        "language": "ruby",
+        "files": ["**/*.rb"]
+      }
+    ]
+  }
+]

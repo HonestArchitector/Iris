@@ -1,0 +1,107 @@
+{
+  "schemaVersion": "1.2.0",
+  "id": "blast-radius",
+  "title": "Blast radius on a chain, a diamond and a ring with a tail, joined by one edge; DSN006 with a lowered threshold; a function inherits the radius of its type",
+  "covers": [
+    "blastRadius",
+    "DSN006"
+  ],
+  "languages": [
+    "csharp",
+    "go",
+    "typescript",
+    "javascript",
+    "python",
+    "java",
+    "kotlin",
+    "ruby"
+  ],
+  "expectSarif": true,
+  "config": true,
+  "parity": [
+    {
+      "metric": "blastRadius",
+      "scope": "type",
+      "entities": {
+        "csharp": "Blast.Chain.C1",
+        "go": "blast/chain.C1",
+        "typescript": "chain.C1",
+        "javascript": "chain.C1",
+        "python": "chain.C1",
+        "java": "blast.chain.C1",
+        "kotlin": "blast.chain.C1",
+        "ruby": "Blast::Chain::C1"
+      }
+    },
+    {
+      "metric": "blastRadius",
+      "scope": "type",
+      "entities": {
+        "csharp": "Blast.Chain.C4",
+        "go": "blast/chain.C4",
+        "typescript": "chain.C4",
+        "javascript": "chain.C4",
+        "python": "chain.C4",
+        "java": "blast.chain.C4",
+        "kotlin": "blast.chain.C4",
+        "ruby": "Blast::Chain::C4"
+      }
+    },
+    {
+      "metric": "blastRadius",
+      "scope": "type",
+      "entities": {
+        "csharp": "Blast.Diamond.Bottom",
+        "go": "blast/diamond.Bottom",
+        "typescript": "diamond.Bottom",
+        "javascript": "diamond.Bottom",
+        "python": "diamond.Bottom",
+        "java": "blast.diamond.Bottom",
+        "kotlin": "blast.diamond.Bottom",
+        "ruby": "Blast::Diamond::Bottom"
+      }
+    },
+    {
+      "metric": "blastRadius",
+      "scope": "type",
+      "entities": {
+        "csharp": "Blast.Ring.R2",
+        "go": "blast/ring.R2",
+        "typescript": "ring.R2",
+        "javascript": "ring.R2",
+        "python": "ring.R2",
+        "java": "blast.ring.R2",
+        "kotlin": "blast.ring.R2",
+        "ruby": "Blast::Ring::R2"
+      }
+    },
+    {
+      "metric": "blastRadius",
+      "scope": "type",
+      "entities": {
+        "csharp": "Blast.Ring.Leaf",
+        "go": "blast/ring.Leaf",
+        "typescript": "ring.Leaf",
+        "javascript": "ring.Leaf",
+        "python": "ring.Leaf",
+        "java": "blast.ring.Leaf",
+        "kotlin": "blast.ring.Leaf",
+        "ruby": "Blast::Ring::Leaf"
+      }
+    },
+    {
+      "metric": "blastRadius",
+      "scope": "type",
+      "entities": {
+        "csharp": "Blast.Ring.Tail",
+        "go": "blast/ring.Tail",
+        "typescript": "ring.Tail",
+        "javascript": "ring.Tail",
+        "python": "ring.Tail",
+        "java": "blast.ring.Tail",
+        "kotlin": "blast.ring.Tail",
+        "ruby": "Blast::Ring::Tail"
+      }
+    }
+  ]
+}

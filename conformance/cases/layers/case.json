@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "1.2.0",
+  "id": "layers",
+  "title": "DSN003 through nomos.json: upward and skipping dependencies, a pattern that occurs twice in the module id, allowed edges, modules outside all layers",
+  "covers": [
+    "DSN003"
+  ],
+  "languages": [
+    "csharp",
+    "go",
+    "typescript",
+    "javascript",
+    "python",
+    "java",
+    "kotlin",
+    "ruby"
+  ],
+  "expectSarif": true,
+  "config": true
+}

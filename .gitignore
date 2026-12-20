@@ -1,0 +1,58 @@
+# .NET build output
+bin/
+obj/
+TestResults/
+*.user
+*.suo
+.vs/
+
+# Java (analyzers/java): class files and jars that run.mjs builds
+analyzers/java/build/
+
+# Python (analyzers/python): bytecode of the tests
+__pycache__/
+
+# Node (conformance/runner, future extension/)
+node_modules/
+*.tsbuildinfo
+
+# Nomos output
+nomos-report/
+
+# AI assistant context and local agent settings: kept on the developer's machine only
+.claude/
+docs/business/
+.mcp.json
+GEMINI.md
+.cursor/
+.cursorrules
+.windsurfrules
+.aider*
+.continue/
+.codex/
+.github/copilot-instructions.md
+
+# Local environment and secrets
+.env
+.env.*
+*.pfx
+*.snk
+
+# Editors and OS
+.idea/
+Thumbs.db
+.DS_Store
+
+# Extension working files
+.nomos/
+
+analyzers/go/bin/
+ci/node_modules/
+ci/dist/
+ci/contracts/
+sdk/dist/
+
+# Kotlin (analyzers/kotlin): jars from Maven Central (run.mjs --fetch) and what run.mjs builds
+analyzers/kotlin/lib/
+analyzers/kotlin/build/
+.iris/

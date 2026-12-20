@@ -1,0 +1,53 @@
+{
+  "schemaVersion": "1.2.0",
+  "id": "patterns",
+  "title": "Recognized patterns and antipatterns, one shape for each of PAT001-PAT007 and PAT101-PAT103; settableProperties and forwardingMethods",
+  "covers": [
+    "settableProperties",
+    "forwardingMethods",
+    "PAT001",
+    "PAT002",
+    "PAT003",
+    "PAT004",
+    "PAT005",
+    "PAT006",
+    "PAT007",
+    "PAT101",
+    "PAT102",
+    "PAT103"
+  ],
+  "languages": [
+    "csharp"
+  ],
+  "expectSarif": true,
+  "exceptions": [
+    {
+      "language": "go",
+      "reason": "PAT rules recognize classes, constructors, properties and events, which Go does not have; they are not in supportedRules of the Go analyzer (D-038)."
+    },
+    {
+      "language": "typescript",
+      "reason": "PAT rules are not implemented for TypeScript yet; they are not in supportedRules of the TypeScript analyzer and are recorded as not-supported (D-055)."
+    },
+    {
+      "language": "javascript",
+      "reason": "PAT rules are not implemented for JavaScript yet; they are not in supportedRules of the TypeScript analyzer and are recorded as not-supported (D-055)."
+    },
+    {
+      "language": "python",
+      "reason": "PAT rules are not implemented for Python yet; they are not in supportedRules of the Python analyzer and are recorded as not-supported (D-057)."
+    },
+    {
+      "language": "java",
+      "reason": "PAT rules are not written for Java; they are not in supportedRules of the Java analyzer and are recorded as not-supported (D-058)."
+    },
+    {
+      "language": "kotlin",
+      "reason": "PAT rules are not written for Kotlin; they are not in supportedRules of the Kotlin analyzer and are recorded as not-supported (D-059)."
+    },
+    {
+      "language": "ruby",
+      "reason": "PAT rules are not written for Ruby; they are not in supportedRules of the Ruby analyzer and are recorded as not-supported (D-061)."
+    }
+  ]
+}

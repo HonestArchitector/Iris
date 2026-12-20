@@ -1,0 +1,140 @@
+{
+  "schemaVersion": "1.2.0",
+  "id": "design-smells",
+  "title": "God class with lowered thresholds and feature envy: foreignMembers and ownMembers on envy, balance, too few members, a struct, a static method and a constructor",
+  "covers": [
+    "wmc",
+    "atfd",
+    "tcc",
+    "foreignMembers",
+    "ownMembers",
+    "DSN004",
+    "DSN005"
+  ],
+  "languages": [
+    "csharp",
+    "go",
+    "typescript",
+    "javascript",
+    "python",
+    "java",
+    "kotlin",
+    "ruby"
+  ],
+  "expectSarif": true,
+  "config": true,
+  "parity": [
+    {
+      "metric": "foreignMembers",
+      "scope": "function",
+      "entities": {
+        "csharp": "Smell.Report.Printer.Envy",
+        "go": "smell/report.Printer.Envy",
+        "typescript": "report/printer.Printer.envy",
+        "javascript": "report/printer.Printer.envy",
+        "python": "report.printer.Printer.envy",
+        "java": "smell.report.Printer.envy",
+        "kotlin": "smell.report.Printer.envy",
+        "ruby": "Smell::Report::Printer#envy"
+      }
+    },
+    {
+      "metric": "ownMembers",
+      "scope": "function",
+      "entities": {
+        "csharp": "Smell.Report.Printer.Envy",
+        "go": "smell/report.Printer.Envy",
+        "typescript": "report/printer.Printer.envy",
+        "javascript": "report/printer.Printer.envy",
+        "python": "report.printer.Printer.envy",
+        "java": "smell.report.Printer.envy",
+        "kotlin": "smell.report.Printer.envy",
+        "ruby": "Smell::Report::Printer#envy"
+      }
+    },
+    {
+      "metric": "foreignMembers",
+      "scope": "function",
+      "entities": {
+        "csharp": "Smell.Report.Printer.Balanced",
+        "go": "smell/report.Printer.Balanced",
+        "typescript": "report/printer.Printer.balanced",
+        "javascript": "report/printer.Printer.balanced",
+        "python": "report.printer.Printer.balanced",
+        "java": "smell.report.Printer.balanced",
+        "kotlin": "smell.report.Printer.balanced",
+        "ruby": "Smell::Report::Printer#balanced"
+      }
+    },
+    {
+      "metric": "ownMembers",
+      "scope": "function",
+      "entities": {
+        "csharp": "Smell.Report.Printer.Balanced",
+        "go": "smell/report.Printer.Balanced",
+        "typescript": "report/printer.Printer.balanced",
+        "javascript": "report/printer.Printer.balanced",
+        "python": "report.printer.Printer.balanced",
+        "java": "smell.report.Printer.balanced",
+        "kotlin": "smell.report.Printer.balanced",
+        "ruby": "Smell::Report::Printer#balanced"
+      }
+    },
+    {
+      "metric": "foreignMembers",
+      "scope": "function",
+      "entities": {
+        "csharp": "Smell.Report.Printer.Few",
+        "go": "smell/report.Printer.Few",
+        "typescript": "report/printer.Printer.few",
+        "javascript": "report/printer.Printer.few",
+        "python": "report.printer.Printer.few",
+        "java": "smell.report.Printer.few",
+        "kotlin": "smell.report.Printer.few",
+        "ruby": "Smell::Report::Printer#few"
+      }
+    },
+    {
+      "metric": "wmc",
+      "scope": "type",
+      "entities": {
+        "csharp": "Smell.Report.God",
+        "go": "smell/report.God",
+        "typescript": "report/god.God",
+        "javascript": "report/god.God",
+        "python": "report.god.God",
+        "java": "smell.report.God",
+        "kotlin": "smell.report.God",
+        "ruby": "Smell::Report::God"
+      }
+    },
+    {
+      "metric": "atfd",
+      "scope": "type",
+      "entities": {
+        "csharp": "Smell.Report.God",
+        "go": "smell/report.God",
+        "typescript": "report/god.God",
+        "javascript": "report/god.God",
+        "python": "report.god.God",
+        "java": "smell.report.God",
+        "kotlin": "smell.report.God",
+        "ruby": "Smell::Report::God"
+      }
+    },
+    {
+      "metric": "tcc",
+      "scope": "type",
+      "entities": {
+        "csharp": "Smell.Report.God",
+        "go": "smell/report.God",
+        "typescript": "report/god.God",
+        "javascript": "report/god.God",
+        "python": "report.god.God",
+        "java": "smell.report.God",
+        "kotlin": "smell.report.God",
+        "ruby": "Smell::Report::God"
+      }
+    }
+  ]
+}

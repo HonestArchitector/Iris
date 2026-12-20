@@ -1,0 +1,24 @@
+{
+  "schemaVersion": "1.2.0",
+  "id": "paradigm-activation",
+  "title": "Exact activation of paradigms: lambdas and global state alone activate nothing, str.* evidence, per-function style metrics",
+  "covers": [
+    "paradigmEvidence",
+    "skippedRules",
+    "activeParadigms",
+    "hofOrder",
+    "lambdaNesting",
+    "typeTests",
+    "OOP003"
+  ],
+  "languages": [
+    "csharp",
+    "go",
+    "typescript",
+    "javascript",
+    "python",
+    "java",
+    "kotlin",
+    "ruby"
+  ]
+}

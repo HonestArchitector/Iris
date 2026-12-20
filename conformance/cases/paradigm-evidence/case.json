@@ -1,0 +1,19 @@
+{
+  "schemaVersion": "1.2.0",
+  "id": "paradigm-evidence",
+  "title": "OOP evidence in a module with classes, and paradigm-not-detected records for a module without any",
+  "covers": [
+    "paradigmEvidence",
+    "skippedRules"
+  ],
+  "languages": [
+    "csharp",
+    "go",
+    "typescript",
+    "javascript",
+    "python",
+    "java",
+    "kotlin",
+    "ruby"
+  ]
+}

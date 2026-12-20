@@ -1,0 +1,159 @@
+{
+  "schemaVersion": "1.2.0",
+  "id": "metrics-basic",
+  "title": "Size, cyclomatic complexity, nesting and parameters on functions with a known structure",
+  "covers": [
+    "lines",
+    "loc",
+    "parameterCount",
+    "cyclomatic",
+    "maxNesting",
+    "memberCount",
+    "methodCount",
+    "wmc",
+    "dit",
+    "cbo",
+    "lcom4",
+    "instability",
+    "abstractness",
+    "distance"
+  ],
+  "languages": [
+    "csharp",
+    "go",
+    "typescript",
+    "javascript",
+    "python",
+    "java",
+    "kotlin",
+    "ruby"
+  ],
+  "parity": [
+    {
+      "metric": "cyclomatic",
+      "scope": "function",
+      "entities": {
+        "csharp": "Metrics.Basics.Straight",
+        "go": "metrics.Straight",
+        "typescript": "basics.straight",
+        "javascript": "basics.straight",
+        "python": "basics.straight",
+        "java": "metrics.Basics.straight",
+        "kotlin": "metrics.Basics.straight",
+        "ruby": "Metrics::Basics.straight"
+      }
+    },
+    {
+      "metric": "maxNesting",
+      "scope": "function",
+      "entities": {
+        "csharp": "Metrics.Basics.Straight",
+        "go": "metrics.Straight",
+        "typescript": "basics.straight",
+        "javascript": "basics.straight",
+        "python": "basics.straight",
+        "java": "metrics.Basics.straight",
+        "kotlin": "metrics.Basics.straight",
+        "ruby": "Metrics::Basics.straight"
+      }
+    },
+    {
+      "metric": "parameterCount",
+      "scope": "function",
+      "entities": {
+        "csharp": "Metrics.Basics.Straight",
+        "go": "metrics.Straight",
+        "typescript": "basics.straight",
+        "javascript": "basics.straight",
+        "python": "basics.straight",
+        "java": "metrics.Basics.straight",
+        "kotlin": "metrics.Basics.straight",
+        "ruby": "Metrics::Basics.straight"
+      }
+    },
+    {
+      "metric": "cyclomatic",
+      "scope": "function",
+      "entities": {
+        "csharp": "Metrics.Basics.Branches",
+        "go": "metrics.Branches",
+        "typescript": "basics.branches",
+        "javascript": "basics.branches",
+        "python": "basics.branches",
+        "java": "metrics.Basics.branches",
+        "kotlin": "metrics.Basics.branches",
+        "ruby": "Metrics::Basics.branches"
+      }
+    },
+    {
+      "metric": "maxNesting",
+      "scope": "function",
+      "entities": {
+        "csharp": "Metrics.Basics.Branches",
+        "go": "metrics.Branches",
+        "typescript": "basics.branches",
+        "javascript": "basics.branches",
+        "python": "basics.branches",
+        "java": "metrics.Basics.branches",
+        "kotlin": "metrics.Basics.branches",
+        "ruby": "Metrics::Basics.branches"
+      }
+    },
+    {
+      "metric": "parameterCount",
+      "scope": "function",
+      "entities": {
+        "csharp": "Metrics.Basics.Branches",
+        "go": "metrics.Branches",
+        "typescript": "basics.branches",
+        "javascript": "basics.branches",
+        "python": "basics.branches",
+        "java": "metrics.Basics.branches",
+        "kotlin": "metrics.Basics.branches",
+        "ruby": "Metrics::Basics.branches"
+      }
+    },
+    {
+      "metric": "cyclomatic",
+      "scope": "function",
+      "entities": {
+        "csharp": "Metrics.Basics.Loops",
+        "go": "metrics.Loops",
+        "typescript": "basics.loops",
+        "javascript": "basics.loops",
+        "python": "basics.loops",
+        "java": "metrics.Basics.loops",
+        "kotlin": "metrics.Basics.loops",
+        "ruby": "Metrics::Basics.loops"
+      }
+    },
+    {
+      "metric": "maxNesting",
+      "scope": "function",
+      "entities": {
+        "csharp": "Metrics.Basics.Loops",
+        "go": "metrics.Loops",
+        "typescript": "basics.loops",
+        "javascript": "basics.loops",
+        "python": "basics.loops",
+        "java": "metrics.Basics.loops",
+        "kotlin": "metrics.Basics.loops",
+        "ruby": "Metrics::Basics.loops"
+      }
+    },
+    {
+      "metric": "parameterCount",
+      "scope": "function",
+      "entities": {
+        "csharp": "Metrics.Basics.Loops",
+        "go": "metrics.Loops",
+        "typescript": "basics.loops",
+        "javascript": "basics.loops",
+        "python": "basics.loops",
+        "java": "metrics.Basics.loops",
+        "kotlin": "metrics.Basics.loops",
+        "ruby": "Metrics::Basics.loops"
+      }
+    }
+  ]
+}

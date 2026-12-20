@@ -1,0 +1,336 @@
+{
+  "schemaVersion": "1.2.0",
+  "id": "complexity-estimates",
+  "title": "Time and space estimates of loops, halving, callees and recursion shapes, allocation depth; ALG001, ALG003 and ALG004 at their default thresholds",
+  "covers": [
+    "timeDegree",
+    "timeLogFactor",
+    "timeExponential",
+    "spaceDegree",
+    "allocationDepth",
+    "ALG001",
+    "ALG003",
+    "ALG004"
+  ],
+  "languages": [
+    "csharp",
+    "go",
+    "typescript",
+    "javascript",
+    "python",
+    "java",
+    "kotlin",
+    "ruby"
+  ],
+  "expectSarif": true,
+  "parity": [
+    {
+      "metric": "timeDegree",
+      "scope": "function",
+      "entities": {
+        "csharp": "Alg.Code.Estimates.Quadratic",
+        "go": "alg.Quadratic",
+        "typescript": "estimates.quadratic",
+        "javascript": "estimates.quadratic",
+        "python": "estimates.quadratic",
+        "java": "alg.code.Estimates.quadratic",
+        "kotlin": "alg.code.Estimates.quadratic",
+        "ruby": "Alg::Code::Estimates#quadratic"
+      }
+    },
+    {
+      "metric": "timeLogFactor",
+      "scope": "function",
+      "entities": {
+        "csharp": "Alg.Code.Estimates.Quadratic",
+        "go": "alg.Quadratic",
+        "typescript": "estimates.quadratic",
+        "javascript": "estimates.quadratic",
+        "python": "estimates.quadratic",
+        "java": "alg.code.Estimates.quadratic",
+        "kotlin": "alg.code.Estimates.quadratic",
+        "ruby": "Alg::Code::Estimates#quadratic"
+      }
+    },
+    {
+      "metric": "spaceDegree",
+      "scope": "function",
+      "entities": {
+        "csharp": "Alg.Code.Estimates.Quadratic",
+        "go": "alg.Quadratic",
+        "typescript": "estimates.quadratic",
+        "javascript": "estimates.quadratic",
+        "python": "estimates.quadratic",
+        "java": "alg.code.Estimates.quadratic",
+        "kotlin": "alg.code.Estimates.quadratic",
+        "ruby": "Alg::Code::Estimates#quadratic"
+      }
+    },
+    {
+      "metric": "timeDegree",
+      "scope": "function",
+      "entities": {
+        "csharp": "Alg.Code.Estimates.Halving",
+        "go": "alg.Halving",
+        "typescript": "estimates.halving",
+        "javascript": "estimates.halving",
+        "python": "estimates.halving",
+        "java": "alg.code.Estimates.halving",
+        "kotlin": "alg.code.Estimates.halving",
+        "ruby": "Alg::Code::Estimates#halving"
+      }
+    },
+    {
+      "metric": "timeLogFactor",
+      "scope": "function",
+      "entities": {
+        "csharp": "Alg.Code.Estimates.Halving",
+        "go": "alg.Halving",
+        "typescript": "estimates.halving",
+        "javascript": "estimates.halving",
+        "python": "estimates.halving",
+        "java": "alg.code.Estimates.halving",
+        "kotlin": "alg.code.Estimates.halving",
+        "ruby": "Alg::Code::Estimates#halving"
+      }
+    },
+    {
+      "metric": "spaceDegree",
+      "scope": "function",
+      "entities": {
+        "csharp": "Alg.Code.Estimates.Halving",
+        "go": "alg.Halving",
+        "typescript": "estimates.halving",
+        "javascript": "estimates.halving",
+        "python": "estimates.halving",
+        "java": "alg.code.Estimates.halving",
+        "kotlin": "alg.code.Estimates.halving",
+        "ruby": "Alg::Code::Estimates#halving"
+      }
+    },
+    {
+      "metric": "timeDegree",
+      "scope": "function",
+      "entities": {
+        "csharp": "Alg.Code.Estimates.LinearLog",
+        "go": "alg.LinearLog",
+        "typescript": "estimates.linearLog",
+        "javascript": "estimates.linearLog",
+        "python": "estimates.linear_log",
+        "java": "alg.code.Estimates.linearLog",
+        "kotlin": "alg.code.Estimates.linearLog",
+        "ruby": "Alg::Code::Estimates#linear_log"
+      }
+    },
+    {
+      "metric": "timeLogFactor",
+      "scope": "function",
+      "entities": {
+        "csharp": "Alg.Code.Estimates.LinearLog",
+        "go": "alg.LinearLog",
+        "typescript": "estimates.linearLog",
+        "javascript": "estimates.linearLog",
+        "python": "estimates.linear_log",
+        "java": "alg.code.Estimates.linearLog",
+        "kotlin": "alg.code.Estimates.linearLog",
+        "ruby": "Alg::Code::Estimates#linear_log"
+      }
+    },
+    {
+      "metric": "spaceDegree",
+      "scope": "function",
+      "entities": {
+        "csharp": "Alg.Code.Estimates.LinearLog",
+        "go": "alg.LinearLog",
+        "typescript": "estimates.linearLog",
+        "javascript": "estimates.linearLog",
+        "python": "estimates.linear_log",
+        "java": "alg.code.Estimates.linearLog",
+        "kotlin": "alg.code.Estimates.linearLog",
+        "ruby": "Alg::Code::Estimates#linear_log"
+      }
+    },
+    {
+      "metric": "timeDegree",
+      "scope": "function",
+      "entities": {
+        "csharp": "Alg.Code.Estimates.Factorial",
+        "go": "alg.Factorial",
+        "typescript": "estimates.factorial",
+        "javascript": "estimates.factorial",
+        "python": "estimates.factorial",
+        "java": "alg.code.Estimates.factorial",
+        "kotlin": "alg.code.Estimates.factorial",
+        "ruby": "Alg::Code::Estimates#factorial"
+      }
+    },
+    {
+      "metric": "timeLogFactor",
+      "scope": "function",
+      "entities": {
+        "csharp": "Alg.Code.Estimates.Factorial",
+        "go": "alg.Factorial",
+        "typescript": "estimates.factorial",
+        "javascript": "estimates.factorial",
+        "python": "estimates.factorial",
+        "java": "alg.code.Estimates.factorial",
+        "kotlin": "alg.code.Estimates.factorial",
+        "ruby": "Alg::Code::Estimates#factorial"
+      }
+    },
+    {
+      "metric": "spaceDegree",
+      "scope": "function",
+      "entities": {
+        "csharp": "Alg.Code.Estimates.Factorial",
+        "go": "alg.Factorial",
+        "typescript": "estimates.factorial",
+        "javascript": "estimates.factorial",
+        "python": "estimates.factorial",
+        "java": "alg.code.Estimates.factorial",
+        "kotlin": "alg.code.Estimates.factorial",
+        "ruby": "Alg::Code::Estimates#factorial"
+      }
+    },
+    {
+      "metric": "timeDegree",
+      "scope": "function",
+      "entities": {
+        "csharp": "Alg.Code.Estimates.Search",
+        "go": "alg.Search",
+        "typescript": "estimates.search",
+        "javascript": "estimates.search",
+        "python": "estimates.search",
+        "java": "alg.code.Estimates.search",
+        "kotlin": "alg.code.Estimates.search",
+        "ruby": "Alg::Code::Estimates#search"
+      }
+    },
+    {
+      "metric": "timeLogFactor",
+      "scope": "function",
+      "entities": {
+        "csharp": "Alg.Code.Estimates.Search",
+        "go": "alg.Search",
+        "typescript": "estimates.search",
+        "javascript": "estimates.search",
+        "python": "estimates.search",
+        "java": "alg.code.Estimates.search",
+        "kotlin": "alg.code.Estimates.search",
+        "ruby": "Alg::Code::Estimates#search"
+      }
+    },
+    {
+      "metric": "spaceDegree",
+      "scope": "function",
+      "entities": {
+        "csharp": "Alg.Code.Estimates.Search",
+        "go": "alg.Search",
+        "typescript": "estimates.search",
+        "javascript": "estimates.search",
+        "python": "estimates.search",
+        "java": "alg.code.Estimates.search",
+        "kotlin": "alg.code.Estimates.search",
+        "ruby": "Alg::Code::Estimates#search"
+      }
+    },
+    {
+      "metric": "timeDegree",
+      "scope": "function",
+      "entities": {
+        "csharp": "Alg.Code.Estimates.CubicViaCallee",
+        "go": "alg.CubicViaCallee",
+        "typescript": "estimates.cubicViaCallee",
+        "javascript": "estimates.cubicViaCallee",
+        "python": "estimates.cubic_via_callee",
+        "java": "alg.code.Estimates.cubicViaCallee",
+        "kotlin": "alg.code.Estimates.cubicViaCallee",
+        "ruby": "Alg::Code::Estimates#cubic_via_callee"
+      }
+    },
+    {
+      "metric": "timeLogFactor",
+      "scope": "function",
+      "entities": {
+        "csharp": "Alg.Code.Estimates.CubicViaCallee",
+        "go": "alg.CubicViaCallee",
+        "typescript": "estimates.cubicViaCallee",
+        "javascript": "estimates.cubicViaCallee",
+        "python": "estimates.cubic_via_callee",
+        "java": "alg.code.Estimates.cubicViaCallee",
+        "kotlin": "alg.code.Estimates.cubicViaCallee",
+        "ruby": "Alg::Code::Estimates#cubic_via_callee"
+      }
+    },
+    {
+      "metric": "spaceDegree",
+      "scope": "function",
+      "entities": {
+        "csharp": "Alg.Code.Estimates.CubicViaCallee",
+        "go": "alg.CubicViaCallee",
+        "typescript": "estimates.cubicViaCallee",
+        "javascript": "estimates.cubicViaCallee",
+        "python": "estimates.cubic_via_callee",
+        "java": "alg.code.Estimates.cubicViaCallee",
+        "kotlin": "alg.code.Estimates.cubicViaCallee",
+        "ruby": "Alg::Code::Estimates#cubic_via_callee"
+      }
+    },
+    {
+      "metric": "timeDegree",
+      "scope": "function",
+      "entities": {
+        "csharp": "Alg.Code.Memory.Grid",
+        "go": "alg.Grid",
+        "typescript": "memory.grid",
+        "javascript": "memory.grid",
+        "python": "memory.grid",
+        "java": "alg.code.Memory.grid",
+        "kotlin": "alg.code.Memory.grid",
+        "ruby": "Alg::Code::Memory#grid"
+      }
+    },
+    {
+      "metric": "timeLogFactor",
+      "scope": "function",
+      "entities": {
+        "csharp": "Alg.Code.Memory.Grid",
+        "go": "alg.Grid",
+        "typescript": "memory.grid",
+        "javascript": "memory.grid",
+        "python": "memory.grid",
+        "java": "alg.code.Memory.grid",
+        "kotlin": "alg.code.Memory.grid",
+        "ruby": "Alg::Code::Memory#grid"
+      }
+    },
+    {
+      "metric": "spaceDegree",
+      "scope": "function",
+      "entities": {
+        "csharp": "Alg.Code.Memory.Grid",
+        "go": "alg.Grid",
+        "typescript": "memory.grid",
+        "javascript": "memory.grid",
+        "python": "memory.grid",
+        "java": "alg.code.Memory.grid",
+        "kotlin": "alg.code.Memory.grid",
+        "ruby": "Alg::Code::Memory#grid"
+      }
+    },
+    {
+      "metric": "allocationDepth",
+      "scope": "function",
+      "entities": {
+        "csharp": "Alg.Code.Memory.NewInNested",
+        "go": "alg.NewInNested",
+        "typescript": "memory.newInNested",
+        "javascript": "memory.newInNested",
+        "python": "memory.new_in_nested",
+        "java": "alg.code.Memory.newInNested",
+        "kotlin": "alg.code.Memory.newInNested",
+        "ruby": "Alg::Code::Memory#new_in_nested"
+      }
+    }
+  ]
+}

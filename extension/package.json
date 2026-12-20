@@ -1,0 +1,587 @@
+{
+  "name": "iris",
+  "displayName": "Iris (All In Eye)",
+  "description": "%description%",
+  "version": "0.1.0",
+  "publisher": "honestarchitector",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/HonestArchitector/Iris.git"
+  },
+  "private": true,
+  "license": "MIT",
+  "icon": "media/icon-128-min.png",
+  "galleryBanner": {
+    "color": "#0b1220",
+    "theme": "dark"
+  },
+  "engines": {
+    "vscode": "^1.101.0"
+  },
+  "categories": [
+    "Linters",
+    "Visualization",
+    "AI",
+    "Chat"
+  ],
+  "keywords": [
+    "iris",
+    "aine",
+    "all-in-eye",
+    "nomos",
+    "static analysis",
+    "code metrics",
+    "complexity",
+    "cyclomatic complexity",
+    "dependency graph",
+    "dependency matrix",
+    "dsm",
+    "architecture",
+    "concurrency",
+    "async",
+    "uml",
+    "class diagram",
+    "coupling",
+    "cohesion",
+    "paradigms",
+    "heuristics",
+    "mcp",
+    "mcp server",
+    "ai",
+    "code review",
+    "csharp",
+    "go",
+    "typescript",
+    "javascript",
+    "python",
+    "java",
+    "kotlin",
+    "ruby"
+  ],
+  "main": "./out/extension.js",
+  "bin": {
+    "iris-mcp": "./out/mcp/server.js"
+  },
+  "activationEvents": [
+    "workspaceContains:iris.json"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "%untrustedWorkspaces%"
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "chatParticipants": [
+      {
+        "id": "iris.review",
+        "name": "iris-review",
+        "fullName": "Iris Review",
+        "description": "%participant.review%",
+        "isSticky": true,
+        "commands": [
+          {
+            "name": "changes",
+            "description": "%participant.command.changes%"
+          },
+          {
+            "name": "all",
+            "description": "%participant.command.all%"
+          }
+        ]
+      },
+      {
+        "id": "iris.performance",
+        "name": "iris-perf",
+        "fullName": "Iris Performance",
+        "description": "%participant.performance%",
+        "isSticky": true,
+        "commands": [
+          {
+            "name": "changes",
+            "description": "%participant.command.changes%"
+          },
+          {
+            "name": "all",
+            "description": "%participant.command.all%"
+          }
+        ]
+      },
+      {
+        "id": "iris.architecture",
+        "name": "iris-arch",
+        "fullName": "Iris Architecture",
+        "description": "%participant.architecture%",
+        "isSticky": true,
+        "commands": [
+          {
+            "name": "changes",
+            "description": "%participant.command.changes%"
+          },
+          {
+            "name": "all",
+            "description": "%participant.command.all%"
+          }
+        ]
+      }
+    ],
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "iris.mcp",
+        "label": "Iris"
+      }
+    ],
+    "commands": [
+      {
+        "command": "iris.analyze",
+        "title": "%command.analyze%",
+        "icon": "$(play)",
+        "category": "Iris"
+      },
+      {
+        "command": "iris.analyzeChanged",
+        "title": "%command.analyzeChanged%",
+        "icon": "$(sync)",
+        "category": "Iris"
+      },
+      {
+        "command": "iris.showGraph",
+        "title": "%command.showGraph%",
+        "icon": "$(type-hierarchy)",
+        "category": "Iris"
+      },
+      {
+        "command": "iris.showScore",
+        "title": "%command.showScore%",
+        "icon": "$(dashboard)",
+        "category": "Iris"
+      },
+      {
+        "command": "iris.openScoreWindow",
+        "title": "%command.openScoreWindow%",
+        "icon": "$(empty-window)",
+        "category": "Iris"
+      },
+      {
+        "command": "iris.inspectScore",
+        "title": "%command.inspectScore%",
+        "category": "Iris"
+      },
+      {
+        "command": "iris.openGraphWindow",
+        "title": "%command.openGraphWindow%",
+        "icon": "$(empty-window)",
+        "category": "Iris"
+      },
+      {
+        "command": "iris.showTutorial",
+        "title": "%command.showTutorial%",
+        "icon": "$(book)",
+        "category": "Iris"
+      },
+      {
+        "command": "iris.manageExcludes",
+        "title": "%command.manageExcludes%",
+        "icon": "$(exclude)",
+        "category": "Iris"
+      },
+      {
+        "command": "iris.choosePractices",
+        "title": "%command.choosePractices%",
+        "icon": "$(checklist)",
+        "category": "Iris"
+      },
+      {
+        "command": "iris.settings",
+        "title": "%command.settings%",
+        "icon": "$(settings-gear)",
+        "category": "Iris"
+      },
+      {
+        "command": "iris.exportClassDiagram",
+        "title": "%command.exportClassDiagram%",
+        "icon": "$(export)",
+        "category": "Iris"
+      },
+      {
+        "command": "iris.revealInGraph",
+        "title": "%command.revealInGraph%",
+        "icon": "$(type-hierarchy)",
+        "category": "Iris"
+      },
+      {
+        "command": "iris.openModuleScore",
+        "title": "%command.openModuleScore%",
+        "icon": "$(dashboard)",
+        "category": "Iris"
+      },
+      {
+        "command": "iris.ai.review",
+        "title": "%command.ai.review%",
+        "category": "Iris"
+      },
+      {
+        "command": "iris.ai.performance",
+        "title": "%command.ai.performance%",
+        "category": "Iris"
+      },
+      {
+        "command": "iris.ai.architecture",
+        "title": "%command.ai.architecture%",
+        "category": "Iris"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "iris",
+          "title": "Iris",
+          "icon": "media/brand/iris-activity-bar.svg"
+        }
+      ]
+    },
+    "views": {
+      "nomos": [
+        {
+          "type": "webview",
+          "id": "iris.sidebar",
+          "name": "%view.sidebar%"
+        }
+      ]
+    },
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "iris.inspectScore",
+          "when": "false"
+        },
+        {
+          "command": "iris.openModuleScore",
+          "when": "false"
+        },
+        {
+          "command": "iris.openGraphWindow",
+          "when": "false"
+        },
+        {
+          "command": "iris.openScoreWindow",
+          "when": "false"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "iris.analyze",
+          "when": "view == iris.sidebar",
+          "group": "navigation"
+        },
+        {
+          "command": "iris.showGraph",
+          "when": "view == iris.sidebar",
+          "group": "navigation"
+        },
+        {
+          "command": "iris.showScore",
+          "when": "view == iris.sidebar",
+          "group": "navigation"
+        },
+        {
+          "command": "iris.choosePractices",
+          "when": "view == iris.sidebar",
+          "group": "navigation"
+        },
+        {
+          "command": "iris.settings",
+          "when": "view == iris.sidebar",
+          "group": "navigation"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "iris.revealInGraph",
+          "when": "iris.hasFileModule",
+          "group": "navigation"
+        },
+        {
+          "command": "iris.openGraphWindow",
+          "when": "activeWebviewPanelId == iris.graph",
+          "group": "navigation"
+        },
+        {
+          "command": "iris.exportClassDiagram",
+          "when": "activeWebviewPanelId == iris.graph",
+          "group": "navigation"
+        },
+        {
+          "command": "iris.openScoreWindow",
+          "when": "activeWebviewPanelId == iris.scoreDashboard",
+          "group": "navigation"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "iris.revealInGraph",
+          "when": "iris.hasFileModule",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Iris",
+      "properties": {
+        "iris.analyzeOnSave": {
+          "type": "boolean",
+          "default": false,
+          "description": "%config.analyzeOnSave%"
+        },
+        "iris.codeLens": {
+          "type": [
+            "string",
+            "boolean"
+          ],
+          "enum": [
+            "notable",
+            "all",
+            "off"
+          ],
+          "enumDescriptions": [
+            "%config.codeLens.notable%",
+            "%config.codeLens.all%",
+            "%config.codeLens.off%"
+          ],
+          "default": "notable",
+          "description": "%config.codeLens%"
+        },
+        "iris.diagnostics": {
+          "type": "string",
+          "enum": [
+            "hint",
+            "information",
+            "level",
+            "off"
+          ],
+          "enumDescriptions": [
+            "%config.diagnostics.hint%",
+            "%config.diagnostics.information%",
+            "%config.diagnostics.level%",
+            "%config.diagnostics.off%"
+          ],
+          "default": "hint",
+          "description": "%config.diagnostics%"
+        },
+        "iris.diagnostics.includeInfo": {
+          "type": "boolean",
+          "default": false,
+          "description": "%config.diagnostics.includeInfo%"
+        },
+        "iris.practices": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true,
+          "default": null,
+          "scope": "resource",
+          "markdownDescription": "%config.practices%"
+        },
+        "iris.exclude": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/third-party/**",
+            "**/externals/**",
+            "**/submodules/**",
+            "**/bower_components/**",
+            "**/.venv/**",
+            "**/venv/**",
+            "**/Pods/**"
+          ],
+          "scope": "resource",
+          "description": "%config.exclude%"
+        },
+        "iris.respectGitignore": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "%config.respectGitignore%"
+        },
+        "iris.excludeGitSubmodules": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "%config.excludeGitSubmodules%"
+        },
+        "iris.graph.direction": {
+          "type": "string",
+          "enum": [
+            "top-down",
+            "left-right"
+          ],
+          "enumDescriptions": [
+            "%config.graph.direction.topDown%",
+            "%config.graph.direction.leftRight%"
+          ],
+          "default": "top-down",
+          "description": "%config.graph.direction%"
+        },
+        "iris.graph.viewMode": {
+          "type": "string",
+          "enum": [
+            "architecture",
+            "graph",
+            "dsm",
+            "auto"
+          ],
+          "enumDescriptions": [
+            "%config.graph.viewMode.architecture%",
+            "%config.graph.viewMode.graph%",
+            "%config.graph.viewMode.dsm%",
+            "%config.graph.viewMode.auto%"
+          ],
+          "default": "architecture",
+          "description": "%config.graph.viewMode%"
+        },
+        "iris.graph.dsmThreshold": {
+          "type": "integer",
+          "minimum": 10,
+          "default": 40,
+          "description": "%config.graph.dsmThreshold%"
+        },
+        "iris.architecture.pattern": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "layered",
+            "onion",
+            "hexagonal",
+            "mvc",
+            "microkernel",
+            "pipeline"
+          ],
+          "enumDescriptions": [
+            "%config.architecture.pattern.auto%",
+            "%config.architecture.pattern.layered%",
+            "%config.architecture.pattern.onion%",
+            "%config.architecture.pattern.hexagonal%",
+            "%config.architecture.pattern.mvc%",
+            "%config.architecture.pattern.microkernel%",
+            "%config.architecture.pattern.pipeline%"
+          ],
+          "default": "auto",
+          "description": "%config.architecture.pattern%"
+        },
+        "iris.architecture.layerRules": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "description": "%config.architecture.layerRules%"
+        },
+        "iris.ai.review.scope": {
+          "type": "string",
+          "enum": [
+            "changes",
+            "all"
+          ],
+          "enumDescriptions": [
+            "%config.ai.scope.changes%",
+            "%config.ai.scope.all%"
+          ],
+          "default": "changes",
+          "description": "%config.ai.review.scope%"
+        },
+        "iris.ai.performance.scope": {
+          "type": "string",
+          "enum": [
+            "changes",
+            "all"
+          ],
+          "enumDescriptions": [
+            "%config.ai.scope.changes%",
+            "%config.ai.scope.all%"
+          ],
+          "default": "all",
+          "description": "%config.ai.performance.scope%"
+        },
+        "iris.ai.architecture.scope": {
+          "type": "string",
+          "enum": [
+            "changes",
+            "all"
+          ],
+          "enumDescriptions": [
+            "%config.ai.scope.changes%",
+            "%config.ai.scope.all%"
+          ],
+          "default": "all",
+          "description": "%config.ai.architecture.scope%"
+        },
+        "iris.ai.base": {
+          "type": "string",
+          "default": "",
+          "description": "%config.ai.base%"
+        },
+        "iris.ai.contextCharacters": {
+          "type": "integer",
+          "minimum": 10000,
+          "default": 200000,
+          "description": "%config.ai.contextCharacters%"
+        },
+        "iris.ai.modelFamily": {
+          "type": "string",
+          "default": "",
+          "description": "%config.ai.modelFamily%"
+        },
+        "iris.ai.uiButtons": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "enumDescriptions": [
+            "%config.ai.uiButtons.auto%",
+            "%config.ai.uiButtons.always%",
+            "%config.ai.uiButtons.never%"
+          ],
+          "default": "auto",
+          "description": "%config.ai.uiButtons%"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "node scripts/copy-contracts.mjs && tsc -p .",
+    "bundle": "node scripts/copy-contracts.mjs && node scripts/bundle.mjs",
+    "vscode:prepublish": "npm run bundle",
+    "package": "node scripts/package.mjs",
+    "test": "npm run compile && node --test \"out/test/**/*.test.js\"",
+    "e2e": "npm run compile && node scripts/run-e2e.mjs",
+    "check-boundary": "node scripts/check-boundary.mjs",
+    "check-l10n": "node scripts/check-l10n.mjs"
+  },
+  "dependencies": {
+    "ajv": "8.20.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.3.0",
+    "@types/vscode": "1.101.0",
+    "@vscode/vsce": "4.0.0",
+    "esbuild": "^0.25.0",
+    "typescript": "5.9.2"
+  },
+  "iris": {
+    "inspect": {
+      "command": "iris.inspectScore"
+    }
+  },
+  "l10n": "./l10n"
+}

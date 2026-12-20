@@ -1,0 +1,630 @@
+#!/usr/bin/env node
+/**
+ * Zero-SDK standalone Nomos CLI (`iris-cli` / `nomos`) for exporting
+ * `nomos-facts.schema.json` (1.0.0) and publishing architecture snapshots
+ * to All In Eye (AINE).
+ * Strictly factual: no scores, no pass/fail thresholds (D-021).
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  AineClient,
+  analyzeService,
+  buildAineDeepLinks,
+  createMcpServer,
+  loadAineConfig,
+  resolveServiceTargets,
+  validateAtlasFacts,
+  type AtlasFacts,
+  type NomosAineConfig,
+} from "../index.ts";
+
+const USAGE = `Iris (by All In Eye) — Static Architecture CLI
+Usage: iris <command> [options]   (alias: iris-cli)
+
+Commands:
+  scan [dir]   Analyze a service in zero-SDK mode, write facts.json and/or --upload to All In Eye (AINE)
+  export [dir] Analyze a service and write nomos-facts.schema.json (1.0.0)
+  publish      Analyze (or load --facts) and publish snapshot(s) to All In Eye (AINE)
+  snapshot     Record a release-level topology snapshot in All In Eye (AINE) (POST /api/snapshots)
+  validate     Validate a facts.json file against nomos-facts.schema.json (1.0.0)
+  mcp          Start a standalone zero-dependency MCP server over stdio (no VS Code required)
+
+Common options:
+  --root <dir>              Service root directory (default: . or positional [dir])
+  --config <file>           Path to iris.aine.json
+  --workspace-config <file> Path to iris.json (optional)
+  --language <lang>         Primary language override (go, csharp, typescript, java, python, ...)
+  --analyzers-dir <dir>     Local directory with analyzers.json, unpacked packs, or .vsix files
+  --download-packs          Download missing language packs from GitHub Releases
+  --release <tag>           GitHub release tag for --download-packs (default: latest)
+  --cache-dir <dir>         Cache directory for downloaded packs
+  --no-types                Omit types and typeEdges from exported facts.json
+  --no-bindings             Disable static resourceBindings source scanner
+  --json                    Print machine-readable JSON summary
+
+Scan / Export options:
+  --out <file>              Output path for facts.json (default for export/scan without --upload: facts.json, or '-' for stdout)
+  --upload                  (scan) Upload analyzed snapshot(s) to All In Eye (AINE)
+
+Publish / Upload options:
+  --aine-url <url>          All In Eye (AINE) base URL (or AINE_URL)
+  --service <id>            Target service ID (or IRIS_SERVICE_ID)
+  --version <ver>           Service version / git SHA (default: latest)
+  --workspace <ws>          Enterprise workspace ID (or AINE_WORKSPACE)
+  --token <token>           Bearer / API token (or AINE_TOKEN)
+  --facts <file>            Publish a pre-generated facts.json instead of running analyzers
+  --snapshot-release        Also call POST /api/snapshots with { "label": "<version>" }
+  --dry-run                 Analyze and validate without sending HTTP requests
+
+Snapshot options:
+  --aine-url <url>          All In Eye (AINE) base URL (or AINE_URL)
+  --label <version>         Release snapshot label (required)
+  --workspace <ws>          Enterprise workspace ID (or AINE_WORKSPACE)
+  --token <token>           Bearer / API token (or AINE_TOKEN)
+`;
+
+interface ParsedArgs {
+  command?: string;
+  positional: string[];
+  values: Record<string, string>;
+  flags: Set<string>;
+}
+
+const VALUE_FLAGS = new Set([
+  "root", "out", "config", "workspace-config", "language", "analyzers-dir",
+  "release", "cache-dir", "aine-url", "atlas-url", "service", "version", "workspace",
+  "token", "facts", "label",
+]);
+
+const BOOL_FLAGS = new Set([
+  "download-packs", "no-types", "no-bindings", "snapshot-release", "dry-run", "json", "help", "upload",
+]);
+
+function parseArgs(argv: string[]): ParsedArgs | undefined {
+  const parsed: ParsedArgs = { positional: [], values: {}, flags: new Set() };
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === "-h" || arg === "--help") {
+      parsed.flags.add("help");
+      continue;
+    }
+    if (!arg.startsWith("--")) {
+      if (!parsed.command) parsed.command = arg;
+      else parsed.positional.push(arg);
+      continue;
+    }
+    const name = arg.slice(2);
+    if (BOOL_FLAGS.has(name)) {
+      parsed.flags.add(name);
+      continue;
+    }
+    if (VALUE_FLAGS.has(name)) {
+      const value = argv[++i];
+      if (value === undefined) return undefined;
+      parsed.values[name] = value;
+      continue;
+    }
+    return undefined;
+  }
+  return parsed;
+}
+
+class DeprecationReporter {
+  private readonly warned = new Set<string>();
+
+  warnOnce(key: string, message: string): void {
+    if (this.warned.has(key)) return;
+    this.warned.add(key);
+    console.error(`warning: ${message}`);
+  }
+}
+
+interface AineConnection {
+  aineUrl?: string;
+  workspace?: string;
+  token?: string;
+}
+
+function resolveAineConnection(
+  args: ParsedArgs,
+  config: NomosAineConfig,
+  deprecations: DeprecationReporter,
+): AineConnection {
+  let aineUrl = args.values["aine-url"];
+  if (!aineUrl && args.values["atlas-url"]) {
+    aineUrl = args.values["atlas-url"];
+    deprecations.warnOnce("flag:--atlas-url", "--atlas-url is deprecated; use --aine-url instead");
+  }
+  if (!aineUrl && process.env.AINE_URL) {
+    aineUrl = process.env.AINE_URL;
+  }
+  if (!aineUrl && process.env.NOMOS_ATLAS_URL) {
+    aineUrl = process.env.NOMOS_ATLAS_URL;
+    deprecations.warnOnce("env:NOMOS_ATLAS_URL", "NOMOS_ATLAS_URL is deprecated; use AINE_URL instead");
+  }
+  if (!aineUrl && process.env.ATLAS_URL) {
+    aineUrl = process.env.ATLAS_URL;
+    deprecations.warnOnce("env:ATLAS_URL", "ATLAS_URL is deprecated; use AINE_URL instead");
+  }
+  if (!aineUrl && config.aineUrl) {
+    aineUrl = config.aineUrl;
+  }
+  if (!aineUrl && config.atlasUrl) {
+    aineUrl = config.atlasUrl;
+    deprecations.warnOnce("cfg:atlasUrl", "config field \"atlasUrl\" is deprecated; use \"aineUrl\" instead");
+  }
+
+  let workspace: string | undefined = args.values.workspace ?? process.env.AINE_WORKSPACE;
+  if (!workspace && process.env.NOMOS_ATLAS_WORKSPACE) {
+    workspace = process.env.NOMOS_ATLAS_WORKSPACE;
+    deprecations.warnOnce("env:NOMOS_ATLAS_WORKSPACE", "NOMOS_ATLAS_WORKSPACE is deprecated; use AINE_WORKSPACE instead");
+  }
+  if (!workspace && process.env.ATLAS_WORKSPACE) {
+    workspace = process.env.ATLAS_WORKSPACE;
+    deprecations.warnOnce("env:ATLAS_WORKSPACE", "ATLAS_WORKSPACE is deprecated; use AINE_WORKSPACE instead");
+  }
+  if (!workspace) {
+    workspace = config.workspace;
+  }
+
+  let token: string | undefined = args.values.token ?? process.env.AINE_TOKEN;
+  if (!token && process.env.NOMOS_ATLAS_TOKEN) {
+    token = process.env.NOMOS_ATLAS_TOKEN;
+    deprecations.warnOnce("env:NOMOS_ATLAS_TOKEN", "NOMOS_ATLAS_TOKEN is deprecated; use AINE_TOKEN instead");
+  }
+  if (!token && process.env.ATLAS_TOKEN) {
+    token = process.env.ATLAS_TOKEN;
+    deprecations.warnOnce("env:ATLAS_TOKEN", "ATLAS_TOKEN is deprecated; use AINE_TOKEN instead");
+  }
+  if (!token) {
+    token = config.token;
+  }
+
+  return { aineUrl, workspace, token };
+}
+
+function loadConfigWithWarning(configPath: string | undefined, deprecations: DeprecationReporter) {
+  const loaded = loadAineConfig(configPath);
+  if (loaded.usedLegacyConfig) {
+    deprecations.warnOnce("cfg:nomos.atlas.json", "nomos.atlas.json is deprecated; rename to nomos.aine.json");
+  }
+  return loaded;
+}
+
+function writeFactsOutput(outPath: string, facts: AtlasFacts, language: string, silent: boolean): void {
+  const json = JSON.stringify(facts, null, 2) + "\n";
+  if (outPath === "-") {
+    process.stdout.write(json);
+    return;
+  }
+  const resolvedOut = path.resolve(outPath);
+  fs.mkdirSync(path.dirname(resolvedOut), { recursive: true });
+  fs.writeFileSync(resolvedOut, json, "utf8");
+  if (!silent) {
+    console.log(
+      `exported ${outPath} (${language}: ${facts.modules.length} modules, ` +
+      `${facts.edges?.length ?? 0} edges, ${facts.types?.length ?? 0} types, ` +
+      `${facts.resourceBindings?.length ?? 0} bindings)`,
+    );
+  }
+}
+
+async function runExport(args: ParsedArgs, deprecations: DeprecationReporter): Promise<number> {
+  const { config, baseDir } = loadConfigWithWarning(args.values.config, deprecations);
+  const rootOverride = args.values.root ?? args.positional[0];
+  const targets = resolveServiceTargets(config, baseDir, {
+    root: rootOverride,
+    serviceId: args.values.service,
+    language: args.values.language,
+    includeTypes: args.flags.has("no-types") ? false : undefined,
+    scanBindings: args.flags.has("no-bindings") ? false : undefined,
+    workspaceConfig: args.values["workspace-config"],
+  });
+
+  const analyzersDir = args.values["analyzers-dir"] ?? config.analyzersDir;
+  const downloadPacks = args.flags.has("download-packs") || config.downloadPacks === true;
+  const release = args.values.release ?? config.release;
+  const cacheDir = args.values["cache-dir"] ?? config.cacheDir;
+
+  const target = targets[0];
+  const result = await analyzeService({
+    root: target.root,
+    language: target.language,
+    workspaceConfig: target.workspaceConfig,
+    exclude: target.exclude,
+    analyzersDirs: analyzersDir ? [analyzersDir] : [],
+    downloadPacks,
+    release,
+    cacheDir,
+    includeTypes: target.includeTypes,
+    scanBindings: target.scanBindings,
+    layerRules: target.layerRules,
+    explicitBindings: target.resourceBindings,
+  });
+
+  const outPath = args.values.out ?? "facts.json";
+  writeFactsOutput(outPath, result.facts, result.language, false);
+  return 0;
+}
+
+async function runScan(args: ParsedArgs, deprecations: DeprecationReporter): Promise<number> {
+  if (!args.flags.has("upload")) {
+    return runExport(args, deprecations);
+  }
+
+  const { config, baseDir } = loadConfigWithWarning(args.values.config, deprecations);
+  const { aineUrl, workspace, token } = resolveAineConnection(args, config, deprecations);
+  const version = args.values.version ?? process.env.IRIS_VERSION ?? "latest";
+  const dryRun = args.flags.has("dry-run");
+  const asJson = args.flags.has("json");
+  const outPath = args.values.out;
+
+  if (!aineUrl) {
+    console.error("error: --aine-url (or AINE_URL / aineUrl in iris.aine.json) is required with --upload");
+    return 2;
+  }
+
+  const rootOverride = args.values.root ?? args.positional[0];
+  const targets = resolveServiceTargets(config, baseDir, {
+    root: rootOverride,
+    serviceId: args.values.service,
+    language: args.values.language,
+    includeTypes: args.flags.has("no-types") ? false : undefined,
+    scanBindings: args.flags.has("no-bindings") ? false : undefined,
+    workspaceConfig: args.values["workspace-config"],
+  });
+
+  const analyzersDir = args.values["analyzers-dir"] ?? config.analyzersDir;
+  const downloadPacks = args.flags.has("download-packs") || config.downloadPacks === true;
+  const release = args.values.release ?? config.release;
+  const cacheDir = args.values["cache-dir"] ?? config.cacheDir;
+
+  const client = new AineClient({ baseUrl: aineUrl, workspace, token });
+  const published: {
+    serviceId: string;
+    version: string;
+    language?: string;
+    modules: number;
+    bindings: number;
+    out?: string;
+    architectureUrl: string;
+    focusUrl: string;
+    dryRun: boolean;
+  }[] = [];
+
+  for (let i = 0; i < targets.length; i++) {
+    const target = targets[i];
+    const result = await analyzeService({
+      root: target.root,
+      language: target.language,
+      workspaceConfig: target.workspaceConfig,
+      exclude: target.exclude,
+      analyzersDirs: analyzersDir ? [analyzersDir] : [],
+      downloadPacks,
+      release,
+      cacheDir,
+      includeTypes: target.includeTypes,
+      scanBindings: target.scanBindings,
+      layerRules: target.layerRules,
+      explicitBindings: target.resourceBindings,
+    });
+
+    let writtenOut: string | undefined;
+    if (outPath && outPath !== "-") {
+      writtenOut = targets.length === 1
+        ? outPath
+        : path.join(path.dirname(outPath), `${target.id.replace(/[^a-zA-Z0-9._-]+/g, "_")}-${path.basename(outPath)}`);
+      writeFactsOutput(writtenOut, result.facts, result.language, asJson);
+    }
+
+    if (!dryRun) {
+      await client.publishServiceSnapshot(target.id, {
+        version,
+        language: result.language,
+        facts: result.facts,
+      });
+    }
+
+    const links = buildAineDeepLinks(aineUrl, target.id, workspace);
+    published.push({
+      serviceId: target.id,
+      version,
+      language: result.language,
+      modules: result.facts.modules.length,
+      bindings: result.facts.resourceBindings?.length ?? 0,
+      ...(writtenOut ? { out: writtenOut } : {}),
+      architectureUrl: links.architectureUrl,
+      focusUrl: links.focusUrl,
+      dryRun,
+    });
+  }
+
+  let releaseSnapshot: unknown;
+  if (args.flags.has("snapshot-release") && !dryRun) {
+    releaseSnapshot = await client.createReleaseSnapshot(version);
+  }
+
+  if (asJson) {
+    console.log(JSON.stringify({ published, ...(releaseSnapshot ? { releaseSnapshot } : {}) }, null, 2));
+  } else {
+    for (const item of published) {
+      const prefix = item.dryRun ? "[dry-run] " : "";
+      console.log(
+        `${prefix}published ${item.serviceId} (${item.language ?? "unknown"}, ${item.version}): ` +
+        `${item.modules} modules, ${item.bindings} bindings`,
+      );
+      console.log(`  architecture: ${item.architectureUrl}`);
+      console.log(`  focus:        ${item.focusUrl}`);
+    }
+    if (releaseSnapshot) {
+      console.log(`recorded release topology snapshot: ${version}`);
+    }
+  }
+  return 0;
+}
+
+async function runPublish(args: ParsedArgs, deprecations: DeprecationReporter): Promise<number> {
+  const { config, baseDir } = loadConfigWithWarning(args.values.config, deprecations);
+  const { aineUrl, workspace, token } = resolveAineConnection(args, config, deprecations);
+  const version = args.values.version ?? process.env.IRIS_VERSION ?? "latest";
+  const dryRun = args.flags.has("dry-run");
+  const asJson = args.flags.has("json");
+
+  if (!aineUrl) {
+    console.error("error: --aine-url (or AINE_URL / aineUrl in nomos.aine.json) is required");
+    return 2;
+  }
+
+  const client = new AineClient({ baseUrl: aineUrl, workspace, token });
+  const published: {
+    serviceId: string;
+    version: string;
+    language?: string;
+    modules: number;
+    bindings: number;
+    architectureUrl: string;
+    focusUrl: string;
+    dryRun: boolean;
+  }[] = [];
+
+  if (args.values.facts) {
+    const factsPath = path.resolve(args.values.facts);
+    if (!fs.existsSync(factsPath)) {
+      console.error(`error: facts file not found: ${args.values.facts}`);
+      return 3;
+    }
+    const facts = JSON.parse(fs.readFileSync(factsPath, "utf8")) as AtlasFacts;
+    const invalid = validateAtlasFacts(facts);
+    if (invalid) {
+      console.error(`error: ${invalid}`);
+      return 3;
+    }
+    const targets = resolveServiceTargets(config, baseDir, { serviceId: args.values.service });
+    const serviceId = targets[0].id;
+    if (!dryRun) {
+      await client.publishServiceSnapshot(serviceId, {
+        version,
+        language: args.values.language ?? facts.language,
+        facts,
+      });
+    }
+    const links = buildAineDeepLinks(aineUrl, serviceId, workspace);
+    published.push({
+      serviceId,
+      version,
+      language: args.values.language ?? facts.language,
+      modules: facts.modules.length,
+      bindings: facts.resourceBindings?.length ?? 0,
+      architectureUrl: links.architectureUrl,
+      focusUrl: links.focusUrl,
+      dryRun,
+    });
+  } else {
+    const targets = resolveServiceTargets(config, baseDir, {
+      root: args.values.root ?? args.positional[0],
+      serviceId: args.values.service,
+      language: args.values.language,
+      includeTypes: args.flags.has("no-types") ? false : undefined,
+      scanBindings: args.flags.has("no-bindings") ? false : undefined,
+      workspaceConfig: args.values["workspace-config"],
+    });
+
+    const analyzersDir = args.values["analyzers-dir"] ?? config.analyzersDir;
+    const downloadPacks = args.flags.has("download-packs") || config.downloadPacks === true;
+    const release = args.values.release ?? config.release;
+    const cacheDir = args.values["cache-dir"] ?? config.cacheDir;
+
+    for (const target of targets) {
+      const result = await analyzeService({
+        root: target.root,
+        language: target.language,
+        workspaceConfig: target.workspaceConfig,
+        exclude: target.exclude,
+        analyzersDirs: analyzersDir ? [analyzersDir] : [],
+        downloadPacks,
+        release,
+        cacheDir,
+        includeTypes: target.includeTypes,
+        scanBindings: target.scanBindings,
+        layerRules: target.layerRules,
+        explicitBindings: target.resourceBindings,
+      });
+
+      if (!dryRun) {
+        await client.publishServiceSnapshot(target.id, {
+          version,
+          language: result.language,
+          facts: result.facts,
+        });
+      }
+
+      const links = buildAineDeepLinks(aineUrl, target.id, workspace);
+      published.push({
+        serviceId: target.id,
+        version,
+        language: result.language,
+        modules: result.facts.modules.length,
+        bindings: result.facts.resourceBindings?.length ?? 0,
+        architectureUrl: links.architectureUrl,
+        focusUrl: links.focusUrl,
+        dryRun,
+      });
+    }
+  }
+
+  let releaseSnapshot: unknown;
+  if (args.flags.has("snapshot-release") && !dryRun) {
+    releaseSnapshot = await client.createReleaseSnapshot(version);
+  }
+
+  if (asJson) {
+    console.log(JSON.stringify({ published, ...(releaseSnapshot ? { releaseSnapshot } : {}) }, null, 2));
+  } else {
+    for (const item of published) {
+      const prefix = item.dryRun ? "[dry-run] " : "";
+      console.log(
+        `${prefix}published ${item.serviceId} (${item.language ?? "unknown"}, ${item.version}): ` +
+        `${item.modules} modules, ${item.bindings} bindings`,
+      );
+      console.log(`  architecture: ${item.architectureUrl}`);
+      console.log(`  focus:        ${item.focusUrl}`);
+    }
+    if (releaseSnapshot) {
+      console.log(`recorded release topology snapshot: ${version}`);
+    }
+  }
+  return 0;
+}
+
+async function runSnapshot(args: ParsedArgs, deprecations: DeprecationReporter): Promise<number> {
+  const { config } = loadConfigWithWarning(args.values.config, deprecations);
+  const { aineUrl, workspace, token } = resolveAineConnection(args, config, deprecations);
+  const label = args.values.label ?? args.values.version;
+
+  if (!aineUrl || !label) {
+    console.error("error: --aine-url and --label are required");
+    return 2;
+  }
+
+  const client = new AineClient({ baseUrl: aineUrl, workspace, token });
+  const result = await client.createReleaseSnapshot(label);
+  if (args.flags.has("json")) {
+    console.log(JSON.stringify(result, null, 2));
+  } else {
+    console.log(`recorded release topology snapshot: ${label}`);
+  }
+  return 0;
+}
+
+function runValidate(args: ParsedArgs): number {
+  const file = args.positional[0] ?? args.values.facts;
+  if (!file) {
+    console.error("error: validate requires a path to facts.json");
+    return 2;
+  }
+  const resolved = path.resolve(file);
+  if (!fs.existsSync(resolved)) {
+    console.error(`error: file not found: ${file}`);
+    return 3;
+  }
+  const doc = JSON.parse(fs.readFileSync(resolved, "utf8")) as unknown;
+  const invalid = validateAtlasFacts(doc);
+  if (invalid) {
+    console.error(`invalid: ${invalid}`);
+    return 1;
+  }
+  console.log(`valid: ${file} matches nomos-facts.schema.json (1.0.0)`);
+  return 0;
+}
+
+async function runMcp(args: ParsedArgs, deprecations: DeprecationReporter): Promise<number> {
+  const factsFile = args.values.facts;
+  const loadFacts = async (): Promise<AtlasFacts> => {
+    if (factsFile) {
+      const resolved = path.resolve(factsFile);
+      if (!fs.existsSync(resolved)) {
+        throw new Error(`facts file not found: ${factsFile}`);
+      }
+      const doc = JSON.parse(fs.readFileSync(resolved, "utf8")) as AtlasFacts;
+      const invalid = validateAtlasFacts(doc);
+      if (invalid) throw new Error(invalid);
+      return doc;
+    }
+
+    const { config, baseDir } = loadConfigWithWarning(args.values.config, deprecations);
+    const target = resolveServiceTargets(config, baseDir, {
+      root: args.values.root ?? args.positional[0],
+      serviceId: args.values.service,
+      language: args.values.language,
+      includeTypes: args.flags.has("no-types") ? false : undefined,
+      scanBindings: args.flags.has("no-bindings") ? false : undefined,
+      workspaceConfig: args.values["workspace-config"],
+    })[0];
+
+    const analyzersDir = args.values["analyzers-dir"] ?? config.analyzersDir;
+    const downloadPacks = args.flags.has("download-packs") || config.downloadPacks === true;
+    const release = args.values.release ?? config.release;
+    const cacheDir = args.values["cache-dir"] ?? config.cacheDir;
+
+    const result = await analyzeService({
+      root: target.root,
+      language: target.language,
+      workspaceConfig: target.workspaceConfig,
+      exclude: target.exclude,
+      analyzersDirs: analyzersDir ? [analyzersDir] : [],
+      downloadPacks,
+      release,
+      cacheDir,
+      includeTypes: target.includeTypes,
+      scanBindings: target.scanBindings,
+      layerRules: target.layerRules,
+      explicitBindings: target.resourceBindings,
+    });
+    return result.facts;
+  };
+
+  const server = createMcpServer(loadFacts);
+  await server.serveStdio();
+  return 0;
+}
+
+export async function main(argv: string[]): Promise<number> {
+  const parsed = parseArgs(argv);
+  if (!parsed || parsed.flags.has("help") || !parsed.command) {
+    console.log(USAGE);
+    return parsed?.flags.has("help") ? 0 : 2;
+  }
+
+  const deprecations = new DeprecationReporter();
+
+  try {
+    switch (parsed.command) {
+      case "scan":
+        return await runScan(parsed, deprecations);
+      case "export":
+        return await runExport(parsed, deprecations);
+      case "publish":
+        return await runPublish(parsed, deprecations);
+      case "snapshot":
+        return await runSnapshot(parsed, deprecations);
+      case "validate":
+        return runValidate(parsed);
+      case "mcp":
+        return await runMcp(parsed, deprecations);
+      default:
+        console.error(`error: unknown command "${parsed.command}"\n\n${USAGE}`);
+        return 2;
+    }
+  } catch (err) {
+    console.error(`error: ${err instanceof Error ? err.message : String(err)}`);
+    return 1;
+  }
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main(process.argv.slice(2)).then((code) => {
+    process.exitCode = code;
+  });
+}
