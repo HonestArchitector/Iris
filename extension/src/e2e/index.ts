@@ -78,12 +78,13 @@ export async function run(): Promise<void> {
   const lenses = await vscode.commands.executeCommand<vscode.CodeLens[]>("vscode.executeCodeLensProvider", uri);
   assert.ok(lenses.some((l) => l.command?.title.includes("cyclomatic")), "no metric lens");
 
-  const graphTitle = interfaceTranslator()("Nomos: Dependency Graph");
+  const t = interfaceTranslator();
+  const graphTitles = new Set([t("Iris: Architecture View"), t("Iris: Dependency Graph"), t("Iris: Type Architecture")]);
   await vscode.commands.executeCommand("iris.showGraph");
   // The tab list catches up with a new panel a moment after the command returns.
   const graphGroup = async (): Promise<vscode.ViewColumn> => {
     for (let attempt = 0; attempt < 100; attempt++) {
-      const group = vscode.window.tabGroups.all.find((g) => g.tabs.some((t) => t.label === graphTitle));
+      const group = vscode.window.tabGroups.all.find((g) => g.tabs.some((tab) => graphTitles.has(tab.label)));
       if (group) return group.viewColumn;
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
@@ -98,7 +99,7 @@ export async function run(): Promise<void> {
   await vscode.commands.executeCommand("iris.openGraphWindow");
   const fromWindow = await openNextToGraph(uri, 5, await graphGroup());
   assert.equal(Math.abs(fromWindow.viewColumn! - await graphGroup()), 1, "code must open next to the graph in a separate window too");
-  const graphTabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.label === graphTitle);
+  const graphTabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((tab) => graphTitles.has(tab.label));
   assert.equal(graphTabs.length, 1, "the graph must stay a single tab");
 
   // Stage 11: every analyzer fills the structure of facts 1.3.0, and the class diagram of its largest module with types
