@@ -75,7 +75,9 @@ window.acquireVsCodeApi = () => ({ postMessage(message) {
 const folder = path.resolve(path.dirname(out), "score-screenshot-page");
 fs.mkdirSync(folder, { recursive: true });
 fs.copyFileSync(path.join(extension, "media", "score.js"), path.join(folder, "score.js"));
-const html = scorePage("n", "score.js", locale)
+fs.copyFileSync(path.join(extension, "media", "iris-vscode-tokens.css"), path.join(folder, "iris-vscode-tokens.css"));
+const html = scorePage("n", "score.js", locale, "iris-vscode-tokens.css")
+  .replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, "")
   .replace(`<style nonce="n">`, `<style nonce="n">${variables}\n`)
   .replace(`<body>`, `<body class="${isLight ? "vscode-light" : "vscode-dark"}">`)
   .replace(`<script nonce="n" src`, `<script nonce="n">${host}</script>\n<script nonce="n" src`);

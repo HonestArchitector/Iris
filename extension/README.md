@@ -26,8 +26,8 @@ No configuration is needed: without a `iris.json`, every installed analyzer runs
 | 🏛️ **Architecture View (Default, 6 Patterns)** | Opens by default with a one-click toolbar switcher (**Architecture** / **Dependency graph** / **DSM matrix**). Groups modules into colored architectural zones (**Layered**, **Onion / Clean**, **Hexagonal**, **MVC / MVVM**, **Microkernel**, **Pipes & Filters**) using the unified 5-layer palette (`Presentation`, `Application`, `Domain`, `Infrastructure`, `Other`), detects direction violations with exact `file:line` jumps, and duplicates them in **Problems** (`ARCH001`) and **Structural Metrics**. |
 | 🧩 **Type Architecture & UML** | Double-click any module to inspect its types in colored zones (**Entrypoints**, **Contracts**, **Core Logic**, **Data & Models**, **Utilities**, **Neighboring Modules**) or **By file**, switch in one click to **Type graph** or **UML classes** (exportable to PlantUML and Mermaid), and return via **`← Modules`** (`Alt+←`). |
 | 🕸️ **Clean Graph & DSM Matrix** | Zero multi-edges (at most one weight-scaled curve per pair), a clean **Display** menu for direction, transitive reduction, utility-hub filtering, and folder folding, **Focus** ego-graph selector (`1`/`2` hops, `Blast Radius`), file spotlight on `Show on graph`, and an opt-in **DSM matrix**. |
-| 🔀 **Concurrency Analysis** | Detects `async`, threads, channels, locks, and reactive streams across all 8 languages and flags common concurrency pitfalls (`CON001–CON006`: blocking in async, fire-and-forget tasks, `await` in loops/locks, shared mutable state, unmanaged subscriptions, missing cancellation). |
-| 🛡️ **Smart Scope & Third-Party Exclusions** | Automatically skips third-party and vendored code across all 8 languages (`.gitignore` with `!` negations, `.gitmodules`, `vendor`/`third_party`/`externals`/`submodules`, plus NuGet `packages/` in C#). Never shows third-party problems; lists your module's **External packages** cleanly in its card, with one-click **Exclude** and **Manage Exclusions** (`iris.manageExcludes`) to hide or restore folders anytime. |
+| 🔀 **Concurrency Analysis** | Detects `async`, threads, channels, locks, and reactive streams across all 9 languages and flags common concurrency pitfalls (`CON001–CON006`: blocking in async, fire-and-forget tasks, `await` in loops/locks, shared mutable state, unmanaged subscriptions, missing cancellation). |
+| 🛡️ **Smart Scope & Third-Party Exclusions** | Automatically skips third-party and vendored code across all 9 languages (`.gitignore` with `!` negations, `.gitmodules`, `vendor`/`third_party`/`externals`/`submodules`, `target/`, plus NuGet `packages/` in C#). Never shows third-party problems; lists your module's **External packages** cleanly in its card, with one-click **Exclude** and **Manage Exclusions** (`iris.manageExcludes`) to hide or restore folders anytime. |
 | 🎓 **Optional Quick Tour** | Gently offers a 5-step interactive tour on first launch in a new workspace (never opens without consent; always available via **Iris: Quick Tour**). |
 | 🤖 **Optional AI & MCP Bridge** | One-click **AI context** (Markdown for any external agent), VS Code Chat participants (`@iris-review`, `@iris-perf`, `@iris-arch` via `vscode.lm`), and an embedded zero-dependency **MCP server** (`iris_overview`, `iris_score`, `iris_findings`, `iris_dependencies`, `iris_cycles`, `iris_hotspots`, `iris_diff`, `iris_source`). |
 
@@ -55,6 +55,7 @@ Each analyzer comes in its own language pack, so you install only what your proj
 | **Iris: Java** (`iris-java`) | Java | JDK 17 or newer |
 | **Iris: Kotlin** (`iris-kotlin`) | Kotlin | Java 17 or newer |
 | **Iris: Ruby** (`iris-ruby`) | Ruby | Ruby 3.3 or newer |
+| **Iris: Rust** (`iris-rust`) | Rust | nothing: a binary for your platform |
 
 ## Embedded MCP Server
 
@@ -68,7 +69,7 @@ Iris ships a zero-dependency **MCP server** (stdio, JSON-RPC 2.0, MCP `2025-06-1
 
 ### Option 2 — External MCP clients (Claude Code, Cursor, Windsurf, Claude Desktop, Codex)
 
-Point your client to the bundled `out/mcp/server.js` inside the installed extension folder (`~/.vscode/extensions/honestarchitector.iris-<version>/out/mcp/server.js`) and a snapshot folder (default `.iris`, produced by `iris-ci` / `iris-ci`):
+Point your client to the bundled `out/mcp/server.js` inside the installed extension folder (`~/.vscode/extensions/honestarchitector.iris-<version>/out/mcp/server.js`) and a snapshot folder (default `.iris`, produced by `iris-ci`):
 
 ```json
 {
@@ -77,7 +78,7 @@ Point your client to the bundled `out/mcp/server.js` inside the installed extens
       "command": "node",
       "args": [
         "/path/to/honestarchitector.iris-<version>/out/mcp/server.js",
-        "--snapshot", ".nomos",
+        "--snapshot", ".iris",
         "--root", ".",
         "--locale", "en"
       ]
