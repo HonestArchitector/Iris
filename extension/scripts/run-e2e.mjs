@@ -63,12 +63,14 @@ if (bundled) {
     if (result.status !== 0) throw new Error(`could not install ${id} into the test profile`);
   };
   vsix.forEach(install);
-  // The registry entries: those of the installed packs (the "nomos" key of their package.json, D-062) or the bundle's.
+  // The registry entries: those of the installed packs (the "iris" key of their package.json, D-062/D-079) or the bundle's.
   const analyzers = packs
     ? fs.readdirSync(extensionsDir, { withFileTypes: true }).filter((e) => e.isDirectory())
       .flatMap((e) => {
         const manifest = path.join(extensionsDir, e.name, "package.json");
-        return fs.existsSync(manifest) ? JSON.parse(fs.readFileSync(manifest, "utf8")).nomos?.analyzers ?? [] : [];
+        if (!fs.existsSync(manifest)) return [];
+        const pkg = JSON.parse(fs.readFileSync(manifest, "utf8"));
+        return pkg.iris?.analyzers ?? pkg.nomos?.analyzers ?? [];
       })
     : JSON.parse(fs.readFileSync(registry, "utf8")).analyzers;
   if (!analyzers.length) throw new Error(packs ? "the installed packs have no analyzers" : `${registry} has no analyzers`);
