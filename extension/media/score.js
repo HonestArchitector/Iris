@@ -14,6 +14,8 @@
   let sort = { key: "overall", dir: 1 };
   /** Active tab on the system dashboard: "overview" (default) or "analytics". */
   let activeTab = "overview";
+  /** Active tab on the module dashboard: "overview", "units", or "charts". */
+  let activeModuleTab = "overview";
 
   // ---- text ---------------------------------------------------------------------------------------------------------
 
@@ -83,20 +85,48 @@
   function token(name) {
     return getComputedStyle(document.body).getPropertyValue(name).trim();
   }
-  function rgb(hex) {
-    const m = /^#?([0-9a-f]{6})$/i.exec(hex);
-    if (!m) return [128, 128, 128];
-    const v = parseInt(m[1], 16);
-    return [v >> 16, (v >> 8) & 255, v & 255];
+  function rgb(color) {
+    const raw = String(color || "").trim();
+    const hex6 = /^#?([0-9a-f]{6})$/i.exec(raw);
+    if (hex6) {
+      const v = parseInt(hex6[1], 16);
+      return [v >> 16, (v >> 8) & 255, v & 255];
+    }
+    const hex3 = /^#?([0-9a-f]{3})$/i.exec(raw);
+    if (hex3) {
+      return [...hex3[1]].map((c) => parseInt(c + c, 16));
+    }
+    const fn = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i.exec(raw);
+    if (fn) return [Number(fn[1]), Number(fn[2]), Number(fn[3])];
+    return [128, 128, 128];
   }
-  /** Diverging color of a score: low pole, gray midpoint at 50, high pole. */
+  function sortIcon(parent, dir) {
+    const icon = svg("svg", { class: "sort-icon", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true" }, parent);
+    const d = dir === "descending" ? "M8 3.5V12.5M4.5 9L8 12.5L11.5 9" : "M8 12.5V3.5M4.5 7L8 3.5L11.5 7";
+    svg("path", { d, stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" }, icon);
+    return icon;
+  }
+  function backIcon(parent) {
+    const icon = svg("svg", { class: "ui-icon", viewBox: "0 0 20 20", fill: "none", "aria-hidden": "true" }, parent);
+    svg("path", { d: "M12.5 5L7.5 10L12.5 15", stroke: "currentColor", "stroke-width": "1.6", "stroke-linecap": "round", "stroke-linejoin": "round" }, icon);
+    return icon;
+  }
+  function makeKeyboardClickable(node, action) {
+    node.setAttribute("tabindex", "0");
+    if (node.tagName !== "BUTTON" && node.tagName !== "A") node.setAttribute("role", "button");
+    node.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" || ev.key === " ") {
+        ev.preventDefault();
+        action(ev);
+      }
+    });
+  }
+  /** Neutral structural metric color (no traffic-light red/green verdict). */
   function scoreColor(value) {
-    if (value === null || value === undefined) return token("--muted");
-    const t = Math.max(0, Math.min(1, value / 100));
-    const [a, b, k] = t < 0.5 ? [rgb(token("--low")), rgb(token("--mid")), t * 2] : [rgb(token("--mid")), rgb(token("--high")), (t - 0.5) * 2];
-    return `rgb(${a.map((c, i) => Math.round(c + (b[i] - c) * k)).join(",")})`;
+    if (value === null || value === undefined) return token("--iris-muted") || "#8a9ab5";
+    return token("--iris-accent") || "#06b6d4";
   }
-  const classColor = { core: "--series-2", shared: "--series-1", control: "--series-3", periphery: "--muted" };
+  const classColor = { core: "--series-2", shared: "--series-1", control: "--series-3", periphery: "--iris-muted" };
 
   function meter(parent, value) {
     const m = el("div", { class: "meter" }, parent);
@@ -181,10 +211,11 @@
     // The selected module on top of the others.
     const chosen = g.querySelector("circle.selected");
     if (chosen) g.appendChild(chosen);
-    const legend = el("div", { class: "legend" }, c);
-    el("span", { class: "gradient" }, legend, `0 — 100 ${S.scores.overall.name}`);
     const omitted = modules.length - drawn.length;
-    if (omitted) el("span", { style: "--swatch: transparent" }, legend, fill(S.martinOmitted, omitted));
+    if (omitted) {
+      const legend = el("div", { class: "legend" }, c);
+      el("span", { style: "--swatch: transparent" }, legend, fill(S.martinOmitted, omitted));
+    }
   }
 
   function couplingChart(parent, modules) {
@@ -200,8 +231,6 @@
       hover(dot, `${fill(S.tips.coupling, m.name, m.ca, m.ce, m.loc)}\n${S.tips.openModule}`);
       dot.addEventListener("click", () => openModule(m.id));
     }
-    const legend = el("div", { class: "legend" }, c);
-    el("span", { class: "gradient" }, legend, `0 — 100 ${S.scores.overall.name}`);
   }
 
   function visibilityChart(parent, data) {
@@ -349,32 +378,34 @@
       const m = el("div", { class: "meter" }, lost);
       const bar = el("div", {}, m);
       bar.style.width = `${(p.lost / top) * 100}%`;
-      bar.style.background = token("--low");
+      bar.style.background = p.component === "acyclic" ? (token("--iris-danger") || "#f87171") : (token("--iris-accent") || "#06b6d4");
       const what = el("div", { class: "what" }, row);
       const head = el("div", { class: "problem-head" }, what);
       const firstLoc = p.locations?.find((l) => l.file);
       const titleText = `${S.components[p.component].name} ${number.format(p.value)} (${S.scores[p.score].name})`;
       if (firstLoc) {
         const mainLink = el("a", { class: "problem-title", title: `${firstLoc.file}${firstLoc.line ? `:${firstLoc.line}` : ""}\n${S.tips.openCode}` }, head, titleText);
-        mainLink.addEventListener("click", () => openCode(firstLoc.file, firstLoc.line, firstLoc.endLine));
+        const openFirst = () => openCode(firstLoc.file, firstLoc.line, firstLoc.endLine);
+        mainLink.addEventListener("click", openFirst);
+        makeKeyboardClickable(mainLink, openFirst);
       } else {
         el("span", { class: "problem-title" }, head, titleText);
       }
       const actions = el("span", { class: "problem-actions" }, head);
       if (withModule) {
-        const a = el("button", { class: "pill-btn", type: "button", title: S.tips.openModule }, actions, p.name);
+        const a = el("button", { class: "action-link", type: "button", title: S.tips.openModule }, actions, p.name);
         a.addEventListener("click", () => openModule(p.module));
       }
       if (StructuralComponents.has(p.component)) {
-        const g = el("button", { class: "pill-btn", type: "button", title: S.tips.revealInGraph }, actions, S.onGraph);
+        const g = el("button", { class: "action-link", type: "button", title: S.tips.revealInGraph }, actions, S.onGraph);
         g.addEventListener("click", () => revealInGraph(p.module));
       }
       if (S.copyAi) {
-        const copyBtn = el("button", { class: "pill-btn", type: "button", title: S.copyAiTip }, actions, S.copyAi);
+        const copyBtn = el("button", { class: "action-link", type: "button", title: S.copyAiTip }, actions, S.copyAi);
         copyBtn.addEventListener("click", () => vscode.postMessage({ type: "copyAi", problem: p }));
       }
       if (S.askAi) {
-        const askBtn = el("button", { class: "pill-btn", type: "button", title: S.askAiTip }, actions, S.askAi);
+        const askBtn = el("button", { class: "action-link", type: "button", title: S.askAiTip }, actions, S.askAi);
         askBtn.addEventListener("click", () => vscode.postMessage({ type: "askAi", problem: p }));
       }
       el("div", { class: "detail" }, what, componentDetail(p.component, p.inputs));
@@ -389,7 +420,9 @@
             const li = el("li", { class: loc.file ? "problem-loc clickable" : "problem-loc" }, ul);
             if (loc.file) {
               li.title = `${loc.file}${loc.line ? `:${loc.line}` : ""}\n${S.tips.openCode}`;
-              li.addEventListener("click", () => openCode(loc.file, loc.line, loc.endLine));
+              const openLoc = () => openCode(loc.file, loc.line, loc.endLine);
+              li.addEventListener("click", openLoc);
+              makeKeyboardClickable(li, openLoc);
             }
             el("span", { class: "loc-label" }, li, loc.label);
             if (loc.detail) el("span", { class: "loc-meta" }, li, loc.detail);
@@ -426,11 +459,11 @@
     el("span", { class: "detail" }, metaRow, arch.role ? `${fill(S.arch.role, roleLabel(arch.role))} · ${summaryText}` : summaryText);
     const actions = el("span", { class: "problem-actions" }, metaRow);
     if (S.copyAi) {
-      const btn = el("button", { class: "pill-btn", type: "button", title: S.copyAiTip }, actions, S.copyAi);
+      const btn = el("button", { class: "action-link", type: "button", title: S.copyAiTip }, actions, S.copyAi);
       btn.addEventListener("click", () => vscode.postMessage({ type: "archCopyAi" }));
     }
     if (S.askAi) {
-      const btn = el("button", { class: "pill-btn", type: "button", title: S.askAiTip }, actions, S.askAi);
+      const btn = el("button", { class: "action-link", type: "button", title: S.askAiTip }, actions, S.askAi);
       btn.addEventListener("click", () => vscode.postMessage({ type: "archAskAi" }));
     }
     if (!arch.violations?.length) {
@@ -444,21 +477,23 @@
       const route = el("span", { class: "loc-label" }, li, `${v.fromName} → ${v.toName}`);
       if (v.file) {
         route.title = `${v.file}:${v.line}\n${S.tips.openCode}`;
-        route.addEventListener("click", () => openCode(v.file, v.line));
+        const openV = () => openCode(v.file, v.line);
+        route.addEventListener("click", openV);
+        makeKeyboardClickable(route, openV);
       }
       el("span", { class: "loc-meta" }, li, `${kindLabel} (${roleLabel(v.fromRole)} → ${roleLabel(v.toRole)}, ${v.count})`);
       if (v.file) {
         const f = el("span", { class: "loc-file" }, li, shortPath(v.file, v.line));
         f.addEventListener("click", () => openCode(v.file, v.line));
       }
-      const g = el("button", { class: "pill-btn", type: "button", title: S.tips.revealInGraph }, li, S.onGraph);
+      const g = el("button", { class: "action-link", type: "button", title: S.tips.revealInGraph }, li, S.onGraph);
       g.addEventListener("click", (ev) => { ev.stopPropagation(); revealInGraph(v.from); });
       if (S.copyAi) {
-        const cb = el("button", { class: "pill-btn", type: "button", title: S.copyAiTip }, li, S.copyAi);
+        const cb = el("button", { class: "action-link", type: "button", title: S.copyAiTip }, li, S.copyAi);
         cb.addEventListener("click", (ev) => { ev.stopPropagation(); vscode.postMessage({ type: "archCopyAi", violationId: v.id }); });
       }
       if (S.askAi) {
-        const ab = el("button", { class: "pill-btn", type: "button", title: S.askAiTip }, li, S.askAi);
+        const ab = el("button", { class: "action-link", type: "button", title: S.askAiTip }, li, S.askAi);
         ab.addEventListener("click", (ev) => { ev.stopPropagation(); vscode.postMessage({ type: "archAskAi", violationId: v.id }); });
       }
     }
@@ -474,13 +509,17 @@
     const render = () => {
       head.textContent = "";
       for (const col of columns) {
-        const th = el("th", { "aria-sort": local.key === col.key ? (local.dir > 0 ? "descending" : "ascending") : undefined, title: col.title }, head, col.name);
-        th.addEventListener("click", () => {
+        const sortDir = local.key === col.key ? (local.dir > 0 ? "descending" : "ascending") : undefined;
+        const th = el("th", { "aria-sort": sortDir, title: col.title, tabindex: "0" }, head, col.name);
+        if (sortDir) sortIcon(th, sortDir);
+        const doSort = () => {
           local.dir = local.key === col.key ? -local.dir : 1;
           local.key = col.key;
           options?.onSort?.(local);
           render();
-        });
+        };
+        th.addEventListener("click", doSort);
+        th.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); doSort(); } });
       }
       body.textContent = "";
       const sorted = local.key ? [...rows].sort((a, b) => compare(columns.find((c) => c.key === local.key).value(a), columns.find((c) => c.key === local.key).value(b)) * local.dir) : rows;
@@ -490,7 +529,10 @@
           const td = el("td", {}, tr);
           (col.cell || ((cell, row) => (cell.textContent = col.text ? col.text(row) : String(col.value(row) ?? ""))))(td, r);
         }
-        if (onRow) tr.addEventListener("click", () => onRow(r));
+        if (onRow) {
+          tr.addEventListener("click", () => onRow(r));
+          makeKeyboardClickable(tr, () => onRow(r));
+        }
         if (options?.title) tr.title = options.title;
       }
     };
@@ -579,15 +621,30 @@
 
   // ---- views --------------------------------------------------------------------------------------------------------
 
-  function header(data, title, back) {
+  function header(data, title, back, moduleId) {
     const h = el("header", {}, app);
-    if (back) el("button", {}, h, S.back).addEventListener("click", () => vscode.postMessage({ type: "system" }));
+    if (back) {
+      const btn = el("button", { type: "button" }, h);
+      backIcon(btn);
+      el("span", {}, btn, S.back);
+      btn.addEventListener("click", () => vscode.postMessage({ type: "system" }));
+    }
     el("h1", {}, h, title);
+    if (moduleId && S.showOnGraph) {
+      const graphBtn = el("button", { type: "button", title: S.tips.revealInGraph }, h, S.showOnGraph);
+      graphBtn.addEventListener("click", () => revealInGraph(moduleId));
+    }
     if (state.runs.length > 1) {
       const label = el("label", {}, h, `${S.analysis} `);
       const select = el("select", {}, label);
       state.runs.forEach((r, i) => el("option", { value: i, selected: i === state.run ? "selected" : undefined }, select, r));
       select.addEventListener("change", () => vscode.postMessage({ type: "run", index: Number(select.value) }));
+    }
+    if (state.stale && S.staleUpdate) {
+      const staleBtn = el("button", { type: "button", class: "stale-chip", title: S.staleUpdateHint }, h);
+      el("span", { class: "iris-status-dot dot-medium" }, staleBtn);
+      el("span", {}, staleBtn, S.staleUpdate);
+      staleBtn.addEventListener("click", () => vscode.postMessage({ type: "analyzeChanged" }));
     }
     return h;
   }
@@ -631,71 +688,99 @@
 
   function moduleView(data) {
     const m = data.module;
-    header(data, `${m.name}`, true);
+    header(data, `${m.name}`, true, m.id);
     el("p", { class: "note" }, app, `${m.id} · ${data.language}. ${fill(S.moduleSummary, m.units, m.loc, m.findings, show(data.systemOverall))}${m.zone ? ` · ${S.zones[m.zone]}` : ""}`);
     const tiles = el("div", { class: "tiles" }, app);
     tile(tiles, S.scores.overall.name, m.overall, S.scores.overall.about, null, data.delta?.overall);
     for (const s of m.components) {
       tile(tiles, S.scores[s.key].name, s.value, null, s.components.map((c) => ({ name: S.components[c.key].name, value: c.value, detail: c.value === null ? S.notDefined : componentDetail(c.key, c.inputs) })), data.delta?.scores?.[s.key]);
     }
+    if (data.selected) activeModuleTab = "units";
+    const tabsBar = el("div", { class: "tabs", role: "tablist" }, app);
     const grid = el("div", { class: "grid" }, app);
-    problems(grid, data.problems, false);
-    architectureCard(grid, data.architecture);
-    martin(grid, data.modules, m.id);
-
-    const links = card(grid, S.cards.links);
-    const box = el("div", { class: "links" }, links);
-    for (const [title, list] of [[S.cards.incoming, data.incoming], [S.cards.outgoing, data.outgoing]]) {
-      const col = el("div", {}, box);
-      el("h2", {}, col, `${title} (${list.length})`);
-      const ul = el("ul", {}, col);
-      if (!list.length) el("li", { class: "empty" }, ul, S.cards.noLinks);
-      for (const l of list.slice(0, 25)) {
-        const li = el("li", {}, ul);
-        el("a", { class: "module", title: `${l.module}\n${S.tips.openModule}` }, li, l.name).addEventListener("click", () => openModule(l.module));
-        el("span", {}, li, number.format(l.count));
+    const renderModuleTab = () => {
+      tabsBar.textContent = "";
+      for (const [id, label] of [
+        ["overview", S.tabs.overview],
+        ["units", S.tabs.units || S.cards.units],
+        ["charts", S.tabs.charts || S.cards.links],
+      ]) {
+        const active = activeModuleTab === id;
+        const btn = el("button", { class: active ? "tab active" : "tab", type: "button", role: "tab", "aria-selected": active ? "true" : "false" }, tabsBar, label);
+        btn.addEventListener("click", () => {
+          if (activeModuleTab === id) return;
+          activeModuleTab = id;
+          renderModuleTab();
+        });
       }
-    }
+      grid.textContent = "";
+      if (activeModuleTab === "units") {
+        const units = card(grid, S.cards.units, null, true);
+        table(units, [
+          { key: "name", name: S.columns.unit, value: (u) => u.name, cell: (td, u) => { td.textContent = u.name; td.title = `${u.id} (${u.isType ? S.type : S.function})\n${S.tips.openCode}`; } },
+          { key: "blastRadius", name: S.columns.blastRadius, value: (u) => u.blastRadius },
+          { key: "fanOut", name: S.columns.fanOut, value: (u) => u.fanOut },
+          { key: "cls", name: S.columns.cls, value: (u) => S.classes[u.cls], text: (u) => S.classes[u.cls] },
+          { key: "cycle", name: S.columns.cycle, value: (u) => (u.inCycle ? 1 : 0), text: (u) => (u.inCycle ? S.yes : "") },
+          { key: "cbo", name: "CBO", value: (u) => u.metrics.cbo, text: (u) => dash(u.metrics.cbo) },
+          { key: "lcom4", name: "LCOM4", value: (u) => u.metrics.lcom4, text: (u) => dash(u.metrics.lcom4) },
+          { key: "wmc", name: "WMC", value: (u) => u.metrics.wmc, text: (u) => dash(u.metrics.wmc) },
+          { key: "dit", name: "DIT", value: (u) => u.metrics.dit, text: (u) => dash(u.metrics.dit) },
+          { key: "cyclomatic", name: S.columns.cyclomatic, value: (u) => u.metrics.cyclomatic, text: (u) => dash(u.metrics.cyclomatic) },
+          { key: "mi", name: S.columns.mi, value: (u) => u.metrics.maintainabilityIndex, text: (u) => dash(u.metrics.maintainabilityIndex) },
+        ], data.units, (u) => openCode(u.file, u.line), { selected: (u) => u.id === data.selected, title: S.tips.openCode });
 
-    const cats = card(grid, S.cards.categories);
-    if (!data.categories.length) el("div", { class: "empty" }, cats, S.cards.noFindings);
-    else table(cats, [
-      { key: "category", name: S.columns.category, value: (c) => c.category },
-      { key: "count", name: S.columns.findings, value: (c) => c.count },
-      { key: "penalty", name: S.columns.penalty, value: (c) => c.penalty, text: (c) => number.format(c.penalty) },
-    ], data.categories);
+        const fns = card(grid, S.cards.functions, null, true);
+        table(fns, [
+          { key: "name", name: S.columns.function, value: (f) => f.name, cell: (td, f) => { td.textContent = f.name; td.title = f.id; } },
+          { key: "cyclomatic", name: S.columns.cyclomatic, value: (f) => f.cyclomatic, text: (f) => dash(f.cyclomatic) },
+          { key: "mi", name: S.columns.mi, value: (f) => f.maintainabilityIndex, text: (f) => dash(f.maintainabilityIndex) },
+          { key: "lines", name: S.columns.lines, value: (f) => f.lines, text: (f) => dash(f.lines) },
+        ], data.functions, (f) => openCode(f.file, f.line), { title: S.tips.openCode });
 
-    const units = card(grid, S.cards.units, null, true);
-    table(units, [
-      { key: "name", name: S.columns.unit, value: (u) => u.name, cell: (td, u) => { td.textContent = u.name; td.title = `${u.id} (${u.isType ? S.type : S.function})\n${S.tips.openCode}`; } },
-      { key: "blastRadius", name: S.columns.blastRadius, value: (u) => u.blastRadius },
-      { key: "fanOut", name: S.columns.fanOut, value: (u) => u.fanOut },
-      { key: "cls", name: S.columns.cls, value: (u) => S.classes[u.cls], text: (u) => S.classes[u.cls] },
-      { key: "cycle", name: S.columns.cycle, value: (u) => (u.inCycle ? 1 : 0), text: (u) => (u.inCycle ? S.yes : "") },
-      { key: "cbo", name: "CBO", value: (u) => u.metrics.cbo, text: (u) => dash(u.metrics.cbo) },
-      { key: "lcom4", name: "LCOM4", value: (u) => u.metrics.lcom4, text: (u) => dash(u.metrics.lcom4) },
-      { key: "wmc", name: "WMC", value: (u) => u.metrics.wmc, text: (u) => dash(u.metrics.wmc) },
-      { key: "dit", name: "DIT", value: (u) => u.metrics.dit, text: (u) => dash(u.metrics.dit) },
-      { key: "cyclomatic", name: S.columns.cyclomatic, value: (u) => u.metrics.cyclomatic, text: (u) => dash(u.metrics.cyclomatic) },
-      { key: "mi", name: S.columns.mi, value: (u) => u.metrics.maintainabilityIndex, text: (u) => dash(u.metrics.maintainabilityIndex) },
-    ], data.units, (u) => openCode(u.file, u.line), { selected: (u) => u.id === data.selected, title: S.tips.openCode });
-
-    const fns = card(grid, S.cards.functions, null, true);
-    table(fns, [
-      { key: "name", name: S.columns.function, value: (f) => f.name, cell: (td, f) => { td.textContent = f.name; td.title = f.id; } },
-      { key: "cyclomatic", name: S.columns.cyclomatic, value: (f) => f.cyclomatic, text: (f) => dash(f.cyclomatic) },
-      { key: "mi", name: S.columns.mi, value: (f) => f.maintainabilityIndex, text: (f) => dash(f.maintainabilityIndex) },
-      { key: "lines", name: S.columns.lines, value: (f) => f.lines, text: (f) => dash(f.lines) },
-    ], data.functions, (f) => openCode(f.file, f.line), { title: S.tips.openCode });
-
-    if (data.selected) app.querySelector("tr.selected")?.scrollIntoView({ block: "nearest" });
+        if (data.selected) app.querySelector("tr.selected")?.scrollIntoView({ block: "nearest" });
+      } else if (activeModuleTab === "charts") {
+        martin(grid, data.modules, m.id);
+        const links = card(grid, S.cards.links);
+        const box = el("div", { class: "links" }, links);
+        for (const [title, list] of [[S.cards.incoming, data.incoming], [S.cards.outgoing, data.outgoing]]) {
+          const col = el("div", {}, box);
+          el("h2", {}, col, `${title} (${list.length})`);
+          const ul = el("ul", {}, col);
+          if (!list.length) el("li", { class: "empty" }, ul, S.cards.noLinks);
+          for (const l of list.slice(0, 25)) {
+            const li = el("li", {}, ul);
+            const link = el("a", { class: "module", title: `${l.module}\n${S.tips.openModule}` }, li, l.name);
+            link.addEventListener("click", () => openModule(l.module));
+            makeKeyboardClickable(link, () => openModule(l.module));
+            el("span", {}, li, number.format(l.count));
+          }
+        }
+        const cats = card(grid, S.cards.categories);
+        if (!data.categories.length) el("div", { class: "empty" }, cats, S.cards.noFindings);
+        else table(cats, [
+          { key: "category", name: S.columns.category, value: (c) => c.category },
+          { key: "count", name: S.columns.findings, value: (c) => c.count },
+          { key: "penalty", name: S.columns.penalty, value: (c) => c.penalty, text: (c) => number.format(c.penalty) },
+        ], data.categories);
+      } else {
+        problems(grid, data.problems, false);
+        architectureCard(grid, data.architecture);
+      }
+    };
+    renderModuleTab();
   }
 
   function render() {
     app.textContent = "";
     tip.style.display = "none";
     if (!state || !state.data) {
-      el("p", { class: "note" }, app, S ? (state?.missing ? fill(S.noModule, state.missing) : S.noData) : "");
+      const box = el("div", { class: "empty-state" }, app);
+      el("p", { class: "note" }, box, S ? (state?.missing ? fill(S.noModule, state.missing) : S.noData) : "");
+      if (S?.analyzeWorkspace && !state?.missing) {
+        const btn = el("button", { type: "button", class: "btn-primary" }, box, S.analyzeWorkspace);
+        btn.addEventListener("click", () => vscode.postMessage({ type: "analyze" }));
+      }
       return;
     }
     if (state.data.view === "module") moduleView(state.data);

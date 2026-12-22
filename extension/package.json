@@ -242,7 +242,7 @@
       ]
     },
     "views": {
-      "nomos": [
+      "iris": [
         {
           "type": "webview",
           "id": "iris.sidebar",
@@ -282,11 +282,6 @@
         },
         {
           "command": "iris.showScore",
-          "when": "view == iris.sidebar",
-          "group": "navigation"
-        },
-        {
-          "command": "iris.choosePractices",
           "when": "view == iris.sidebar",
           "group": "navigation"
         },

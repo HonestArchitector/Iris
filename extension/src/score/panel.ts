@@ -30,7 +30,9 @@ export interface ScorePanelHost {
   t: Translate;
   runs(): CoreRun[];
   previousRuns(): CoreRun[];
+  isStale?(): boolean;
   analyze(): Promise<void>;
+  analyzeChanged?(): Promise<void>;
   revealInGraph(target: { language: string; module: string }): Promise<void>;
 }
 
@@ -204,7 +206,7 @@ export class ScorePanel {
     }
     const { t } = this.host;
     this.panel.title = this.shown.view === "module" && data ? t("Iris Metrics: {0}", (data as ModuleView).module.name) : t("Iris: Structural Metrics");
-    void this.panel.webview.postMessage({ type: "score", data, missing, runs: this.runLabels(), run: this.runIndex, strings });
+    void this.panel.webview.postMessage({ type: "score", data, missing, stale: this.host.isStale?.() ?? false, runs: this.runLabels(), run: this.runIndex, strings });
   }
 
   private openPanel(preserveFocus = false): vscode.WebviewPanel {
@@ -224,6 +226,8 @@ export class ScorePanel {
       randomBytes(16).toString("hex"),
       created.webview.asWebviewUri(vscode.Uri.joinPath(media, "score.js")).toString(),
       this.host.locale,
+      created.webview.asWebviewUri(vscode.Uri.joinPath(media, "iris-vscode-tokens.css")).toString(),
+      created.webview.cspSource,
     );
     created.iconPath = vscode.Uri.joinPath(media, "brand", "iris-activity-bar.svg");
     created.onDidDispose(() => (this.panel = undefined));
@@ -232,6 +236,8 @@ export class ScorePanel {
     });
     created.webview.onDidReceiveMessage(async (message: { type: string; id?: string; index?: number; file?: string; line?: number; endLine?: number; module?: string; problem?: ScoreProblemInput; violationId?: string }) => {
       if (message.type === "ready") this.send();
+      else if (message.type === "analyze") await this.host.analyze();
+      else if (message.type === "analyzeChanged") await (this.host.analyzeChanged ? this.host.analyzeChanged() : this.host.analyze());
       else if (message.type === "system") {
         this.shown = { view: "system" };
         this.send();

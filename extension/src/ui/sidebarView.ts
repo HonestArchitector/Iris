@@ -70,6 +70,7 @@ export interface SidebarCallbacks {
   onAnalyze(): void;
   onAnalyzeChanged(): void;
   onShowGraph(): void;
+  onShowTutorial(): void;
   onRevealInGraph(target: { language: string; root: string; module: string }): void;
   onOpenScore(target: { language: string; root: string; module: string }): void;
   onCopyAiFinding(item: SidebarFindingItem): void;
@@ -125,109 +126,244 @@ function collectGitChangedFiles(runs: AnalysisRun[]): { available: boolean; byRo
   return { available, byRoot };
 }
 
-function sidebarHtml(nonce: string, scriptUri: string, locale: Locale): string {
+function sidebarHtml(nonce: string, scriptUri: string, tokensUri: string, cspSource: string, locale: Locale): string {
   return `<!doctype html>
 <html lang="${locale}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${cspSource} 'nonce-${nonce}'; script-src 'nonce-${nonce}'">
+<link rel="stylesheet" href="${tokensUri}">
 <style nonce="${nonce}">
   :root {
-    --card: color-mix(in srgb, var(--vscode-sideBar-background) 88%, var(--vscode-foreground) 12%);
-    --card-2: color-mix(in srgb, var(--vscode-sideBar-background) 94%, var(--vscode-foreground) 6%);
-    --line: color-mix(in srgb, var(--vscode-foreground) 13%, transparent);
-    --iris-cyan: #06b6d4;
-    --iris-blue: #3b82f6;
-    --err: #ef4444;
-    --warn: #f59e0b;
-    --info: #06b6d4;
-    --ok: #10b981;
-    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-    --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --iris-warn: var(--iris-layer-infra-stroke);
+    --iris-info: var(--iris-layer-application-stroke);
+    --iris-ok: var(--iris-layer-domain-stroke);
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; color: var(--vscode-foreground); background: transparent; font: 12px/1.45 var(--vscode-font-family, var(--font-sans)); }
-  #app { padding: 8px 10px 24px; display: flex; flex-direction: column; gap: 10px; }
-  .iris-head { display: flex; align-items: center; gap: 7px; padding: 2px 2px 6px; border-bottom: 1px solid var(--line); }
-  .iris-head svg { width: 18px; height: 18px; flex-shrink: 0; }
-  .iris-head-title { font-size: 13px; font-weight: 700; letter-spacing: -.01em; }
-  .iris-head-sub { margin-left: auto; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--iris-cyan); }
-  .empty-card { background: var(--card-2); border: 1px solid var(--line); border-radius: 10px; padding: 14px 12px; display: flex; flex-direction: column; gap: 10px; }
-  .empty-card p { margin: 0; color: var(--vscode-descriptionForeground); }
-  .pack-section { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
-  .pack-title { font-size: 11px; font-weight: 600; color: var(--vscode-foreground); }
-  .pack-list { display: flex; flex-direction: column; gap: 5px; }
-  .pack-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 8px; border-radius: 8px; background: color-mix(in srgb, var(--vscode-sideBar-background) 60%, transparent); border: 1px solid var(--line); }
+  html, body {
+    margin: 0;
+    padding: 0;
+    color: var(--iris-text);
+    background: transparent;
+    font-family: var(--iris-font-sans);
+    font-size: var(--vscode-font-size, 13px);
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+  #app { padding: 8px 10px 24px; display: flex; flex-direction: column; gap: 8px; }
+  .ui-icon { width: 13px; height: 13px; flex-shrink: 0; display: inline-block; vertical-align: -2px; }
+  .empty-card { padding: 6px 2px 10px; border-bottom: 1px solid var(--iris-border); display: flex; flex-direction: column; gap: 10px; }
+  .empty-card p { margin: 0; color: var(--iris-muted); font-size: 12px; }
+  .empty-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .pack-section { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid var(--iris-border); }
+  .pack-title { font-size: 11px; font-weight: 600; color: var(--iris-text); }
+  .pack-list { display: flex; flex-direction: column; gap: 4px; }
+  .pack-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; padding: 3px 0; border-bottom: 1px solid var(--iris-border); }
+  .pack-row:last-child { border-bottom: 0; }
   .pack-langs { font-weight: 500; font-size: 11.5px; word-break: break-word; }
-  .pack-ready { font-size: 10.5px; font-weight: 600; color: var(--ok); flex-shrink: 0; }
-  .btn-xs { padding: 2px 8px; font-size: 10.5px; border-radius: 6px; flex-shrink: 0; }
-  .btn { border: 1px solid transparent; border-radius: 8px; padding: 6px 10px; font: inherit; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px; transition: background-color .14s ease, border-color .14s ease, filter .12s ease; }
-  .btn:hover { filter: brightness(1.08); }
-  .btn-primary { color: #fff; background: linear-gradient(135deg, var(--iris-blue), var(--iris-cyan)); }
-  .btn-secondary { color: var(--vscode-button-secondaryForeground); background: var(--vscode-button-secondaryBackground); border-color: var(--line); padding: 4px 8px; font-size: 11px; }
-  .btn-secondary:hover { border-color: var(--iris-cyan); }
-  .file-card { background: var(--card-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .pack-ready { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; color: var(--iris-ok); flex-shrink: 0; }
+  .btn-xs { height: 22px; padding: 0 7px; font-size: 11px; border-radius: var(--iris-radius-xs); flex-shrink: 0; }
+  .btn {
+    border: 1px solid transparent;
+    border-radius: var(--iris-radius-sm);
+    height: 26px;
+    padding: 0 10px;
+    font-family: var(--iris-font-sans);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+  }
+  .btn-primary { color: var(--iris-btn-fg); background: var(--iris-btn-bg); border-color: var(--iris-btn-bg); }
+  .btn-primary:hover { background: var(--iris-btn-hover); }
+  .btn-secondary { color: var(--iris-btn-sec-fg); background: var(--iris-btn-sec-bg); border-color: var(--iris-border); height: 24px; padding: 0 8px; font-size: 11.5px; }
+  .btn-secondary:hover { border-color: var(--iris-focus); background: var(--iris-surface-alt); }
+  /* Flat docked current-file section (no nested boxes-in-boxes). */
+  .file-card { padding: 2px 0 10px; border-bottom: 1px solid var(--iris-border); display: flex; flex-direction: column; gap: 7px; }
   .file-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
-  .file-name { font-weight: 600; font-size: 13px; word-break: break-word; font-family: var(--font-mono); }
-  .file-sub { font-size: 11px; color: var(--vscode-descriptionForeground); word-break: break-word; margin-top: 1px; }
-  .lang-badge { flex-shrink: 0; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; padding: 2px 7px; border-radius: 999px; background: color-mix(in srgb, var(--iris-cyan) 16%, transparent); border: 1px solid color-mix(in srgb, var(--iris-cyan) 36%, transparent); color: var(--iris-cyan); }
-  .paradigm-bar { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 2px; }
-  .paradigm-chip { font-size: 10px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--vscode-descriptionForeground); background: var(--card-2); }
-  .cycle-banner { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 5px 8px; border-radius: 8px; font-size: 11px; font-weight: 500;
-    background: color-mix(in srgb, var(--err) 14%, transparent); color: var(--err); border: 1px solid color-mix(in srgb, var(--err) 35%, transparent); cursor: pointer; }
-  .cycle-banner:hover { background: color-mix(in srgb, var(--err) 22%, transparent); }
-  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .stat { background: color-mix(in srgb, var(--vscode-sideBar-background) 60%, transparent); border: 1px solid var(--line); border-radius: 8px; padding: 5px 6px; text-align: center; }
-  .stat-val { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; font-family: var(--font-mono); }
-  .stat-lbl { font-size: 10px; color: var(--vscode-descriptionForeground); }
+  .file-name { font-weight: 600; font-size: 12.5px; word-break: break-word; font-family: var(--iris-font-mono); }
+  .file-sub { font-size: 11px; color: var(--iris-muted); word-break: break-word; margin-top: 1px; }
+  .lang-badge {
+    flex-shrink: 0;
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 1px 6px;
+    border-radius: var(--iris-radius-xs);
+    background: var(--iris-surface-alt);
+    border: 1px solid var(--iris-border);
+    color: var(--iris-text);
+  }
+  .paradigm-bar { font-size: 11px; color: var(--iris-muted); padding: 0 1px; }
+  .cycle-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 4px 8px;
+    border-radius: var(--iris-radius-sm);
+    font-size: 11.5px;
+    font-weight: 500;
+    background: var(--iris-surface-alt);
+    color: var(--iris-danger);
+    border: 1px solid var(--iris-danger);
+    cursor: pointer;
+    transition: background-color 0.14s ease;
+  }
+  .cycle-banner:hover { background: var(--iris-bg); }
+  .cycle-banner-left { display: inline-flex; align-items: center; gap: 5px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--iris-border); border-bottom: 1px solid var(--iris-border); }
+  .stat { padding: 4px 4px; text-align: center; border-right: 1px solid var(--iris-border); }
+  .stat:last-child { border-right: 0; }
+  .stat-val { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; font-family: var(--iris-font-mono); }
+  .stat-lbl { font-size: 10px; color: var(--iris-muted); }
   .actions { display: flex; flex-wrap: wrap; gap: 6px; }
-  .stale-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 8px; font-size: 11px;
-    background: color-mix(in srgb, var(--warn) 14%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 32%, transparent); }
-  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--card-2); padding: 3px; border-radius: 8px; border: 1px solid var(--line); }
-  .tab { border: 0; border-radius: 6px; padding: 5px 6px; font: inherit; font-size: 11px; font-weight: 500; cursor: pointer; background: transparent; color: var(--vscode-descriptionForeground); display: flex; align-items: center; justify-content: center; gap: 5px; transition: background-color .14s ease, color .14s ease; }
-  .tab.active { background: var(--iris-blue); color: #fff; }
-  .tab-count { font-size: 10px; font-variant-numeric: tabular-nums; padding: 0 5px; border-radius: 999px; background: color-mix(in srgb, currentColor 16%, transparent); }
-  .delta-bar { display: flex; gap: 8px; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--vscode-descriptionForeground); padding: 0 2px; font-family: var(--font-mono); }
-  .delta-add { color: var(--err); font-weight: 600; }
-  .delta-fix { color: var(--ok); font-weight: 600; }
+  .stale-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 8px;
+    padding: 6px 8px;
+    border-radius: var(--iris-radius-sm);
+    font-size: 11.5px;
+    background: var(--iris-surface-alt);
+    border: 1px solid var(--iris-warn);
+  }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 2px; border-radius: var(--iris-radius-sm); border: 1px solid var(--iris-border); background: var(--iris-bg); }
+  .tab {
+    border: 0;
+    border-radius: var(--iris-radius-xs);
+    height: 23px;
+    padding: 0 6px;
+    font-family: var(--iris-font-sans);
+    font-size: 11.5px;
+    font-weight: 500;
+    cursor: pointer;
+    background: transparent;
+    color: var(--iris-muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    transition: background-color 0.14s ease, color 0.14s ease;
+  }
+  .tab:hover { color: var(--iris-text); background: var(--iris-surface-alt); }
+  .tab.active { background: var(--iris-btn-bg); color: var(--iris-btn-fg); }
+  .tab-count { font-size: 10px; font-family: var(--iris-font-mono); font-variant-numeric: tabular-nums; padding: 0 5px; border-radius: 999px; background: color-mix(in srgb, currentColor 16%, transparent); }
+  .delta-bar { display: flex; align-items: center; gap: 8px; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--iris-muted); padding: 0 2px; font-family: var(--iris-font-mono); }
+  .delta-add { color: var(--iris-danger); font-weight: 600; }
+  .delta-fix { color: var(--iris-ok); font-weight: 600; }
   .controls { display: flex; flex-direction: column; gap: 6px; }
-  .search { width: 100%; padding: 5px 8px; border-radius: 8px; font: inherit; color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, var(--line)); outline: none; transition: border-color .14s ease, box-shadow .14s ease; }
-  .search:focus { border-color: var(--iris-blue); box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2); }
+  .search-row { display: flex; align-items: center; gap: 5px; }
+  .search {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 26px;
+    padding: 0 8px;
+    border-radius: var(--iris-radius-sm);
+    font-family: var(--iris-font-sans);
+    font-size: 12px;
+    color: var(--iris-input-fg);
+    background: var(--iris-input-bg);
+    border: 1px solid var(--iris-input-border);
+    transition: border-color 0.14s ease;
+  }
+  .search:focus { border-color: var(--iris-focus); }
+  .filter-toggle { flex-shrink: 0; height: 26px; padding: 0 8px; font-size: 11.5px; }
+  .filter-toggle.has-active { border-color: var(--iris-focus); color: var(--iris-text); }
+  .filter-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 7px 8px;
+    border-radius: var(--iris-radius-sm);
+    background: var(--iris-bg);
+    border: 1px solid var(--iris-border);
+  }
   .filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-  .pill { border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; font: inherit; font-size: 11px; background: transparent; color: var(--vscode-descriptionForeground); cursor: pointer; transition: border-color .14s ease, background-color .14s ease; }
-  .pill.active { background: color-mix(in srgb, var(--iris-cyan) 18%, transparent); border-color: var(--iris-cyan); color: var(--vscode-foreground); font-weight: 500; }
-  .group-select { margin-left: auto; font: inherit; font-size: 11px; padding: 2px 6px; border-radius: 6px; color: var(--vscode-dropdown-foreground); background: var(--vscode-dropdown-background); border: 1px solid var(--vscode-dropdown-border, var(--line)); }
-  .list { display: flex; flex-direction: column; gap: 6px; }
-  .group-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 4px 2px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--vscode-descriptionForeground); cursor: pointer; user-select: none; }
-  .group-head:hover { color: var(--vscode-foreground); }
-  .group-items { display: flex; flex-direction: column; gap: 6px; }
-  .finding { position: relative; background: var(--card-2); border: 1px solid var(--line); border-left: 3px solid var(--info); border-radius: 8px; padding: 7px 9px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; transition: background-color .14s ease, border-color .14s ease; }
-  .finding:hover { background: var(--vscode-list-hoverBackground); border-color: color-mix(in srgb, var(--iris-cyan) 45%, var(--line)); }
-  .finding.level-error { border-left-color: var(--err); }
-  .finding.level-warning { border-left-color: var(--warn); }
-  .finding.level-note { border-left-color: var(--info); }
+  .pill {
+    border: 1px solid var(--iris-border);
+    border-radius: var(--iris-radius-xs);
+    height: 22px;
+    padding: 0 7px;
+    font-family: var(--iris-font-sans);
+    font-size: 11px;
+    background: transparent;
+    color: var(--iris-muted);
+    cursor: pointer;
+    transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+  }
+  .pill:hover { color: var(--iris-text); background: var(--iris-surface-alt); }
+  .pill.active { background: var(--iris-surface-alt); border-color: var(--iris-focus); color: var(--iris-text); font-weight: 600; }
+  .group-select {
+    height: 22px;
+    font-family: var(--iris-font-sans);
+    font-size: 11px;
+    padding: 0 6px;
+    border-radius: var(--iris-radius-xs);
+    color: var(--iris-dropdown-fg);
+    background: var(--iris-dropdown-bg);
+    border: 1px solid var(--iris-dropdown-border);
+  }
+  .list { display: flex; flex-direction: column; }
+  .group-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    min-height: 24px;
+    padding: 3px 2px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--iris-muted);
+    cursor: pointer;
+    user-select: none;
+    border-bottom: 1px solid var(--iris-border);
+  }
+  .group-head:hover { color: var(--iris-text); }
+  .group-head-left { display: inline-flex; align-items: center; gap: 4px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .group-items { display: flex; flex-direction: column; }
+  /* Flat finding row separated by 1px hairline divider (native VS Code list feel). */
+  .finding {
+    position: relative;
+    background: transparent;
+    border-bottom: 1px solid var(--iris-border);
+    padding: 7px 4px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    transition: background-color 0.12s ease;
+  }
+  .finding:hover { background: var(--iris-surface-alt); }
+  .dot-error { background: var(--iris-danger); }
+  .dot-warning { background: var(--iris-warn); }
+  .dot-note { background: var(--iris-info); }
   .finding-top { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
-  .rule-id { font-family: var(--vscode-editor-font-family, monospace); font-size: 10px; font-weight: 600; padding: 1px 5px; border-radius: 4px; background: color-mix(in srgb, var(--vscode-foreground) 10%, transparent); }
-  .rule-title { font-size: 11px; color: var(--vscode-descriptionForeground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
-  .conf { font-size: 10px; color: var(--vscode-descriptionForeground); }
-  .finding-msg { font-size: 12px; color: var(--vscode-foreground); word-break: break-word; }
-  .finding-exp { font-size: 11px; color: var(--vscode-descriptionForeground); border-top: 1px solid var(--line); padding-top: 4px; margin-top: 2px; word-break: break-word; }
-  .finding-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; color: var(--vscode-descriptionForeground); }
-  .finding-loc { font-family: var(--vscode-editor-font-family, monospace); font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rule-id { font-family: var(--iris-font-mono); font-size: 10px; font-weight: 600; padding: 1px 5px; border-radius: var(--iris-radius-xs); background: var(--iris-surface-alt); border: 1px solid var(--iris-border); }
+  .rule-title { font-size: 11px; color: var(--iris-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+  .conf { font-size: 10px; color: var(--iris-muted); }
+  .finding-msg { font-size: 12px; color: var(--iris-text); word-break: break-word; }
+  .finding-exp { font-size: 11px; color: var(--iris-muted); border-top: 1px solid var(--iris-border); padding-top: 4px; margin-top: 2px; word-break: break-word; }
+  .finding-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; color: var(--iris-muted); }
+  .finding-loc { font-family: var(--iris-font-mono); font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .foot-actions { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; }
-  .why-btn { border: 0; background: transparent; color: var(--vscode-textLink-foreground); font: inherit; font-size: 10.5px; padding: 0; cursor: pointer; flex-shrink: 0; }
+  .why-btn { border: 0; background: transparent; color: var(--iris-accent); font: inherit; font-size: 11px; padding: 0; cursor: pointer; flex-shrink: 0; }
   .why-btn:hover { text-decoration: underline; }
-  .show-more { width: 100%; margin-top: 4px; }
-  .muted { color: var(--vscode-descriptionForeground); font-size: 12px; text-align: center; padding: 14px 8px; }
+  .show-more { width: 100%; margin-top: 6px; }
+  .muted { color: var(--iris-muted); font-size: 12px; text-align: center; padding: 14px 8px; }
 </style>
 </head>
 <body>
-<div class="iris-head" style="margin:8px 10px 0">
-  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5.2 15.8A8 8 0 0 1 15.8 5.2" stroke="#3b82f6" stroke-width="1.9" stroke-linecap="round"/><path d="M18.8 8.2A8 8 0 0 1 8.2 18.8" stroke="#06b6d4" stroke-width="1.9" stroke-linecap="round"/><circle cx="12" cy="12" r="3.2" stroke="#06b6d4" stroke-width="1.8"/></svg>
-  <span class="iris-head-title">Iris</span>
-  <span class="iris-head-sub">All In Eye</span>
-</div>
 <div id="app"></div>
 <script nonce="${nonce}" src="${scriptUri}"></script>
 </body>
@@ -250,7 +386,8 @@ export class SidebarViewProvider implements vscode.WebviewViewProvider {
     const media = vscode.Uri.joinPath(this.extensionUri, "media");
     webviewView.webview.options = { enableScripts: true, localResourceRoots: [media] };
     const scriptUri = webviewView.webview.asWebviewUri(vscode.Uri.joinPath(media, "sidebar.js")).toString();
-    webviewView.webview.html = sidebarHtml(randomBytes(16).toString("hex"), scriptUri, this.locale);
+    const tokensUri = webviewView.webview.asWebviewUri(vscode.Uri.joinPath(media, "iris-vscode-tokens.css")).toString();
+    webviewView.webview.html = sidebarHtml(randomBytes(16).toString("hex"), scriptUri, tokensUri, webviewView.webview.cspSource, this.locale);
     webviewView.webview.onDidReceiveMessage(async (msg: {
       type: string;
       root?: string;
@@ -272,6 +409,8 @@ export class SidebarViewProvider implements vscode.WebviewViewProvider {
         this.callbacks.onAnalyzeChanged();
       } else if (msg.type === "showGraph") {
         this.callbacks.onShowGraph();
+      } else if (msg.type === "showTutorial") {
+        this.callbacks.onShowTutorial();
       } else if (msg.type === "revealInGraph" && msg.language && msg.root && msg.module) {
         this.callbacks.onRevealInGraph({ language: msg.language, root: msg.root, module: msg.module });
       } else if (msg.type === "openScore" && msg.language && msg.root && msg.module) {
@@ -384,6 +523,9 @@ export class SidebarViewProvider implements vscode.WebviewViewProvider {
         tabFile: t("This file"),
         tabAll: t("All findings"),
         searchPlaceholder: t("Search findings, files, rules…"),
+        filters: t("Filters"),
+        filtersCount: t("Filters ({0})"),
+        quickTour: t("Quick Tour"),
         all: t("All"),
         errors: t("Errors"),
         warnings: t("Warnings"),

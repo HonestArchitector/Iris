@@ -91,10 +91,11 @@ const typeArchReport = typeArchFlag ? buildTypeArchitecture(runs, module, peer, 
 const level = module ? "type" : "module";
 
 // The VS Code theme variables the page uses, for the default dark and light themes.
-const theme = option("theme") === "light"
-  ? { fg: "#1f1f1f", bg: "#ffffff", desc: "#717171", err: "#e51400", focus: "#005fb8", btn: "#005fb8", btnFg: "#fff", btn2: "#e5e5e5", btn2Fg: "#3b3b3b" }
-  : { fg: "#cccccc", bg: "#1f1f1f", desc: "#9d9d9d", err: "#f85149", focus: "#3794ff", btn: "#0078d4", btnFg: "#fff", btn2: "#313131", btn2Fg: "#cccccc" };
-const variables = `:root{--vscode-foreground:${theme.fg};--vscode-editor-background:${theme.bg};--vscode-descriptionForeground:${theme.desc};--vscode-errorForeground:${theme.err};--vscode-focusBorder:${theme.focus};--vscode-button-background:${theme.btn};--vscode-button-foreground:${theme.btnFg};--vscode-button-secondaryBackground:${theme.btn2};--vscode-button-secondaryForeground:${theme.btn2Fg};--vscode-font-family:Segoe UI;--vscode-editor-font-family:Consolas}`;
+const isLight = option("theme") === "light";
+const theme = isLight
+  ? { fg: "#1f1f1f", bg: "#ffffff", side: "#f3f3f3", hover: "#e8e8e8", border: "#e5e5e5", link: "#005fb8", desc: "#717171", err: "#e51400", focus: "#005fb8", btn: "#005fb8", btnFg: "#fff", btn2: "#e5e5e5", btn2Fg: "#3b3b3b" }
+  : { fg: "#cccccc", bg: "#1f1f1f", side: "#181818", hover: "#2a2d2e", border: "#2b2b2b", link: "#3794ff", desc: "#9d9d9d", err: "#f85149", focus: "#3794ff", btn: "#0078d4", btnFg: "#fff", btn2: "#313131", btn2Fg: "#cccccc" };
+const variables = `:root{--vscode-foreground:${theme.fg};--vscode-editor-background:${theme.bg};--vscode-sideBar-background:${theme.side};--vscode-list-hoverBackground:${theme.hover};--vscode-panel-border:${theme.border};--vscode-textLink-foreground:${theme.link};--vscode-descriptionForeground:${theme.desc};--vscode-errorForeground:${theme.err};--vscode-focusBorder:${theme.focus};--vscode-button-background:${theme.btn};--vscode-button-foreground:${theme.btnFg};--vscode-button-secondaryBackground:${theme.btn2};--vscode-button-secondaryForeground:${theme.btn2Fg};--vscode-font-family:Segoe UI;--vscode-editor-font-family:Consolas}`;
 
 // Stands in for the extension: answers the page's first request with the graph, then clicks the legend and hovers a node.
 const hide = (option("hide") ?? "").split(",").filter(Boolean);
@@ -129,7 +130,9 @@ window.addEventListener("load", () => setTimeout(() => {
 const folder = path.resolve(path.dirname(out), "screenshot-page");
 fs.mkdirSync(folder, { recursive: true });
 fs.copyFileSync(path.join(extension, "media", "graph.js"), path.join(folder, "graph.js"));
-const html = graphPage("n", "graph.js", strings, locale)
+fs.copyFileSync(path.join(extension, "media", "iris-vscode-tokens.css"), path.join(folder, "iris-vscode-tokens.css"));
+const html = graphPage("n", "graph.js", strings, locale, "iris-vscode-tokens.css", "'self' file:")
+  .replace("<body>", isLight ? '<body class="vscode-light">' : "<body>")
   .replace(`<style nonce="n">`, `<style nonce="n">${variables}\n`)
   .replace(`<script nonce="n" src`, `<script nonce="n">${host}</script>\n<script nonce="n" src`);
 const page = path.join(folder, "index.html");

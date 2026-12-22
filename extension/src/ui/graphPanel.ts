@@ -64,14 +64,21 @@ let promptInFlight = false;
 /** Last computed architecture report so AI actions in the Architecture View use the exact same snapshot. */
 let lastArchReport: ArchitectureReport | undefined;
 let excludedModulesOf: () => string[] = () => [];
+let staleOf: () => boolean = () => false;
 
 export function setExcludedModulesProvider(provider: () => string[]): void {
   excludedModulesOf = provider;
 }
 
-function page(webview: vscode.Webview, script: vscode.Uri): string {
+export function setGraphStaleProvider(provider: () => boolean): void {
+  staleOf = provider;
+}
+
+function page(webview: vscode.Webview, media: vscode.Uri): string {
   const t = interfaceTranslator();
-  return graphPage(randomBytes(16).toString("hex"), webview.asWebviewUri(script).toString(), graphStrings(t), t.locale);
+  const script = webview.asWebviewUri(vscode.Uri.joinPath(media, "graph.js")).toString();
+  const tokens = webview.asWebviewUri(vscode.Uri.joinPath(media, "iris-vscode-tokens.css")).toString();
+  return graphPage(randomBytes(16).toString("hex"), script, graphStrings(t), t.locale, tokens, webview.cspSource);
 }
 
 /** The command of an installed extension for a double click on a node (D-065), read anew: extensions come and go. */
@@ -161,6 +168,7 @@ async function send(): Promise<void> {
         type: "dsm",
         viewMode: "dsm",
         dsm,
+        stale: staleOf(),
         reveal,
         revealFile,
         inspect: inspector() !== undefined,
@@ -182,6 +190,7 @@ async function send(): Promise<void> {
         type: "architecture",
         viewMode: "architecture",
         report,
+        stale: staleOf(),
         externalPackages: externalPackagesByModule(runs),
         excludedCount: excludedModulesOf().length,
         reveal,
@@ -207,6 +216,7 @@ async function send(): Promise<void> {
           type: "typeArchitecture",
           viewMode: "type-arch",
           report,
+          stale: staleOf(),
           highlightFile: focusedFile,
           inspect: inspector() !== undefined,
           strings: graphStringsForPanel(t),
@@ -271,6 +281,7 @@ async function send(): Promise<void> {
     level,
     focus,
     graph,
+    stale: staleOf(),
     externalPackages: level === "module" ? externalPackagesByModule(runs) : {},
     excludedCount: excludedModulesOf().length,
     uml,
@@ -321,7 +332,7 @@ export function showGraph(context: vscode.ExtensionContext, runs: () => Analysis
   }
   const media = vscode.Uri.joinPath(context.extensionUri, "media");
   panel = vscode.window.createWebviewPanel("iris.graph", interfaceTranslator()("Iris: Dependency Graph"), { viewColumn: vscode.ViewColumn.Beside, preserveFocus }, { enableScripts: true, localResourceRoots: [media], retainContextWhenHidden: true });
-  panel.webview.html = page(panel.webview, vscode.Uri.joinPath(media, "graph.js"));
+  panel.webview.html = page(panel.webview, media);
   panel.iconPath = vscode.Uri.joinPath(media, "brand", "iris-activity-bar.svg");
   panel.onDidDispose(() => {
     panel = undefined;
@@ -358,7 +369,11 @@ export function showGraph(context: vscode.ExtensionContext, runs: () => Analysis
     groupBy?: string;
     label?: string;
   }) => {
-    if (message.type === "inspect" && message.id) {
+    if (message.type === "analyze") {
+      await vscode.commands.executeCommand("iris.analyze");
+    } else if (message.type === "analyzeChanged") {
+      await vscode.commands.executeCommand("iris.analyzeChanged");
+    } else if (message.type === "inspect" && message.id) {
       const command = inspector();
       const root = runs().find((r) => r.language === message.language)?.root;
       // A module's utility (D-066) is no entity of the facts: the module stands for it.

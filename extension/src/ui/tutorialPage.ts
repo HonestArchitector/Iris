@@ -1,4 +1,4 @@
-// Interactive step-by-step tutorial page for Nomos (pure HTML/CSS/JS without VS Code API).
+// Interactive step-by-step tutorial page for Iris (pure HTML/CSS/JS without VS Code API).
 import type { Locale, Translate } from "../core/l10n";
 
 export interface TutorialStep {
@@ -29,75 +29,95 @@ function escape(text: string): string {
 }
 
 const ILLUS_ANALYZE = `<svg viewBox="0 0 360 140" class="illus" aria-hidden="true">
-  <rect x="14" y="20" width="96" height="100" rx="10" class="i-card"/>
-  <rect x="24" y="34" width="52" height="7" rx="3" class="i-accent"/>
-  <rect x="24" y="49" width="74" height="5" rx="2.5" class="i-muted"/>
-  <rect x="24" y="61" width="66" height="5" rx="2.5" class="i-muted"/>
-  <rect x="24" y="73" width="70" height="5" rx="2.5" class="i-muted"/>
-  <rect x="24" y="92" width="44" height="16" rx="5" class="i-teal"/>
-  <path d="M118 70 H148" class="i-arrow"/>
-  <polygon points="154,70 146,65 146,75" class="i-arrow-head"/>
-  <rect x="162" y="20" width="184" height="100" rx="10" class="i-card"/>
-  <circle cx="192" cy="52" r="14" class="i-teal-fill"/>
-  <circle cx="242" cy="52" r="14" class="i-blue-fill"/>
-  <circle cx="292" cy="52" r="14" class="i-amber-fill"/>
-  <rect x="178" y="78" width="152" height="8" rx="4" class="i-muted"/>
-  <rect x="178" y="94" width="108" height="8" rx="4" class="i-muted"/>
+  <rect x="16" y="20" width="110" height="100" rx="8" class="i-card"/>
+  <text x="26" y="38" class="i-mono-lbl">workspace/</text>
+  <text x="26" y="58" class="i-mono-sub">src/api</text>
+  <text x="26" y="74" class="i-mono-sub">src/domain</text>
+  <text x="26" y="90" class="i-mono-sub">src/infra</text>
+  <rect x="26" y="100" width="56" height="12" rx="4" class="i-teal"/>
+  <text x="54" y="109" text-anchor="middle" class="i-tiny">facts.json</text>
+  <path d="M132 70 H164" class="i-arrow"/>
+  <polygon points="170,70 162,65 162,75" class="i-arrow-head"/>
+  <rect x="176" y="20" width="168" height="100" rx="8" class="i-card"/>
+  <text x="188" y="38" class="i-mono-lbl">Iris Analysis</text>
+  <rect x="188" y="48" width="144" height="18" rx="4" class="i-tile"/>
+  <text x="196" y="60" class="i-mono-sub">modules · edges · cycles</text>
+  <rect x="188" y="72" width="144" height="18" rx="4" class="i-tile"/>
+  <text x="196" y="84" class="i-mono-sub">WMC · CBO · LCOM4 · MI</text>
+  <rect x="188" y="96" width="144" height="16" rx="4" class="i-tile"/>
+  <text x="196" y="107" class="i-mono-sub">heuristics + explanation</text>
 </svg>`;
 
 const ILLUS_ARCH = `<svg viewBox="0 0 360 140" class="illus" aria-hidden="true">
-  <rect x="18" y="10" width="324" height="34" rx="8" class="i-zone-blue"/>
-  <rect x="28" y="21" width="62" height="14" rx="4" class="i-tile"/>
-  <rect x="98" y="21" width="62" height="14" rx="4" class="i-tile"/>
-  <rect x="168" y="21" width="62" height="14" rx="4" class="i-tile"/>
-  <rect x="18" y="53" width="324" height="34" rx="8" class="i-zone-purple"/>
-  <rect x="28" y="64" width="72" height="14" rx="4" class="i-tile"/>
-  <rect x="108" y="64" width="72" height="14" rx="4" class="i-tile"/>
-  <rect x="18" y="96" width="324" height="34" rx="8" class="i-zone-teal"/>
-  <rect x="28" y="107" width="84" height="14" rx="4" class="i-tile"/>
-  <rect x="120" y="107" width="84" height="14" rx="4" class="i-tile"/>
-  <path d="M265 107 Q 295 65 215 35" class="i-violation"/>
+  <rect x="18" y="10" width="324" height="34" rx="8" class="i-zone-pres"/>
+  <text x="28" y="22" class="i-zone-lbl i-pres-txt">Presentation</text>
+  <rect x="116" y="17" width="66" height="18" rx="4" class="i-tile"/>
+  <text x="149" y="29" text-anchor="middle" class="i-tiny">…/http</text>
+  <rect x="190" y="17" width="66" height="18" rx="4" class="i-tile"/>
+  <text x="223" y="29" text-anchor="middle" class="i-tiny">…/cli</text>
+  <rect x="18" y="53" width="324" height="34" rx="8" class="i-zone-app"/>
+  <text x="28" y="65" class="i-zone-lbl i-app-txt">Application</text>
+  <rect x="116" y="60" width="76" height="18" rx="4" class="i-tile"/>
+  <text x="154" y="72" text-anchor="middle" class="i-tiny">…/orders</text>
+  <rect x="18" y="96" width="324" height="34" rx="8" class="i-zone-dom"/>
+  <text x="28" y="108" class="i-zone-lbl i-dom-txt">Domain</text>
+  <rect x="116" y="103" width="76" height="18" rx="4" class="i-tile"/>
+  <text x="154" y="115" text-anchor="middle" class="i-tiny">…/model</text>
+  <rect x="200" y="103" width="76" height="18" rx="4" class="i-tile"/>
+  <text x="238" y="115" text-anchor="middle" class="i-tiny">…/rules</text>
+  <path d="M276 112 H308 V26 H258" class="i-violation"/>
 </svg>`;
 
 const ILLUS_TYPES = `<svg viewBox="0 0 360 140" class="illus" aria-hidden="true">
-  <rect x="16" y="12" width="156" height="52" rx="8" class="i-zone-teal"/>
-  <rect x="26" y="34" width="62" height="18" rx="4" class="i-tile"/>
-  <rect x="96" y="34" width="62" height="18" rx="4" class="i-tile"/>
-  <rect x="188" y="12" width="156" height="52" rx="8" class="i-zone-purple"/>
-  <rect x="198" y="34" width="62" height="18" rx="4" class="i-tile"/>
-  <rect x="268" y="34" width="62" height="18" rx="4" class="i-tile"/>
-  <rect x="16" y="76" width="156" height="52" rx="8" class="i-zone-amber"/>
-  <rect x="26" y="98" width="62" height="18" rx="4" class="i-tile"/>
-  <rect x="96" y="98" width="62" height="18" rx="4" class="i-tile"/>
-  <rect x="188" y="76" width="156" height="52" rx="8" class="i-zone-green"/>
-  <rect x="198" y="98" width="132" height="18" rx="4" class="i-tile"/>
-  <path d="M158 43 Q 173 30 198 43" class="i-link"/>
-  <path d="M229 52 Q 210 76 158 107" class="i-link"/>
+  <rect x="16" y="12" width="156" height="52" rx="8" class="i-zone-pres"/>
+  <text x="26" y="25" class="i-zone-lbl i-pres-txt">Entrypoints</text>
+  <rect x="26" y="34" width="64" height="20" rx="4" class="i-tile"/>
+  <text x="58" y="47" text-anchor="middle" class="i-tiny">Router</text>
+  <rect x="98" y="34" width="64" height="20" rx="4" class="i-tile"/>
+  <text x="130" y="47" text-anchor="middle" class="i-tiny">Handler</text>
+  <rect x="188" y="12" width="156" height="52" rx="8" class="i-zone-app"/>
+  <text x="198" y="25" class="i-zone-lbl i-app-txt">Contracts</text>
+  <rect x="198" y="34" width="136" height="20" rx="4" class="i-tile"/>
+  <text x="266" y="47" text-anchor="middle" class="i-tiny">OrderRepository</text>
+  <rect x="16" y="76" width="156" height="52" rx="8" class="i-zone-dom"/>
+  <text x="26" y="89" class="i-zone-lbl i-dom-txt">Core Logic</text>
+  <rect x="26" y="98" width="136" height="20" rx="4" class="i-tile"/>
+  <text x="94" y="111" text-anchor="middle" class="i-tiny">OrderService</text>
+  <rect x="188" y="76" width="156" height="52" rx="8" class="i-zone-infra"/>
+  <text x="198" y="89" class="i-zone-lbl i-infra-txt">Data &amp; Infra</text>
+  <rect x="198" y="98" width="136" height="20" rx="4" class="i-tile"/>
+  <text x="266" y="111" text-anchor="middle" class="i-tiny">OrderRecord</text>
+  <path d="M162 44 H198" class="i-link"/>
+  <path d="M162 108 H198" class="i-link"/>
 </svg>`;
 
 const ILLUS_SCORE = `<svg viewBox="0 0 360 140" class="illus" aria-hidden="true">
-  <rect x="18" y="16" width="112" height="108" rx="10" class="i-card"/>
-  <circle cx="74" cy="64" r="32" class="i-ring-bg"/>
-  <circle cx="74" cy="64" r="32" class="i-ring-fg" stroke-dasharray="152 201" transform="rotate(-90 74 64)"/>
-  <text x="74" y="70" text-anchor="middle" class="i-score-txt">86</text>
-  <rect x="146" y="16" width="196" height="108" rx="10" class="i-card"/>
-  <rect x="162" y="34" width="150" height="10" rx="5" class="i-teal-fill"/>
-  <rect x="162" y="56" width="124" height="10" rx="5" class="i-blue-fill"/>
-  <rect x="162" y="78" width="96" height="10" rx="5" class="i-amber-fill"/>
-  <rect x="162" y="100" width="138" height="10" rx="5" class="i-purple-fill"/>
+  <rect x="16" y="16" width="328" height="44" rx="8" class="i-card"/>
+  <text x="28" y="34" class="i-mono-lbl">OrderService.checkout()</text>
+  <text x="28" y="50" class="i-mono-sub">WMC 12 · CBO 4 · LCOM4 2 · CC 6</text>
+  <rect x="16" y="70" width="102" height="54" rx="8" class="i-card"/>
+  <text x="26" y="88" class="i-tiny">BLAST RADIUS</text>
+  <text x="26" y="110" class="i-kpi">14%</text>
+  <rect x="129" y="70" width="102" height="54" rx="8" class="i-card"/>
+  <text x="139" y="88" class="i-tiny">CYCLES</text>
+  <text x="139" y="110" class="i-kpi">0</text>
+  <rect x="242" y="70" width="102" height="54" rx="8" class="i-card"/>
+  <text x="252" y="88" class="i-tiny">DELTA</text>
+  <text x="252" y="110" class="i-kpi-delta">−2</text>
 </svg>`;
 
 const ILLUS_SETTINGS = `<svg viewBox="0 0 360 140" class="illus" aria-hidden="true">
-  <rect x="24" y="18" width="312" height="104" rx="10" class="i-card"/>
-  <rect x="44" y="38" width="140" height="8" rx="4" class="i-muted"/>
-  <rect x="274" y="32" width="42" height="20" rx="10" class="i-teal-fill"/>
-  <circle cx="306" cy="42" r="7" class="i-knob"/>
-  <rect x="44" y="68" width="168" height="8" rx="4" class="i-muted"/>
-  <rect x="274" y="62" width="42" height="20" rx="10" class="i-blue-fill"/>
-  <circle cx="306" cy="72" r="7" class="i-knob"/>
-  <rect x="44" y="98" width="122" height="8" rx="4" class="i-muted"/>
-  <rect x="274" y="92" width="42" height="20" rx="10" class="i-muted"/>
-  <circle cx="284" cy="102" r="7" class="i-knob"/>
+  <rect x="20" y="16" width="320" height="108" rx="8" class="i-card"/>
+  <text x="34" y="38" class="i-mono-lbl">Iris: Settings</text>
+  <line x1="20" y1="48" x2="340" y2="48" class="i-sep"/>
+  <text x="34" y="68" class="i-mono-sub">CodeLens</text>
+  <text x="326" y="68" text-anchor="end" class="i-mono-val">notable</text>
+  <line x1="34" y1="78" x2="326" y2="78" class="i-sep"/>
+  <text x="34" y="94" class="i-mono-sub">Diagnostics</text>
+  <text x="326" y="94" text-anchor="end" class="i-mono-val">hint</text>
+  <line x1="34" y1="104" x2="326" y2="104" class="i-sep"/>
+  <text x="34" y="118" class="i-mono-sub">Architecture pattern</text>
+  <text x="326" y="118" text-anchor="end" class="i-mono-val">auto</text>
 </svg>`;
 
 /** Builds localized tutorial content from the active translator. */
@@ -106,8 +126,8 @@ export function tutorialStrings(t: Translate): TutorialStrings {
     pageTitle: t("Iris: Quick Tour"),
     subtitle: t("Static architecture inspection by All In Eye: layers, dependencies, and explainable heuristics without verdicts."),
     stepOf: t("Step {0} of {1}"),
-    prev: t("← Back"),
-    next: t("Next →"),
+    prev: t("Back"),
+    next: t("Next"),
     finish: t("Finish tour"),
     skip: t("Close"),
     steps: [
@@ -192,7 +212,13 @@ export function tutorialStrings(t: Translate): TutorialStrings {
 }
 
 /** Renders the self-contained interactive tutorial HTML page. */
-export function tutorialPage(nonce: string, strings: TutorialStrings, locale: Locale): string {
+export function tutorialPage(
+  nonce: string,
+  strings: TutorialStrings,
+  locale: Locale,
+  tokensCss?: string,
+  cspSource?: string,
+): string {
   const payload = JSON.stringify({
     stepOf: strings.stepOf,
     prev: strings.prev,
@@ -200,111 +226,142 @@ export function tutorialPage(nonce: string, strings: TutorialStrings, locale: Lo
     finish: strings.finish,
     steps: strings.steps,
   }).replace(/</g, "\\u003c");
+  const styleSrc = cspSource ? `${cspSource} 'nonce-${nonce}'` : `'nonce-${nonce}'`;
+  const tokensLink = tokensCss ? `<link rel="stylesheet" href="${tokensCss}">\n` : "";
 
   return `<!doctype html>
 <html lang="${locale}">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${styleSrc}; script-src 'nonce-${nonce}'">
 <title>${escape(strings.pageTitle)}</title>
-<style nonce="${nonce}">
-  :root, body {
-    color-scheme: dark;
-    --bg: #0b1220;
-    --surface: #111a2e;
-    --surface-alt: #17233b;
-    --border: #1e2d4a;
-    --text: #eef4ff;
-    --muted: #8ea0bd;
-    --accent: #3b82f6;
-    --accent-hover: #60a5fa;
-    --iris-cyan: #06b6d4;
-    --emerald: #34d399;
-    --amber: #fbbf24;
-    --danger: #f87171;
-    --shadow-md: 0 10px 28px rgba(2, 6, 23, 0.55);
-    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-    --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  }
-  body.vscode-light {
-    color-scheme: light;
-    --bg: #f7f8fa;
-    --surface: #ffffff;
-    --surface-alt: #f1f5f9;
-    --border: #e2e8f0;
-    --text: #0f172a;
-    --muted: #64748b;
-    --accent: #3b82f6;
-    --accent-hover: #2563eb;
-    --iris-cyan: #06b6d4;
-    --emerald: #10b981;
-    --amber: #d97706;
-    --danger: #ef4444;
-    --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
+${tokensLink}<style nonce="${nonce}">
+  :root {
+    --bg: var(--iris-bg, var(--vscode-editor-background, #090d16));
+    --surface: var(--iris-surface, var(--vscode-sideBar-background, #0f1624));
+    --surface-alt: var(--iris-surface-alt, var(--vscode-list-hoverBackground, #162033));
+    --border: var(--iris-border, var(--vscode-panel-border, rgba(148, 163, 184, 0.15)));
+    --text: var(--iris-text, var(--vscode-foreground, #edf2ff));
+    --muted: var(--iris-muted, var(--vscode-descriptionForeground, #8a9ab5));
+    --accent: var(--iris-accent, var(--vscode-textLink-foreground, #06b6d4));
+    --focus: var(--iris-focus, var(--vscode-focusBorder, #3b82f6));
+    --danger: var(--iris-danger, var(--vscode-errorForeground, #f87171));
+    --btn-bg: var(--vscode-button-background, var(--accent));
+    --btn-fg: var(--vscode-button-foreground, #ffffff);
+    --btn-hover: var(--vscode-button-hoverBackground, var(--focus));
+    --font-sans: var(--iris-font-sans, var(--vscode-font-family, sans-serif));
+    --font-mono: var(--iris-font-mono, var(--vscode-editor-font-family, monospace));
+    --r-xs: var(--iris-radius-xs, 4px);
+    --r-sm: var(--iris-radius-sm, 6px);
+    --r-md: var(--iris-radius-md, 8px);
+    --r-lg: var(--iris-radius-lg, 10px);
+    --dot: var(--iris-dot-grid, rgba(148, 163, 184, 0.16));
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; min-height: 100%; color: var(--text); background: var(--bg); font: 13px/1.55 var(--font-sans); }
-  body { display: flex; justify-content: center; padding: 28px 20px 44px;
-    background-image: radial-gradient(color-mix(in srgb, var(--muted) 20%, transparent) 1px, transparent 1px);
-    background-size: 22px 22px; }
-  .shell { width: 100%; max-width: 760px; display: flex; flex-direction: column; gap: 18px; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    color: var(--text);
+    background: var(--bg);
+    font-family: var(--font-sans);
+    font-size: var(--vscode-font-size, 13px);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    display: flex;
+    justify-content: center;
+    padding: 24px 20px 40px;
+    background-image: radial-gradient(var(--dot) 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+  .ui-icon { width: 13px; height: 13px; flex-shrink: 0; display: inline-block; vertical-align: -2px; }
+  .shell { width: 100%; max-width: 760px; display: flex; flex-direction: column; gap: 16px; }
   .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
   .top-brand { display: flex; align-items: center; gap: 10px; }
-  .top-brand svg { width: 28px; height: 28px; flex-shrink: 0; }
-  h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -.01em; color: var(--text); }
+  .top-brand svg { width: 24px; height: 24px; flex-shrink: 0; }
+  h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.02em; color: var(--text); }
   .sub { margin: 4px 0 0; color: var(--muted); font-size: 12.5px; }
   .steps-nav { display: flex; gap: 6px; flex-wrap: wrap; }
-  .step-pill { border: 1px solid var(--border); background: var(--surface);
-    color: var(--muted); border-radius: 999px; padding: 4px 12px; font: 500 11.5px/1.3 var(--font-sans); cursor: pointer; transition: all .14s ease; }
-  .step-pill:hover { color: var(--text); border-color: var(--iris-cyan); }
-  .step-pill.active { color: #fff; background: var(--accent); border-color: var(--accent); font-weight: 600; }
-  .step-pill.done { color: var(--emerald); border-color: color-mix(in srgb, var(--emerald) 45%, transparent); }
-  .progress { height: 4px; border-radius: 999px; background: var(--surface-alt); overflow: hidden; }
-  .progress-bar { height: 100%; width: 20%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--iris-cyan)); transition: width .22s ease; }
-  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 22px 24px;
-    box-shadow: var(--shadow-md); display: flex; flex-direction: column; gap: 14px; }
+  .step-pill {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    border-radius: var(--r-sm);
+    height: 26px;
+    padding: 0 10px;
+    font-family: var(--font-sans);
+    font-size: 11.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+  }
+  .step-pill:hover { color: var(--text); border-color: var(--focus); }
+  .step-pill.active { color: var(--btn-fg); background: var(--btn-bg); border-color: var(--btn-bg); font-weight: 600; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
   .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .badge { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--iris-cyan); }
-  .counter { font: 500 11.5px var(--font-mono); color: var(--muted); }
-  h2 { margin: 0; font-size: 18px; font-weight: 700; color: var(--text); }
-  .lead { margin: 0; font-size: 13.5px; color: var(--text); }
-  .illus-wrap { border-radius: 12px; padding: 10px; background: var(--bg); border: 1px solid var(--border); }
+  .counter { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 11.5px; font-weight: 500; color: var(--muted); }
+  h2 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -0.01em; color: var(--text); }
+  .lead { margin: 0; font-size: 13px; color: var(--text); }
+  .illus-wrap { border-radius: var(--r-md); padding: 10px; background: var(--bg); border: 1px solid var(--border); }
   .illus { width: 100%; max-height: 150px; display: block; }
   .i-card { fill: var(--surface); stroke: var(--border); stroke-width: 1.2; }
-  .i-accent { fill: #3b82f6; }
-  .i-muted { fill: var(--border); }
-  .i-teal { fill: color-mix(in srgb, #06b6d4 24%, transparent); stroke: #06b6d4; stroke-width: 1.2; }
-  .i-teal-fill { fill: #10b981; }
-  .i-blue-fill { fill: #0ea5e9; }
-  .i-amber-fill { fill: #f59e0b; }
-  .i-purple-fill { fill: #6366f1; }
-  .i-knob { fill: var(--surface); }
-  .i-arrow { stroke: var(--muted); stroke-width: 2; }
+  .i-teal { fill: var(--iris-layer-application-bg, rgba(14, 165, 233, 0.14)); stroke: var(--iris-layer-application-stroke, #38bdf8); stroke-width: 1.1; }
+  .i-arrow { stroke: var(--muted); stroke-width: 1.8; }
   .i-arrow-head { fill: var(--muted); }
-  .i-zone-blue { fill: rgba(99, 102, 241, 0.14); stroke: #6366f1; stroke-width: 1.3; }
-  .i-zone-purple { fill: rgba(14, 165, 233, 0.14); stroke: #0ea5e9; stroke-width: 1.3; }
-  .i-zone-teal { fill: rgba(16, 185, 129, 0.15); stroke: #10b981; stroke-width: 1.3; }
-  .i-zone-amber { fill: rgba(245, 158, 11, 0.14); stroke: #f59e0b; stroke-width: 1.3; }
-  .i-zone-green { fill: rgba(148, 163, 184, 0.14); stroke: #94a3b8; stroke-width: 1.3; }
+  .i-sep { stroke: var(--border); stroke-width: 1; }
+  .i-zone-pres { fill: var(--iris-layer-presentation-bg, rgba(99, 102, 241, 0.14)); stroke: var(--iris-layer-presentation-stroke, #818cf8); stroke-width: 1.3; }
+  .i-zone-app { fill: var(--iris-layer-application-bg, rgba(14, 165, 233, 0.14)); stroke: var(--iris-layer-application-stroke, #38bdf8); stroke-width: 1.3; }
+  .i-zone-dom { fill: var(--iris-layer-domain-bg, rgba(16, 185, 129, 0.15)); stroke: var(--iris-layer-domain-stroke, #34d399); stroke-width: 1.3; }
+  .i-zone-infra { fill: var(--iris-layer-infra-bg, rgba(245, 158, 11, 0.14)); stroke: var(--iris-layer-infra-stroke, #fbbf24); stroke-width: 1.3; }
+  .i-pres-txt { fill: var(--iris-layer-presentation-title, #c7d2fe); }
+  .i-app-txt { fill: var(--iris-layer-application-title, #bae6fd); }
+  .i-dom-txt { fill: var(--iris-layer-domain-title, #a7f3d0); }
+  .i-infra-txt { fill: var(--iris-layer-infra-title, #fde68a); }
+  .i-zone-lbl { font-family: var(--font-sans); font-size: 9.5px; font-weight: 700; }
+  .i-mono-lbl { fill: var(--text); font-family: var(--font-mono); font-size: 11px; font-weight: 600; }
+  .i-mono-sub { fill: var(--muted); font-family: var(--font-mono); font-size: 10px; }
+  .i-mono-val { fill: var(--accent); font-family: var(--font-mono); font-size: 10px; font-weight: 600; }
+  .i-tiny { fill: var(--text); font-family: var(--font-mono); font-size: 9px; font-weight: 600; }
+  .i-kpi { fill: var(--text); font-family: var(--font-mono); font-size: 18px; font-weight: 700; }
+  .i-kpi-delta { fill: var(--iris-layer-domain-stroke, #34d399); font-family: var(--font-mono); font-size: 18px; font-weight: 700; }
   .i-tile { fill: var(--surface); stroke: var(--border); stroke-width: 1; }
-  .i-violation { fill: none; stroke: var(--danger); stroke-width: 2; stroke-dasharray: 5 3; }
-  .i-link { fill: none; stroke: #06b6d4; stroke-width: 1.8; }
-  .i-ring-bg { fill: none; stroke: var(--surface-alt); stroke-width: 8; }
-  .i-ring-fg { fill: none; stroke: #06b6d4; stroke-width: 8; stroke-linecap: round; }
-  .i-score-txt { fill: var(--text); font-size: 20px; font-weight: 700; font-family: var(--font-mono); }
+  .i-violation { fill: none; stroke: var(--danger); stroke-width: 1.8; stroke-dasharray: 5 3; }
+  .i-link { fill: none; stroke: var(--accent); stroke-width: 1.6; }
   ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
   li { color: var(--text); }
-  .tip { padding: 9px 12px; border-radius: 10px; font-size: 12px; color: var(--muted);
-    background: color-mix(in srgb, var(--iris-cyan) 10%, var(--surface-alt)); border: 1px solid color-mix(in srgb, var(--iris-cyan) 32%, transparent); }
+  .tip { padding: 8px 11px; border-radius: var(--r-md); font-size: 12px; color: var(--muted); background: var(--surface-alt); border: 1px solid var(--border); }
   .action-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  button { font: 500 12.5px var(--font-sans); border-radius: 8px; padding: 6px 14px; cursor: pointer; border: 1px solid transparent; transition: background-color .14s ease, border-color .14s ease, filter .12s ease; }
-  button:hover:not(:disabled) { filter: brightness(1.08); }
-  button:disabled { opacity: .45; cursor: not-allowed; }
-  .btn-primary { color: #fff; background: linear-gradient(135deg, var(--accent), var(--iris-cyan)); font-weight: 600; }
-  .btn-secondary { color: var(--text); background: var(--surface-alt); border-color: var(--border); }
-  .btn-secondary:hover:not(:disabled) { border-color: var(--iris-cyan); }
+  button {
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 500;
+    border-radius: var(--r-sm);
+    height: 28px;
+    padding: 0 12px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border: 1px solid transparent;
+    transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+  }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-primary { color: var(--btn-fg); background: var(--btn-bg); border-color: var(--btn-bg); font-weight: 600; }
+  .btn-primary:hover:not(:disabled) { background: var(--btn-hover); }
+  .btn-secondary { color: var(--vscode-button-secondaryForeground, var(--text)); background: var(--vscode-button-secondaryBackground, var(--surface-alt)); border-color: var(--border); }
+  .btn-secondary:hover:not(:disabled) { border-color: var(--focus); }
   .btn-ghost { color: var(--muted); background: transparent; border-color: var(--border); }
-  .btn-ghost:hover { color: var(--text); border-color: var(--iris-cyan); }
+  .btn-ghost:hover { color: var(--text); border-color: var(--focus); }
   .footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .footer-nav { display: flex; gap: 8px; }
 </style>
@@ -313,7 +370,7 @@ export function tutorialPage(nonce: string, strings: TutorialStrings, locale: Lo
 <main class="shell">
   <header class="top">
     <div class="top-brand">
-      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5.2 15.8A8 8 0 0 1 15.8 5.2" stroke="#3b82f6" stroke-width="1.9" stroke-linecap="round"/><path d="M18.8 8.2A8 8 0 0 1 8.2 18.8" stroke="#06b6d4" stroke-width="1.9" stroke-linecap="round"/><circle cx="12" cy="12" r="3.2" stroke="#06b6d4" stroke-width="1.8"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5.2 15.8A8 8 0 0 1 15.8 5.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M18.8 8.2A8 8 0 0 1 8.2 18.8" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="12" r="3.2" stroke="var(--accent)" stroke-width="1.7"/></svg>
       <div>
         <h1>${escape(strings.pageTitle)}</h1>
         <p class="sub">${escape(strings.subtitle)}</p>
@@ -323,14 +380,12 @@ export function tutorialPage(nonce: string, strings: TutorialStrings, locale: Lo
   </header>
 
   <nav class="steps-nav" id="stepsNav"></nav>
-  <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
 
   <section class="card" id="card">
     <div class="card-head">
-      <span class="badge" id="badge"></span>
+      <h2 id="title"></h2>
       <span class="counter" id="counter"></span>
     </div>
-    <h2 id="title"></h2>
     <p class="lead" id="lead"></p>
     <div class="illus-wrap" id="illusWrap"></div>
     <ul id="bullets"></ul>
@@ -339,9 +394,9 @@ export function tutorialPage(nonce: string, strings: TutorialStrings, locale: Lo
   </section>
 
   <footer class="footer">
-    <button type="button" class="btn-secondary" id="prevBtn">${escape(strings.prev)}</button>
+    <button type="button" class="btn-secondary" id="prevBtn"><svg class="ui-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M12.5 5L7.5 10L12.5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="prevLbl">${escape(strings.prev)}</span></button>
     <div class="footer-nav">
-      <button type="button" class="btn-primary" id="nextBtn">${escape(strings.next)}</button>
+      <button type="button" class="btn-primary" id="nextBtn"><span id="nextLbl">${escape(strings.next)}</span><svg class="ui-icon" id="nextIcon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M7.5 5L12.5 10L7.5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </div>
   </footer>
 </main>
@@ -352,8 +407,6 @@ export function tutorialPage(nonce: string, strings: TutorialStrings, locale: Lo
   let index = 0;
 
   const stepsNav = document.getElementById("stepsNav");
-  const progressBar = document.getElementById("progressBar");
-  const badge = document.getElementById("badge");
   const counter = document.getElementById("counter");
   const title = document.getElementById("title");
   const lead = document.getElementById("lead");
@@ -363,6 +416,8 @@ export function tutorialPage(nonce: string, strings: TutorialStrings, locale: Lo
   const actionRow = document.getElementById("actionRow");
   const prevBtn = document.getElementById("prevBtn");
   const nextBtn = document.getElementById("nextBtn");
+  const nextLbl = document.getElementById("nextLbl");
+  const nextIcon = document.getElementById("nextIcon");
   const closeBtn = document.getElementById("closeBtn");
 
   function fmt(template, a, b) {
@@ -372,8 +427,6 @@ export function tutorialPage(nonce: string, strings: TutorialStrings, locale: Lo
   function render() {
     const step = data.steps[index];
     const total = data.steps.length;
-    progressBar.style.width = ((index + 1) / total * 100) + "%";
-    badge.textContent = step.badge;
     counter.textContent = fmt(data.stepOf, index + 1, total);
     title.textContent = step.title;
     lead.textContent = step.lead;
@@ -402,14 +455,16 @@ export function tutorialPage(nonce: string, strings: TutorialStrings, locale: Lo
     data.steps.forEach((s, i) => {
       const pill = document.createElement("button");
       pill.type = "button";
-      pill.className = "step-pill" + (i === index ? " active" : i < index ? " done" : "");
+      pill.className = "step-pill" + (i === index ? " active" : "");
       pill.textContent = s.badge;
       pill.addEventListener("click", () => { index = i; render(); });
       stepsNav.appendChild(pill);
     });
 
     prevBtn.disabled = index === 0;
-    nextBtn.textContent = index === total - 1 ? data.finish : data.next;
+    const isLast = index === total - 1;
+    nextLbl.textContent = isLast ? data.finish : data.next;
+    nextIcon.style.display = isLast ? "none" : "";
   }
 
   prevBtn.addEventListener("click", () => { if (index > 0) { index--; render(); } });

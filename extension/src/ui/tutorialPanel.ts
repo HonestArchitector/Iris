@@ -23,14 +23,16 @@ export function showTutorial(context: vscode.ExtensionContext): void {
   }
   const t = interfaceTranslator();
   const strings = tutorialStrings(t);
+  const media = vscode.Uri.joinPath(context.extensionUri, "media");
   panel = vscode.window.createWebviewPanel(
     "iris.tutorial",
     strings.pageTitle,
     { viewColumn: vscode.ViewColumn.Active, preserveFocus: false },
-    { enableScripts: true, retainContextWhenHidden: true },
+    { enableScripts: true, localResourceRoots: [media], retainContextWhenHidden: true },
   );
-  panel.iconPath = vscode.Uri.joinPath(context.extensionUri, "media", "brand", "iris-activity-bar.svg");
-  panel.webview.html = tutorialPage(randomBytes(16).toString("hex"), strings, t.locale);
+  panel.iconPath = vscode.Uri.joinPath(media, "brand", "iris-activity-bar.svg");
+  const tokensUri = panel.webview.asWebviewUri(vscode.Uri.joinPath(media, "iris-vscode-tokens.css")).toString();
+  panel.webview.html = tutorialPage(randomBytes(16).toString("hex"), strings, t.locale, tokensUri, panel.webview.cspSource);
 
   panel.onDidDispose(() => {
     panel = undefined;

@@ -23,10 +23,11 @@ function branch(label: string, description: string | undefined, children: Node[]
   return item;
 }
 
-function leaf(label: string, description?: string, tooltip?: string): Node {
+function leaf(label: string, description?: string, tooltip?: string, icon?: string): Node {
   const item: Node = new vscode.TreeItem(label);
   item.description = description;
   item.tooltip = tooltip;
+  if (icon) item.iconPath = new vscode.ThemeIcon(icon);
   return item;
 }
 
@@ -85,7 +86,7 @@ function skipNodes(run: AnalysisRun, skipped: SkippedRule[], titles: Map<string,
   const { t } = texts;
   const said = skipped.map((s) => ({ ...s, message: describeSkip(s, texts.rules, t, texts.unchosen(run, s.ruleId)) }));
   return groupSkipped(said).map((group) => {
-    const children = group.rules.map((id) => leaf(id, ruleTitle(id, texts.rules, t.locale, titles.get(id))));
+    const children = group.rules.map((id) => leaf(id, ruleTitle(id, texts.rules, t.locale, titles.get(id)), undefined, "symbol-misc"));
     const node = branch(group.message, rules(group.rules.length, t), children, "circle-slash");
     node.tooltip = group.message;
     return node;
@@ -102,7 +103,7 @@ function moduleNode(run: AnalysisRun, module: Module, everywhere: number, titles
     none.iconPath = new vscode.ThemeIcon("check");
     reasons.push(none);
   }
-  const evidence = module.paradigmEvidence.map((e) => leaf(evidenceName(e, t), `${e.count} · ${paradigmName(e.paradigm, t)}`, [e.kind, ...(e.examples ?? [])].join("\n")));
+  const evidence = module.paradigmEvidence.map((e) => leaf(evidenceName(e, t), `${e.count} · ${paradigmName(e.paradigm, t)}`, [e.kind, ...(e.examples ?? [])].join("\n"), "symbol-property"));
   const description = own.length ? t("{0} skipped", rules(new Set(own.map((s) => s.ruleId)).size, t)) : undefined;
   return branch(module.name, description, [...reasons, ...evidence], "symbol-namespace");
 }

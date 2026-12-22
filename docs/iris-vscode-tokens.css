@@ -1,0 +1,163 @@
+/* Iris (by All In Eye) — VS Code Native Webview & Standalone Report Tokens
+ * Follows docs/DESIGN_SYSTEM.md Section 10 (Anti-AI-Design) & Section 11 (VS Code Native).
+ */
+
+:root {
+  /* Native VS Code surfaces first, Obsidian Blueprint / Crisp Daylight fallback */
+  --iris-bg: var(--vscode-editor-background, #090d16);
+  --iris-surface: var(--vscode-sideBar-background, #0f1624);
+  --iris-surface-alt: var(--vscode-list-hoverBackground, #162033);
+  --iris-border: var(--vscode-panel-border, rgba(148, 163, 184, 0.15));
+  --iris-text: var(--vscode-foreground, #edf2ff);
+  --iris-muted: var(--vscode-descriptionForeground, #8a9ab5);
+  --iris-accent: var(--vscode-textLink-foreground, #06b6d4);
+  --iris-focus: var(--vscode-focusBorder, #3b82f6);
+  --iris-danger: var(--vscode-errorForeground, #f87171);
+
+  /* Native VS Code interactive controls */
+  --iris-btn-bg: var(--vscode-button-background, var(--iris-accent));
+  --iris-btn-fg: var(--vscode-button-foreground, #ffffff);
+  --iris-btn-hover: var(--vscode-button-hoverBackground, var(--iris-focus));
+  --iris-btn-sec-bg: var(--vscode-button-secondaryBackground, var(--iris-surface-alt));
+  --iris-btn-sec-fg: var(--vscode-button-secondaryForeground, var(--iris-text));
+  --iris-input-bg: var(--vscode-input-background, var(--iris-bg));
+  --iris-input-fg: var(--vscode-input-foreground, var(--iris-text));
+  --iris-input-border: var(--vscode-input-border, var(--iris-border));
+  --iris-dropdown-bg: var(--vscode-dropdown-background, var(--iris-surface));
+  --iris-dropdown-fg: var(--vscode-dropdown-foreground, var(--iris-text));
+  --iris-dropdown-border: var(--vscode-dropdown-border, var(--iris-border));
+  --iris-badge-bg: var(--vscode-badge-background, var(--iris-surface-alt));
+  --iris-badge-fg: var(--vscode-badge-foreground, var(--iris-text));
+
+  /* Typography */
+  --iris-font-sans: var(--vscode-font-family, "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+  --iris-font-mono: var(--vscode-editor-font-family, "JetBrains Mono", ui-monospace, Consolas, monospace);
+
+  /* Strict 4-step radius scale */
+  --iris-radius-xs: 4px;
+  --iris-radius-sm: 6px;
+  --iris-radius-md: 8px;
+  --iris-radius-lg: 10px;
+
+  /* 4 Clean Architecture Layer Semantics (1:1 with All In Eye Drill-Down, DESIGN_SYSTEM.md §3.5) */
+  --iris-layer-presentation-bg: rgba(99, 102, 241, 0.14);
+  --iris-layer-presentation-stroke: #818cf8;
+  --iris-layer-presentation-title: #c7d2fe;
+  --iris-layer-application-bg: rgba(14, 165, 233, 0.14);
+  --iris-layer-application-stroke: #38bdf8;
+  --iris-layer-application-title: #bae6fd;
+  --iris-layer-domain-bg: rgba(16, 185, 129, 0.15);
+  --iris-layer-domain-stroke: #34d399;
+  --iris-layer-domain-title: #a7f3d0;
+  --iris-layer-infra-bg: rgba(245, 158, 11, 0.14);
+  --iris-layer-infra-stroke: #fbbf24;
+  --iris-layer-infra-title: #fde68a;
+
+  /* Subtle blueprint dot-grid color for Webview SVG canvas */
+  --iris-dot-grid: rgba(148, 163, 184, 0.16);
+}
+
+body.vscode-light {
+  --iris-dot-grid: rgba(100, 116, 139, 0.24);
+  --iris-layer-presentation-bg: rgba(99, 102, 241, 0.09);
+  --iris-layer-presentation-stroke: #6366f1;
+  --iris-layer-presentation-title: #4338ca;
+  --iris-layer-application-bg: rgba(14, 165, 233, 0.09);
+  --iris-layer-application-stroke: #0ea5e9;
+  --iris-layer-application-title: #0369a1;
+  --iris-layer-domain-bg: rgba(16, 185, 129, 0.11);
+  --iris-layer-domain-stroke: #10b981;
+  --iris-layer-domain-title: #047857;
+  --iris-layer-infra-bg: rgba(245, 158, 11, 0.09);
+  --iris-layer-infra-stroke: #f59e0b;
+  --iris-layer-infra-title: #b45309;
+}
+
+body.vscode-high-contrast {
+  --iris-dot-grid: transparent;
+  --iris-border: var(--vscode-contrastBorder, #6fc3df);
+  --iris-surface-alt: var(--vscode-editor-background, #000000);
+  --iris-layer-presentation-bg: transparent;
+  --iris-layer-application-bg: transparent;
+  --iris-layer-domain-bg: transparent;
+  --iris-layer-infra-bg: transparent;
+  --iris-layer-presentation-title: #ffffff;
+  --iris-layer-application-title: #ffffff;
+  --iris-layer-domain-title: #ffffff;
+  --iris-layer-infra-title: #ffffff;
+}
+
+body.vscode-high-contrast-light {
+  --iris-dot-grid: transparent;
+  --iris-border: var(--vscode-contrastBorder, #0f4a85);
+  --iris-surface-alt: var(--vscode-editor-background, #ffffff);
+  --iris-layer-presentation-bg: transparent;
+  --iris-layer-application-bg: transparent;
+  --iris-layer-domain-bg: transparent;
+  --iris-layer-infra-bg: transparent;
+  --iris-layer-presentation-title: #000000;
+  --iris-layer-application-title: #000000;
+  --iris-layer-domain-title: #000000;
+  --iris-layer-infra-title: #000000;
+}
+
+/* Keyboard accessibility: visible focus ring across all Webviews */
+:focus-visible {
+  outline: 1px solid var(--iris-focus);
+  outline-offset: 1px;
+}
+
+/* Native VS Code scrollbars (prevents bright Chromium scrollbars in dark themes on Windows) */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--vscode-scrollbarSlider-background, rgba(121, 121, 121, 0.35));
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--vscode-scrollbarSlider-hoverBackground, rgba(100, 100, 100, 0.55));
+}
+
+::-webkit-scrollbar-thumb:active {
+  background: var(--vscode-scrollbarSlider-activeBackground, rgba(191, 191, 191, 0.45));
+}
+
+.iris-panel {
+  background: var(--iris-surface);
+  color: var(--iris-text);
+  border: 1px solid var(--iris-border);
+  font-family: var(--iris-font-sans);
+  font-size: var(--vscode-font-size, 13px);
+}
+
+.iris-mono {
+  font-family: var(--iris-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.iris-status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: var(--iris-radius-xs);
+  background: var(--iris-surface-alt);
+  border: 1px solid var(--iris-border);
+  color: var(--iris-text);
+}
+
+.iris-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}

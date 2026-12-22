@@ -21,9 +21,9 @@ import { confidenceText, fileContext, findModuleTarget, lensesFor, resolveCodeLe
 import type { RevealTarget } from "./core/views";
 import { exportClassDiagram } from "./ui/exportDiagram";
 import type { DiagramTarget } from "./ui/exportDiagram";
-import { openGraphWindow, refreshGraph, revealModuleInGraph, setExcludedModulesProvider, showGraph } from "./ui/graphPanel";
+import { openGraphWindow, refreshGraph, revealModuleInGraph, setExcludedModulesProvider, setGraphStaleProvider, showGraph } from "./ui/graphPanel";
 import { showSettingsMenu } from "./ui/settingsMenu";
-import { maybeOfferTutorial, showTutorial } from "./ui/tutorialPanel";
+import { showTutorial } from "./ui/tutorialPanel";
 import { manageExcludesFlow, readFolderScopeRules } from "./ui/excludeManager";
 import { interfaceTranslator } from "./ui/translate";
 import { SidebarViewProvider } from "./ui/sidebarView";
@@ -160,6 +160,7 @@ export function activate(context: vscode.ExtensionContext): NomosApi {
   }
   setExcludedModulesProvider(() => excludedModules);
   let stale = false;
+  setGraphStaleProvider(() => stale);
   let errors: string[] = [];
   let running: AbortController | undefined;
   const manifestCache = new Map<string, Manifest>();
@@ -187,6 +188,7 @@ export function activate(context: vscode.ExtensionContext): NomosApi {
     onAnalyze: () => { void vscode.commands.executeCommand("iris.analyze"); },
     onAnalyzeChanged: () => { void vscode.commands.executeCommand("iris.analyzeChanged"); },
     onShowGraph: () => { void vscode.commands.executeCommand("iris.showGraph"); },
+    onShowTutorial: () => { void vscode.commands.executeCommand("iris.showTutorial"); },
     onRevealInGraph: (target) => { void vscode.commands.executeCommand("iris.revealInGraph", target); },
     onOpenScore: (target) => { void vscode.commands.executeCommand("iris.openModuleScore", target); },
     onCopyAiFinding: (item) => {
@@ -217,7 +219,9 @@ export function activate(context: vscode.ExtensionContext): NomosApi {
     t,
     runs: () => runs,
     previousRuns: () => previousRuns,
+    isStale: () => stale,
     analyze: analyzeAll,
+    analyzeChanged: analyzeIncremental,
     revealInGraph: async (target) => { await vscode.commands.executeCommand("iris.revealInGraph", target); },
   });
   const texts: TreeTexts = { t, rules, unchosen: (run, ruleId) => unchosenPractices(catalog, folderPractices(run.root), ruleId, t) };
@@ -521,7 +525,6 @@ export function activate(context: vscode.ExtensionContext): NomosApi {
 
   function updateStatus(planned = runs.length): void {
     const total = runs.reduce((sum, run) => sum + run.findings.length, 0);
-    const scores = runs.filter((r) => r.facts.health).map((r) => `${r.language} ${r.facts.health!.score}`).join(", ");
     if (planned === 0) {
       // "0 findings" here would read as a clean result although nothing ran.
       status.command = "iris.analyze";
@@ -535,7 +538,7 @@ export function activate(context: vscode.ExtensionContext): NomosApi {
       const totalDelta = lastDeltas.reduce((sum, d) => sum + d.findingsDelta, 0);
       const deltaMark = lastDeltas.length && totalDelta !== 0 ? ` (${formatDelta(totalDelta)})` : "";
       const staleMark = stale ? ` · ${t("stale")}` : "";
-      status.text = `${stale ? "$(history)" : "$(telescope)"} ${counted}${deltaMark}${scores ? ` · ${t("health {0}", scores)}` : ""}${staleMark}`;
+      status.text = `${stale ? "$(history)" : "$(telescope)"} ${counted}${deltaMark}${staleMark}`;
       const deltaLines = lastDeltas.map((d) =>
         t("{0}: findings {1}, LOC {2}, cycles {3}", d.language, formatDelta(d.findingsDelta), formatDelta(d.locDelta), formatDelta(d.cyclesDelta)));
       const staleTip = affectedLanguages.length
@@ -768,6 +771,8 @@ export function activate(context: vscode.ExtensionContext): NomosApi {
       stale = true;
       updateStatus();
       refreshSidebar();
+      refreshGraph();
+      scorePanel.refresh();
     }
   }
 
@@ -948,10 +953,6 @@ export function activate(context: vscode.ExtensionContext): NomosApi {
     }
   } else {
     void refreshOnboarding();
-  }
-
-  if (context.extensionMode !== vscode.ExtensionMode.Test && folders.length > 0 && !restoredFromCache) {
-    maybeOfferTutorial(context);
   }
 
   const api: NomosApi = { runs: () => runs, previousRuns: () => previousRuns, isStale: () => stale, errors: () => errors, registry, onDidAnalyze: analyzedEvent.event };

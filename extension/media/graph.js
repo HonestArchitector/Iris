@@ -5,7 +5,12 @@
   const info = document.getElementById("info");
   const ns = "http://www.w3.org/2000/svg";
   const bar = document.getElementById("bar");
+  const legendBar = document.getElementById("legendBar");
   const legend = document.getElementById("legend");
+  const staleChip = document.getElementById("staleChip");
+  const emptyState = document.getElementById("emptyState");
+  const emptyText = document.getElementById("emptyText");
+  const analyzeEmptyBtn = document.getElementById("analyzeEmptyBtn");
   const colors = Number(legend.dataset.colors);
   const backModulesBtn = document.getElementById("backModules");
   const crumbEl = document.getElementById("crumb");
@@ -116,18 +121,31 @@
   const compactCheck = document.getElementById("compact");
   const foldButton = document.getElementById("fold");
   let compactOn = true;
-  // An installed extension takes double clicks on nodes (D-065): a single click then waits out the double click's pause.
+  // Structural Metrics inspector is triggered explicitly from the node inspector (0ms click latency).
   let inspectOn = false;
-  let pendingClick;
-  const DOUBLE_CLICK_MS = 250;
-  function clicked(action) {
-    clearTimeout(pendingClick);
-    if (inspectOn) pendingClick = setTimeout(action, DOUBLE_CLICK_MS);
-    else action();
-  }
   function inspect(node) {
-    clearTimeout(pendingClick);
     if (inspectOn && node.role !== "folder") vscode.postMessage({ type: "inspect", language: node.language, role: node.role, id: node.id });
+  }
+  function syncLegendBar() {
+    if (legendBar) legendBar.hidden = legend.childNodes.length === 0;
+  }
+  function syncStaleUI(isStale) {
+    if (!staleChip) return;
+    staleChip.hidden = !isStale;
+    if (S?.staleUpdate) setBtnLabel(staleChip, S.staleUpdate);
+    if (S?.staleUpdateHint) staleChip.title = S.staleUpdateHint;
+  }
+  function showEmptyState(text, canAnalyze) {
+    if (!emptyState) return;
+    emptyState.hidden = false;
+    if (emptyText) emptyText.textContent = text;
+    if (analyzeEmptyBtn) {
+      analyzeEmptyBtn.hidden = !canAnalyze;
+      if (S?.analyzeWorkspace) analyzeEmptyBtn.textContent = S.analyzeWorkspace;
+    }
+  }
+  function hideEmptyState() {
+    if (emptyState) emptyState.hidden = true;
   }
   // Bundles the person opened, by pair of nodes; Escape closes them all.
   const expanded = new Set();
@@ -460,7 +478,8 @@
   // ---- UML classes -----------------------------------------------------------------------------------------------
 
   const measure = document.createElement("canvas").getContext("2d");
-  const codeFont = () => getComputedStyle(document.body).getPropertyValue("--vscode-editor-font-family").trim() || "monospace";
+  const codeFont = () => getComputedStyle(document.body).getPropertyValue("--iris-font-mono").trim() || "monospace";
+  const uiFont = () => getComputedStyle(document.body).getPropertyValue("--iris-font-sans").trim() || "sans-serif";
 
   // Cuts a line to the widest box with an ellipsis; the tooltip of the class keeps the whole text.
   function fit(text, font, room) {
@@ -469,6 +488,45 @@
     let cut = text.length;
     while (cut > 1 && measure.measureText(text.slice(0, cut) + "…").width > room) cut--;
     return text.slice(0, cut) + "…";
+  }
+
+  // Dynamic module path truncation preserving the leaf segment (`…/leaf`) per DESIGN_SYSTEM.md §10.4 & §11.3.
+  function truncateModulePath(text, room, font) {
+    const raw = String(text ?? "");
+    if (!raw || room <= 0) return raw;
+    measure.font = font;
+    if (measure.measureText(raw).width <= room) return raw;
+    const sep = raw.includes("/") ? "/" : raw.includes(".") ? "." : null;
+    if (!sep) return fit(raw, font, room);
+    const parts = raw.split(sep).filter(Boolean);
+    if (parts.length <= 1) return fit(raw, font, room);
+    const prefix = `…${sep}`;
+    let tail = parts[parts.length - 1];
+    for (let i = parts.length - 2; i >= 1; i--) {
+      const candidate = `${parts[i]}${sep}${tail}`;
+      if (measure.measureText(`${prefix}${candidate}`).width <= room) tail = candidate;
+      else break;
+    }
+    const result = `${prefix}${tail}`;
+    return measure.measureText(result).width <= room ? result : fit(result, font, room);
+  }
+
+  function setBtnLabel(el, text) {
+    if (!el) return;
+    const lbl = el.querySelector(".btn-lbl");
+    if (lbl) lbl.textContent = text;
+    else el.textContent = text;
+  }
+
+  // Crisp 1.5px stroke SVG from docs/brand/icons/cycle.svg (zero raw Unicode glyphs).
+  function makeCycleIcon(titleText) {
+    const wrap = document.createElement("span");
+    wrap.className = "rel-flag";
+    if (titleText) wrap.title = titleText;
+    const icon = element("svg", { class: "ui-icon", viewBox: "0 0 20 20", fill: "none", "aria-hidden": "true" }, wrap);
+    element("path", { d: "M15.5 10A5.5 5.5 0 0 1 6.1 13.9M4.5 10A5.5 5.5 0 0 1 13.9 6.1", stroke: "currentColor", "stroke-width": "1.6", "stroke-linecap": "round" }, icon);
+    element("path", { d: "M13.5 4V6.6H16.1M6.5 16V13.4H3.9", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" }, icon);
+    return wrap;
   }
 
   // A compartment of at most BOX_ROWS lines: the first ones and "+N" for the rest.
@@ -512,8 +570,8 @@
     const { w, h, header, lines, separators } = node.box;
     const layer = Math.min(node.layer, colors - 1);
     const g = element("g", { class: `class${node.cycle ? " cycle" : ""}`, transform: `translate(${node.x - w / 2} ${node.y - h / 2})` }, parent);
-    element("rect", { class: `box box-${layer}`, width: w, height: h, rx: 3 }, g);
-    element("path", { class: `band layer-${layer}`, d: `M0 ${header}V3Q0 0 3 0H${w - 3}Q${w} 0 ${w} 3V${header}Z` }, g);
+    element("rect", { class: `box box-${layer}`, width: w, height: h, rx: 6 }, g);
+    element("path", { class: `band layer-${layer}`, d: `M0 ${header}V6Q0 0 6 0H${w - 6}Q${w} 0 ${w} 6V${header}Z` }, g);
     for (const y of separators) element("path", { class: `separator box-${layer}`, d: `M0 ${y}H${w}` }, g);
     for (const line of lines) {
       // An operation with a place is its own target: its line opens the method, the rest of the box opens the class.
@@ -635,12 +693,12 @@
     currentLevel = lvl;
     if (backModulesBtn) {
       backModulesBtn.hidden = lvl !== "type";
-      backModulesBtn.textContent = S.backToModules;
+      setBtnLabel(backModulesBtn, S.backToModules);
       backModulesBtn.title = S.backToModulesHint;
     }
     if (crumbEl) {
       crumbEl.hidden = lvl !== "type" || !crumbText;
-      crumbEl.textContent = crumbText || "";
+      crumbEl.textContent = crumbText ? truncateModulePath(crumbText, 220, `600 11.5px ${codeFont()}`) : "";
       crumbEl.title = crumbText || "";
     }
     if (viewModeSelect) {
@@ -671,7 +729,7 @@
     if (!displayMenu || !displaySummary) return;
     const activeCount = (hideTransitiveOn ? 1 : 0) + (hideHubsOn ? 1 : 0);
     displayMenu.classList.toggle("has-active", activeCount > 0);
-    displaySummary.textContent = activeCount > 0 ? `${S.displayMenu} (${activeCount})` : S.displayMenu;
+    setBtnLabel(displaySummary, activeCount > 0 ? `${S.displayMenu} (${activeCount})` : S.displayMenu);
     displaySummary.title = S.displayMenuHint;
   }
 
@@ -705,6 +763,26 @@
     head.textContent = node.kind ? `${node.id} (${node.kind})` : node.id;
     const actions = headRow.appendChild(document.createElement("span"));
     actions.className = "rel-actions";
+    if (node.role === "module") {
+      const typesBtn = actions.appendChild(document.createElement("button"));
+      typesBtn.type = "button";
+      typesBtn.className = "rel-btn";
+      typesBtn.textContent = S.archOpenTypes;
+      typesBtn.addEventListener("click", () => vscode.postMessage({ type: "focus", module: node.id }));
+    } else if (node.role === "type" && node.file) {
+      const codeBtn = actions.appendChild(document.createElement("button"));
+      codeBtn.type = "button";
+      codeBtn.className = "rel-btn";
+      codeBtn.textContent = node.line ? `${S.archOpenCode} :${node.line}` : S.archOpenCode;
+      codeBtn.addEventListener("click", () => vscode.postMessage({ type: "open", language: node.language, file: node.file, line: node.line ?? 1 }));
+    }
+    if (inspectOn && node.role !== "folder") {
+      const metricsBtn = actions.appendChild(document.createElement("button"));
+      metricsBtn.type = "button";
+      metricsBtn.className = "rel-btn";
+      metricsBtn.textContent = S.archOpenScore;
+      metricsBtn.addEventListener("click", () => inspect(node));
+    }
     if (node.role === "module" && compactOn && node.folder) {
       const foldBtn = actions.appendChild(document.createElement("button"));
       foldBtn.type = "button";
@@ -1430,17 +1508,23 @@
     updateEgoUI();
     if (!graph.nodes.length) {
       info.textContent = focused ? fmt(S.noTypeLinks, title(level, focus)) : S.noData;
+      svg.hidden = true;
+      showEmptyState(focused ? fmt(S.noTypeLinks, title(level, focus)) : S.noData, !focused);
+      syncLegendBar();
       return;
     }
+    hideEmptyState();
     root.classList.toggle("busy", graph.edges.filter((e) => e.via?.length).length > NAMED);
     root.classList.toggle("dense", graph.nodes.length > 35 || graph.edges.length > 100);
     const box = svg.getBoundingClientRect();
-    const top = bar.getBoundingClientRect().bottom;
+    const top = 0;
     // The layout places one route per pair of nodes; the links of a pair follow it in lanes.
     const pairs = pairsOf(graph.edges);
-    const { index, routes, bands, loneBand } = layout(graph.nodes, pairs, box.width / Math.max(box.height - top, 1) || 1.5);
+    const { index, routes, bands, loneBand } = layout(graph.nodes, pairs, box.width / Math.max(box.height, 1) || 1.5);
     pairs.forEach((pair, i) => (pair.route = routes[i]));
     showLegend(graph);
+    syncLegendBar();
+    relations.hidden = false;
     relations.replaceChildren();
     const hint = relations.appendChild(document.createElement("div"));
     hint.className = "hint";
@@ -1459,18 +1543,26 @@
       const layerIdx = Math.min(node.layer, colors - 1);
       const color = peer ? "peer" : `layer-${layerIdx}`;
       const layers = node.lone ? [] : [node.layer];
-      const open = (at) => clicked(() => vscode.postMessage(node.role === "folder" ? { type: "unfold", folder: node.folder }
+      const open = (at) => vscode.postMessage(node.role === "folder" ? { type: "unfold", folder: node.folder }
         : node.role === "module" ? { type: "focus", module: node.id }
-        : { type: "open", language: node.language, file: at?.file ?? node.file, line: at?.line ?? node.line }));
+        : { type: "open", language: node.language, file: at?.file ?? node.file, line: at?.line ?? node.line });
+      const pin = (ev) => {
+        if (ev) ev.stopPropagation();
+        setSelected(node, false);
+        updateEgoUI();
+        updateHighlight();
+        describe(node, graph);
+        apply();
+      };
       if (node.box) {
-        const box = drawClass(node, root, open);
-        if (highlightFile && node.file === highlightFile) box.classList.add("file-match");
-        boxes.push(box);
-        nodeItems.push({ element: box, ids: neighbours, layers, ownId: node.id });
-        box.addEventListener("mouseenter", () => { hoveredId = node.id; updateHighlight(); describe(node, graph); });
-        box.addEventListener("mouseleave", () => { hoveredId = null; updateHighlight(); });
-        box.addEventListener("click", () => open());
-        box.addEventListener("dblclick", () => inspect(node));
+        const boxEl = drawClass(node, root, open);
+        if (highlightFile && node.file === highlightFile) boxEl.classList.add("file-match");
+        boxes.push(boxEl);
+        nodeItems.push({ element: boxEl, ids: neighbours, layers, ownId: node.id });
+        boxEl.addEventListener("mouseenter", () => { hoveredId = node.id; updateHighlight(); if (selectedId === null) describe(node, graph); });
+        boxEl.addEventListener("mouseleave", () => { hoveredId = null; updateHighlight(); });
+        boxEl.addEventListener("click", pin);
+        boxEl.addEventListener("dblclick", (ev) => { ev.stopPropagation(); open(); });
         continue;
       }
       const isFileMatch = Boolean(highlightFile && node.file === highlightFile);
@@ -1479,14 +1571,16 @@
       element("title", {}, circle).textContent = (node.kind ? `${node.id} (${node.kind})` : node.id) + (node.entry ? ` · ${S.entryLegend}` : "") + (node.role === "folder" ? `\n${S.openFolder}` : "");
       const labelCls = [peer ? "peer" : "", isFileMatch ? "selected-label" : ""].filter(Boolean).join(" ");
       const label = element("text", labelCls ? { class: labelCls } : {}, root);
-      label.textContent = node.label;
+      const maxLabelW = (isTD() ? COL_TD : COLUMN) - 18;
+      label.textContent = truncateModulePath(node.label, maxLabelW, `500 12px ${uiFont()}`);
+      element("title", {}, label).textContent = node.id;
       marks.push({ node, circle, ring, label });
       if (ring) nodeItems.push({ element: ring, ids: neighbours, layers, ownId: node.id });
       nodeItems.push({ element: circle, ids: neighbours, layers, ownId: node.id }, { element: label, ids: neighbours, layers, ownId: node.id });
-      circle.addEventListener("mouseenter", () => { hoveredId = node.id; updateHighlight(); describe(node, graph); });
+      circle.addEventListener("mouseenter", () => { hoveredId = node.id; updateHighlight(); if (selectedId === null) describe(node, graph); });
       circle.addEventListener("mouseleave", () => { hoveredId = null; updateHighlight(); });
-      circle.addEventListener("click", () => open());
-      circle.addEventListener("dblclick", () => inspect(node));
+      circle.addEventListener("click", pin);
+      circle.addEventListener("dblclick", (ev) => { ev.stopPropagation(); open(); });
     }
     // Waypoints and bands define the bounds the initial view fits to.
     const points = [...graph.nodes, ...routes.flat()];
@@ -1556,6 +1650,18 @@
     const actions = headRow.appendChild(document.createElement("span"));
     actions.className = "rel-actions";
     const payload = { id: node.id, role: "module", language: node.language };
+    const typesBtn = actions.appendChild(document.createElement("button"));
+    typesBtn.type = "button";
+    typesBtn.className = "rel-btn";
+    typesBtn.textContent = S.archOpenTypes;
+    typesBtn.addEventListener("click", () => vscode.postMessage({ type: "focus", module: node.id }));
+    if (inspectOn) {
+      const metricsBtn = actions.appendChild(document.createElement("button"));
+      metricsBtn.type = "button";
+      metricsBtn.className = "rel-btn";
+      metricsBtn.textContent = S.archOpenScore;
+      metricsBtn.addEventListener("click", () => inspect(payload));
+    }
     if (S.copyAi) {
       const copyBtn = actions.appendChild(document.createElement("button"));
       copyBtn.type = "button";
@@ -1642,6 +1748,7 @@
     rowHeaders.forEach((h) => h.classList.remove("dsm-selected"));
     colHeaders.forEach((h) => h.classList.remove("dsm-selected"));
     for (const row of cellGrid) for (const td of row) td.classList.remove("dsm-selected-line");
+    dsmState.selectedIdx = idx;
     if (idx < 0 || idx >= dsm.nodes.length) return;
     rowHeaders[idx].classList.add("dsm-selected");
     colHeaders[idx].classList.add("dsm-selected");
@@ -1693,18 +1800,21 @@
     addLegend("dsm-fwd", S.dsmForward);
     addLegend("dsm-back", S.dsmBack);
     addLegend("dsm-diag", S.dsmDiagonal);
+    syncLegendBar();
 
+    relations.hidden = false;
     relations.replaceChildren();
     const hint = relations.appendChild(document.createElement("div"));
     hint.className = "hint";
     hint.textContent = S.dsmHint + (inspectOn ? ` ${S.inspectHint}` : "");
 
-    dsmContainer.style.top = `${bar.getBoundingClientRect().bottom}px`;
-
     if (!dsm.nodes.length) {
       dsmState = null;
+      dsmContainer.hidden = true;
+      showEmptyState(S.dsmNoData, true);
       return;
     }
+    hideEmptyState();
 
     const cellLookup = new Map();
     for (const c of dsm.cells) cellLookup.set(`${c.row}:${c.col}`, c);
@@ -1749,10 +1859,10 @@
       th.title = `${colIdx + 1}. ${node.id}`;
       const inner = th.appendChild(document.createElement("div"));
       inner.textContent = `${colIdx + 1}. ${node.label}`;
-      th.addEventListener("mouseenter", () => { setCross(-1, colIdx); describeDsmModule(dsm, colIdx); });
+      th.addEventListener("mouseenter", () => { setCross(-1, colIdx); if (!dsmState || dsmState.selectedIdx < 0) describeDsmModule(dsm, colIdx); });
       th.addEventListener("mouseleave", () => setCross(-1, -1));
-      th.addEventListener("click", () => clicked(() => vscode.postMessage({ type: "focus", module: node.id })));
-      th.addEventListener("dblclick", () => inspect({ id: node.id, role: "module", language: node.language }));
+      th.addEventListener("click", () => selectDsmIndex(colIdx));
+      th.addEventListener("dblclick", () => vscode.postMessage({ type: "focus", module: node.id }));
       colHeaders.push(th);
     });
 
@@ -1768,10 +1878,10 @@
       const dot = th.appendChild(document.createElement("span"));
       dot.className = `dsm-dot layer-${Math.min(node.layer, colors - 1)}`;
       th.append(node.label);
-      th.addEventListener("mouseenter", () => { setCross(rowIdx, -1); describeDsmModule(dsm, rowIdx); });
+      th.addEventListener("mouseenter", () => { setCross(rowIdx, -1); if (!dsmState || dsmState.selectedIdx < 0) describeDsmModule(dsm, rowIdx); });
       th.addEventListener("mouseleave", () => setCross(-1, -1));
-      th.addEventListener("click", () => clicked(() => vscode.postMessage({ type: "focus", module: node.id })));
-      th.addEventListener("dblclick", () => inspect({ id: node.id, role: "module", language: node.language }));
+      th.addEventListener("click", () => selectDsmIndex(rowIdx));
+      th.addEventListener("dblclick", () => vscode.postMessage({ type: "focus", module: node.id }));
       rowHeaders.push(th);
 
       dsm.nodes.forEach((colNode, colIdx) => {
@@ -1787,12 +1897,15 @@
           else td.classList.add(cell.weight >= 8 ? "fwd-hi" : cell.weight >= 3 ? "fwd-med" : "fwd");
           td.textContent = String(cell.weight);
           td.title = `${node.label} → ${colNode.label} (${cell.weight})${cell.backEdge ? ` · ${S.dsmBack}` : ""}`;
-          td.addEventListener("click", () => vscode.postMessage({ type: "focus", module: node.id, peer: colNode.id }));
+          td.addEventListener("click", () => { if (dsmState) dsmState.selectedIdx = rowIdx; describeDsmCell(dsm, cell); });
+          td.addEventListener("dblclick", () => vscode.postMessage({ type: "focus", module: node.id, peer: colNode.id }));
         }
         td.addEventListener("mouseenter", () => {
           setCross(rowIdx, colIdx);
-          if (cell) describeDsmCell(dsm, cell);
-          else describeDsmModule(dsm, rowIdx);
+          if (!dsmState || dsmState.selectedIdx < 0) {
+            if (cell) describeDsmCell(dsm, cell);
+            else describeDsmModule(dsm, rowIdx);
+          }
         });
         td.addEventListener("mouseleave", () => setCross(-1, -1));
         cellGrid[rowIdx].push(td);
@@ -1800,7 +1913,7 @@
     });
 
     dsmContainer.appendChild(table);
-    dsmState = { dsm, rowHeaders, colHeaders, cellGrid };
+    dsmState = { dsm, rowHeaders, colHeaders, cellGrid, selectedIdx: -1 };
 
     if (reveal) {
       const idx = dsm.nodes.findIndex((n) => n.id === reveal);
@@ -1809,34 +1922,40 @@
     if (searchQuery) updateDsmSearch();
   }
 
-  // Architecture View (Stage 33, D-076)
-  // Unified AINE / Iris 5-layer palette (DESIGN_SYSTEM.md §3.5):
-  // Presentation Indigo, Application Sky, Domain Emerald, Infrastructure Amber, Other/Shared Slate.
-  const ARCH_ROLE_COLORS = {
-    presentation: "#6366f1",
-    driving: "#6366f1",
-    view: "#6366f1",
-    adapters: "#6366f1",
-    application: "#0ea5e9",
-    controller: "#0ea5e9",
-    ports: "#0ea5e9",
-    domain: "#10b981",
-    core: "#10b981",
-    model: "#10b981",
-    kernel: "#10b981",
-    infrastructure: "#f59e0b",
-    driven: "#f59e0b",
-    plugin: "#f59e0b",
-    shared: "#94a3b8",
-    unassigned: "#94a3b8",
-  };
-  const STAGE_COLORS = ["#6366f1", "#0ea5e9", "#06b6d4", "#10b981", "#f59e0b", "#8b5cf6"];
+  // Architecture View (D-076)
+  // 4 Clean Architecture semantic layer tokens from docs/iris-vscode-tokens.css (DESIGN_SYSTEM.md §3.5 & §11.3):
+  // Presentation (Indigo), Application (Sky), Domain (Emerald), Infrastructure (Amber) + Other/Shared (neutral).
+  const LAYER_PRES = { bg: "var(--iris-layer-presentation-bg)", stroke: "var(--iris-layer-presentation-stroke)", title: "var(--iris-layer-presentation-title)" };
+  const LAYER_APP = { bg: "var(--iris-layer-application-bg)", stroke: "var(--iris-layer-application-stroke)", title: "var(--iris-layer-application-title)" };
+  const LAYER_DOM = { bg: "var(--iris-layer-domain-bg)", stroke: "var(--iris-layer-domain-stroke)", title: "var(--iris-layer-domain-title)" };
+  const LAYER_INFRA = { bg: "var(--iris-layer-infra-bg)", stroke: "var(--iris-layer-infra-stroke)", title: "var(--iris-layer-infra-title)" };
+  const LAYER_OTHER = { bg: "var(--iris-surface-alt)", stroke: "var(--iris-muted)", title: "var(--iris-muted)" };
 
-  function archRoleColor(role) {
-    if (ARCH_ROLE_COLORS[role]) return ARCH_ROLE_COLORS[role];
+  const ARCH_ROLE_TOKENS = {
+    presentation: LAYER_PRES,
+    driving: LAYER_PRES,
+    view: LAYER_PRES,
+    adapters: LAYER_PRES,
+    application: LAYER_APP,
+    controller: LAYER_APP,
+    ports: LAYER_APP,
+    domain: LAYER_DOM,
+    core: LAYER_DOM,
+    model: LAYER_DOM,
+    kernel: LAYER_DOM,
+    infrastructure: LAYER_INFRA,
+    driven: LAYER_INFRA,
+    plugin: LAYER_INFRA,
+    shared: LAYER_OTHER,
+    unassigned: LAYER_OTHER,
+  };
+  const STAGE_TOKENS = [LAYER_PRES, LAYER_APP, LAYER_DOM, LAYER_INFRA];
+
+  function archRoleTokens(role) {
+    if (ARCH_ROLE_TOKENS[role]) return ARCH_ROLE_TOKENS[role];
     const m = /^stage-(\d+)$/.exec(role);
-    if (m) return STAGE_COLORS[(Number(m[1]) - 1) % STAGE_COLORS.length];
-    return "#7c8b9e";
+    if (m) return STAGE_TOKENS[(Number(m[1]) - 1) % STAGE_TOKENS.length];
+    return LAYER_OTHER;
   }
 
   function archRoleName(role) {
@@ -1955,8 +2074,9 @@
   }
 
   function describeArchModule(report, mod) {
-    relations.replaceChildren();
-    const head = relations.appendChild(document.createElement("div"));
+    const target = archState?.selectionEl ?? relations;
+    target.replaceChildren();
+    const head = target.appendChild(document.createElement("div"));
     head.className = "rel-head";
     const titleEl = head.appendChild(document.createElement("b"));
     titleEl.textContent = mod.name;
@@ -2000,10 +2120,10 @@
     }
 
     if (revealedFile && mod.id === revealedModuleId) {
-      appendFileBanner(relations, mod.id, revealedFile);
+      appendFileBanner(target, mod.id, revealedFile);
     }
 
-    const meta = relations.appendChild(document.createElement("div"));
+    const meta = target.appendChild(document.createElement("div"));
     meta.className = "hint";
     meta.textContent = `${fmt(S.archRoleLabel, archRoleName(mod.role))}${mod.matchedBy ? ` (${mod.matchedBy})` : ""} · Ca=${mod.ca}, Ce=${mod.ce}`;
 
@@ -2011,34 +2131,41 @@
     const inEdges = report.edges.filter((e) => e.to === mod.id);
     const nameOf = (id) => report.modules.find((m) => m.id === id)?.name ?? id;
 
+    const appendEdgeList = (line, edges, pickId) => {
+      edges.forEach((e, idx) => {
+        if (idx > 0) line.appendChild(document.createTextNode(", "));
+        line.appendChild(document.createTextNode(nameOf(pickId(e))));
+        if (e.violation) line.appendChild(makeCycleIcon(S.archViolationKinds?.[e.violation] ?? S.cycle));
+      });
+    };
     if (outEdges.length) {
-      const line = relations.appendChild(document.createElement("div"));
+      const line = target.appendChild(document.createElement("div"));
       const verb = line.appendChild(document.createElement("span"));
       verb.className = "verb";
       verb.textContent = `${S.dsmDependsOn}: `;
-      line.appendChild(document.createTextNode(outEdges.map((e) => `${nameOf(e.to)}${e.violation ? " ⚠" : ""}`).join(", ")));
+      appendEdgeList(line, outEdges, (e) => e.to);
     }
     if (inEdges.length) {
-      const line = relations.appendChild(document.createElement("div"));
+      const line = target.appendChild(document.createElement("div"));
       const verb = line.appendChild(document.createElement("span"));
       verb.className = "verb";
       verb.textContent = `${S.dsmDependedBy}: `;
-      line.appendChild(document.createTextNode(inEdges.map((e) => `${nameOf(e.from)}${e.violation ? " ⚠" : ""}`).join(", ")));
+      appendEdgeList(line, inEdges, (e) => e.from);
     }
     if (!outEdges.length && !inEdges.length) {
-      const none = relations.appendChild(document.createElement("div"));
+      const none = target.appendChild(document.createElement("div"));
       none.className = "hint";
       none.textContent = S.noLinks;
     }
     if (externalPackages[mod.id]?.length && S.externalPackagesLabel) {
-      const extRow = relations.appendChild(document.createElement("div"));
+      const extRow = target.appendChild(document.createElement("div"));
       const extLabel = extRow.appendChild(document.createElement("span"));
       extLabel.className = "verb";
       extLabel.textContent = `${S.externalPackagesLabel}: `;
       extRow.appendChild(document.createTextNode(externalPackages[mod.id].join(", ")));
     }
 
-    const hint = relations.appendChild(document.createElement("div"));
+    const hint = target.appendChild(document.createElement("div"));
     hint.className = "hint";
     hint.textContent = inspectOn ? `${S.archHint} ${S.inspectHint}` : S.archHint;
   }
@@ -2117,6 +2244,8 @@
     archContainer.hidden = false;
     archContainer.replaceChildren();
     relations.replaceChildren();
+    relations.hidden = true;
+    relations.hidden = true;
 
     syncToolbarNav("module", "architecture", "");
     if (typeGroupBySelect) typeGroupBySelect.hidden = true;
@@ -2126,6 +2255,7 @@
     }
     if (egoSelect) egoSelect.hidden = true;
     legend.replaceChildren();
+    syncLegendBar();
 
     if (archPatternSelect) {
       archPatternSelect.hidden = false;
@@ -2146,11 +2276,11 @@
     info.textContent = fmt(S.archSummary, archPatternName(report.pattern), report.fitScore, report.violations.length);
 
     if (!report.modules.length) {
-      const empty = archContainer.appendChild(document.createElement("div"));
-      empty.className = "arch-canvas";
-      empty.textContent = S.archNoData;
+      archContainer.hidden = true;
+      showEmptyState(S.archNoData, true);
       return;
     }
+    hideEmptyState();
 
     const canvasWrap = archContainer.appendChild(document.createElement("div"));
     canvasWrap.className = "arch-canvas";
@@ -2174,14 +2304,15 @@
     const modToTile = new Map();
 
     const registerZone = (zone, x, y, w, h, rx, placed) => {
-      const color = archRoleColor(zone.id);
+      const tokens = archRoleTokens(zone.id);
       const isUnassigned = zone.id === "unassigned";
+      const safeRx = Math.min(rx, 10);
       element("rect", {
-        x, y, width: w, height: h, rx,
+        x, y, width: w, height: h, rx: safeRx,
         class: isUnassigned ? "arch-zone-bg unassigned" : "arch-zone-bg",
-        fill: color, stroke: color,
+        fill: tokens.bg, stroke: isUnassigned ? "var(--iris-border)" : tokens.stroke,
       }, zonesLayer);
-      const title = element("text", { x: x + 14, y: y + 20, class: "arch-zone-title", fill: color }, zonesLayer);
+      const title = element("text", { x: x + 14, y: y + 20, class: "arch-zone-title", fill: tokens.title }, zonesLayer);
       title.textContent = archRoleName(zone.id);
       const count = element("text", { x: x + w - 14, y: y + 20, class: "arch-zone-count" }, zonesLayer);
       count.textContent = String(zone.modules.length);
@@ -2198,25 +2329,29 @@
       }
       zoneBoxes.push({ id: zone.id, x, y, w, h });
 
+      const tileFont = `500 11.5px ${uiFont()}`;
       for (const p of placed) {
         const g = element("g", { class: "arch-tile" }, tilesLayer);
         if (p.tile.kind === "folder") g.classList.add("folder-chip");
         const vCount = p.tile.memberIds.reduce((sum, id) => sum + (violationCountByMod.get(id) ?? 0), 0);
         if (vCount > 0) g.classList.add("has-violation");
         element("rect", { x: p.x, y: p.y, width: p.w, height: p.h, rx: 6 }, g);
-        const dotColor = p.tile.mod?.inCycle ? "var(--vscode-errorForeground)" : color;
-        element("circle", { cx: p.x + 11, cy: p.cy, r: 3.5, fill: dotColor }, g);
-        const maxChars = Math.max(8, Math.floor((p.w - (vCount > 0 ? 44 : 26)) / 6.6));
-        const label = p.tile.label.length > maxChars ? `${p.tile.label.slice(0, maxChars - 1)}…` : p.tile.label;
+        const dotColor = p.tile.mod?.inCycle ? "var(--iris-danger)" : tokens.stroke;
+        element("circle", { cx: p.x + 11, cy: p.cy, r: 3, fill: dotColor }, g);
+        const badgeText = vCount > 0 ? String(vCount) : "";
+        const badgeW = vCount > 0 ? Math.max(16, badgeText.length * 6 + 8) : 0;
+        const labelRoom = Math.max(40, p.w - 26 - (badgeW ? badgeW + 6 : 0));
+        const label = truncateModulePath(p.tile.label, labelRoom, tileFont);
         const text = element("text", { x: p.x + 20, y: p.cy + 4 }, g);
         text.textContent = label;
         const titleNode = element("title", {}, g);
         titleNode.textContent = p.tile.kind === "folder" ? p.tile.memberIds.join("\n") : `${p.tile.mod.id} (${archRoleName(zone.id)})`;
 
         if (vCount > 0) {
-          element("rect", { x: p.x + p.w - 22, y: p.y + 5, width: 16, height: 16, rx: 8, class: "tile-badge-bg" }, g);
-          const badge = element("text", { x: p.x + p.w - 14, y: p.y + 16.5, class: "tile-badge" }, g);
-          badge.textContent = String(vCount);
+          const bx = p.x + p.w - badgeW - 5;
+          element("rect", { x: bx, y: p.y + 5, width: badgeW, height: 16, rx: 4, class: "tile-badge-bg" }, g);
+          const badge = element("text", { x: bx + badgeW / 2, y: p.y + 16.5, class: "tile-badge" }, g);
+          badge.textContent = badgeText;
         }
 
         if (reveal && p.tile.memberIds.includes(reveal)) {
@@ -2452,22 +2587,29 @@
       });
     }
 
+    // Right side panel: embedded selection inspector + pattern summary + clickable violations list (0 overlap)
+    const sidePanel = archContainer.appendChild(document.createElement("aside"));
+    sidePanel.className = "arch-panel";
+    const selectionEl = sidePanel.appendChild(document.createElement("div"));
+    selectionEl.className = "arch-selection";
+
     archState = {
       report,
       tileItems,
       edgeItems,
+      selectionEl,
       selectedModId: reveal ?? null,
       hoveredModId: null,
       activeViolationId: null,
     };
 
-    // Wire tile interactions
+    // Wire tile interactions: hover only previews when nothing is pinned; click pins; dblclick drills into types.
     for (const item of tileItems) {
       item.g.addEventListener("mouseenter", () => {
         if (!archState) return;
         archState.hoveredModId = item.memberIds[0];
         updateArchHighlight();
-        if (item.tile.kind === "module") describeArchModule(report, item.tile.mod);
+        if (!archState.selectedModId && item.tile.kind === "module") describeArchModule(report, item.tile.mod);
       });
       item.g.addEventListener("mouseleave", () => {
         if (!archState) return;
@@ -2498,13 +2640,9 @@
       if (!archState) return;
       archState.selectedModId = null;
       archState.activeViolationId = null;
-      relations.replaceChildren();
+      selectionEl.replaceChildren();
       updateArchHighlight();
     });
-
-    // Right side panel: pattern summary + clickable violations list
-    const sidePanel = archContainer.appendChild(document.createElement("aside"));
-    sidePanel.className = "arch-panel";
 
     const pHead = sidePanel.appendChild(document.createElement("div"));
     pHead.className = "arch-panel-head";
@@ -2513,8 +2651,10 @@
     const titleSpan = pTitle.appendChild(document.createElement("span"));
     titleSpan.textContent = `${archPatternName(report.pattern)} (${report.mode === "auto" ? S.archAutoDetected : S.archManualMode})`;
     const conf = pTitle.appendChild(document.createElement("span"));
-    conf.className = `arch-conf ${report.confidence}`;
-    conf.textContent = S.archConfidence?.[report.confidence] ?? report.confidence;
+    conf.className = "iris-status-chip";
+    const confDot = conf.appendChild(document.createElement("span"));
+    confDot.className = `iris-status-dot dot-${report.confidence}`;
+    conf.appendChild(document.createTextNode(S.archConfidence?.[report.confidence] ?? report.confidence));
 
     const pMeta = pHead.appendChild(document.createElement("div"));
     pMeta.className = "arch-panel-meta";
@@ -2560,7 +2700,9 @@
     if (!report.violations.length) {
       const ok = sidePanel.appendChild(document.createElement("div"));
       ok.className = "arch-ok";
-      ok.textContent = S.archNoViolations;
+      const okDot = ok.appendChild(document.createElement("span"));
+      okDot.className = "iris-status-dot dot-high";
+      ok.appendChild(document.createTextNode(S.archNoViolations));
     } else {
       const vHeading = sidePanel.appendChild(document.createElement("div"));
       vHeading.style.fontWeight = "600";
@@ -2573,6 +2715,8 @@
       for (const v of report.violations) {
         const card = vList.appendChild(document.createElement("div"));
         card.className = "arch-v-item";
+        card.tabIndex = 0;
+        card.setAttribute("role", "button");
         const route = card.appendChild(document.createElement("div"));
         route.className = "arch-v-route";
         route.textContent = `${v.fromName} → ${v.toName}`;
@@ -2636,13 +2780,19 @@
           archState.activeViolationId = null;
           updateArchHighlight();
         });
-        card.addEventListener("click", () => {
+        const activateViolation = () => {
           if (!archState) return;
           archState.activeViolationId = archState.activeViolationId === v.id ? null : v.id;
           archState.selectedModId = v.from;
           updateArchHighlight();
+          const mod = report.modules.find((m) => m.id === v.from);
+          if (mod) describeArchModule(report, mod);
           const targetTile = modToTile.get(v.from);
           if (targetTile) targetTile.g.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" });
+        };
+        card.addEventListener("click", activateViolation);
+        card.addEventListener("keydown", (ev) => {
+          if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); activateViolation(); }
         });
       }
     }
@@ -2656,18 +2806,18 @@
     updateArchHighlight();
   }
 
-  // --- Type Architecture View (colored zones for types inside a module or a pair) ---
-  const TYPE_ROLE_COLORS = {
-    entrypoints: "#3b8eea",
-    contracts: "#2bb39a",
-    core: "#8175e8",
-    data: "#e6a23c",
-    utilities: "#85b83b",
-    external: "#7c8b9e",
+  // --- Type Architecture View (4 semantic layer tokens from docs/iris-vscode-tokens.css) ---
+  const TYPE_ROLE_TOKENS = {
+    entrypoints: LAYER_PRES,
+    contracts: LAYER_APP,
+    core: LAYER_DOM,
+    data: LAYER_INFRA,
+    utilities: LAYER_INFRA,
+    external: LAYER_OTHER,
   };
 
-  function typeRoleColor(role) {
-    return TYPE_ROLE_COLORS[role] ?? "#7c8b9e";
+  function typeRoleTokens(role) {
+    return TYPE_ROLE_TOKENS[role] ?? LAYER_OTHER;
   }
 
   function typeZoneLabel(zone) {
@@ -2709,8 +2859,9 @@
   }
 
   function describeTypeArchItem(report, item) {
-    relations.replaceChildren();
-    const head = relations.appendChild(document.createElement("div"));
+    const target = typeArchState?.selectionEl ?? relations;
+    target.replaceChildren();
+    const head = target.appendChild(document.createElement("div"));
     head.className = "rel-head";
     const heading = head.appendChild(document.createElement("b"));
     heading.textContent = `${item.name} (${item.kindLabel})`;
@@ -2731,6 +2882,13 @@
       codeBtn.textContent = item.line ? `${S.archOpenCode} :${item.line}` : S.archOpenCode;
       codeBtn.title = item.line ? `${item.file}:${item.line}` : item.file;
       codeBtn.addEventListener("click", () => vscode.postMessage({ type: "open", language: item.language, file: item.file, line: item.line ?? 1 }));
+    }
+    if (inspectOn) {
+      const metricsBtn = actions.appendChild(document.createElement("button"));
+      metricsBtn.className = "rel-btn";
+      metricsBtn.type = "button";
+      metricsBtn.textContent = S.archOpenScore;
+      metricsBtn.addEventListener("click", () => vscode.postMessage({ type: "inspect", language: item.language, role: item.isPeer ? "module" : "type", id: item.id }));
     }
 
     if (S.copyAi) {
@@ -2756,7 +2914,7 @@
       }));
     }
 
-    const meta = relations.appendChild(document.createElement("div"));
+    const meta = target.appendChild(document.createElement("div"));
     meta.className = "hint";
     const roleLabel = S?.typeRoles?.[item.role] ?? item.role;
     const metricParts = [];
@@ -2774,35 +2932,43 @@
       const kindsText = e.kinds.map((k) => kindOf(k).name).join(", ");
       const viaText = e.via?.length ? ` (${e.via.slice(0, 2).join(", ")}${e.via.length > 2 ? ` +${e.via.length - 2}` : ""})` : "";
       if (e.from === item.id) {
-        outLinks.push(`${nameOf(e.to)} [${kindsText}]${viaText}${e.cycle ? " ⚠" : ""}`);
-        if (e.bidirectional) inLinks.push(`${nameOf(e.to)} [${kindsText}]${viaText}${e.cycle ? " ⚠" : ""}`);
+        outLinks.push({ text: `${nameOf(e.to)} [${kindsText}]${viaText}`, cycle: Boolean(e.cycle) });
+        if (e.bidirectional) inLinks.push({ text: `${nameOf(e.to)} [${kindsText}]${viaText}`, cycle: Boolean(e.cycle) });
       } else if (e.to === item.id) {
-        inLinks.push(`${nameOf(e.from)} [${kindsText}]${viaText}${e.cycle ? " ⚠" : ""}`);
-        if (e.bidirectional) outLinks.push(`${nameOf(e.from)} [${kindsText}]${viaText}${e.cycle ? " ⚠" : ""}`);
+        inLinks.push({ text: `${nameOf(e.from)} [${kindsText}]${viaText}`, cycle: Boolean(e.cycle) });
+        if (e.bidirectional) outLinks.push({ text: `${nameOf(e.from)} [${kindsText}]${viaText}`, cycle: Boolean(e.cycle) });
       }
     }
 
+    const appendTypeLinkList = (line, entries) => {
+      entries.forEach((entry, idx) => {
+        if (idx > 0) line.appendChild(document.createTextNode(", "));
+        line.appendChild(document.createTextNode(entry.text));
+        if (entry.cycle) line.appendChild(makeCycleIcon(S.cycle));
+      });
+    };
+
     if (outLinks.length) {
-      const line = relations.appendChild(document.createElement("div"));
+      const line = target.appendChild(document.createElement("div"));
       const verb = line.appendChild(document.createElement("span"));
       verb.className = "verb";
       verb.textContent = `${fmt(S.typeArchOutgoing, outLinks.length)}: `;
-      line.appendChild(document.createTextNode(outLinks.join(", ")));
+      appendTypeLinkList(line, outLinks);
     }
     if (inLinks.length) {
-      const line = relations.appendChild(document.createElement("div"));
+      const line = target.appendChild(document.createElement("div"));
       const verb = line.appendChild(document.createElement("span"));
       verb.className = "verb";
       verb.textContent = `${fmt(S.typeArchIncoming, inLinks.length)}: `;
-      line.appendChild(document.createTextNode(inLinks.join(", ")));
+      appendTypeLinkList(line, inLinks);
     }
     if (!outLinks.length && !inLinks.length) {
-      const none = relations.appendChild(document.createElement("div"));
+      const none = target.appendChild(document.createElement("div"));
       none.className = "hint";
       none.textContent = S.noLinks;
     }
 
-    const hint = relations.appendChild(document.createElement("div"));
+    const hint = target.appendChild(document.createElement("div"));
     hint.className = "hint";
     hint.textContent = inspectOn ? `${S.typeArchHint} ${S.inspectHint}` : S.typeArchHint;
   }
@@ -2873,6 +3039,7 @@
     archContainer.hidden = false;
     archContainer.replaceChildren();
     relations.replaceChildren();
+    relations.hidden = true;
 
     const crumbLabel = report.peerName ? `${report.moduleName} ↔ ${report.peerName}` : report.moduleName;
     syncToolbarNav("type", "type-arch", crumbLabel);
@@ -2898,15 +3065,16 @@
     }
     if (egoSelect) egoSelect.hidden = true;
     legend.replaceChildren();
+    syncLegendBar();
 
     info.textContent = fmt(S.typeArchSummary, crumbLabel, report.totalTypes, report.totalEdges, report.cycleCount);
 
     if (!report.items.length) {
-      const empty = archContainer.appendChild(document.createElement("div"));
-      empty.className = "arch-canvas";
-      empty.textContent = S.typeArchNoData;
+      archContainer.hidden = true;
+      showEmptyState(S.typeArchNoData, false);
       return;
     }
+    hideEmptyState();
 
     const canvasWrap = archContainer.appendChild(document.createElement("div"));
     canvasWrap.className = "arch-canvas";
@@ -2920,14 +3088,15 @@
     const itemToTile = new Map();
 
     const registerTypeZone = (zone, x, y, w, h, rx, placed) => {
-      const color = typeRoleColor(zone.colorRole);
+      const tokens = typeRoleTokens(zone.colorRole);
       const isExternal = zone.id === "external";
+      const safeRx = Math.min(rx, 10);
       element("rect", {
-        x, y, width: w, height: h, rx,
+        x, y, width: w, height: h, rx: safeRx,
         class: isExternal ? "arch-zone-bg unassigned" : "arch-zone-bg",
-        fill: color, stroke: color,
+        fill: tokens.bg, stroke: isExternal ? "var(--iris-border)" : tokens.stroke,
       }, zonesLayer);
-      const zTitle = element("text", { x: x + 14, y: y + 20, class: "arch-zone-title", fill: color }, zonesLayer);
+      const zTitle = element("text", { x: x + 14, y: y + 20, class: "arch-zone-title", fill: tokens.title }, zonesLayer);
       zTitle.textContent = typeZoneLabel(zone);
       const zCount = element("text", { x: x + w - 14, y: y + 20, class: "arch-zone-count" }, zonesLayer);
       zCount.textContent = String(zone.items.length);
@@ -2943,6 +3112,7 @@
         });
       }
 
+      const tileFont = `500 11.5px ${uiFont()}`;
       for (const p of placed) {
         const g = element("g", { class: "arch-tile" }, tilesLayer);
         if (p.tile.kind === "file") g.classList.add("folder-chip");
@@ -2961,20 +3131,21 @@
             height: 16,
             rx: 4,
             class: "tile-kind-bg",
-            style: `fill: ${color}`,
+            style: `stroke: ${tokens.stroke}`,
           }, g);
           const kText = element("text", {
             x: p.x + 13,
             y: p.y + 13,
             "dominant-baseline": "central",
             class: "tile-kind",
+            fill: tokens.title,
           }, g);
           kText.textContent = p.tile.item.kindShort;
           textOffset = 26;
         }
 
-        const maxChars = Math.max(7, Math.floor((p.w - textOffset - 10) / 6.7));
-        const text = p.tile.label.length > maxChars ? `${p.tile.label.slice(0, maxChars - 1)}…` : p.tile.label;
+        const labelRoom = Math.max(40, p.w - textOffset - 10);
+        const text = truncateModulePath(p.tile.label, labelRoom, tileFont);
         const lbl = element("text", { x: p.x + textOffset, y: p.y + p.h / 2 + 4 }, g);
         lbl.textContent = text;
 
@@ -3069,10 +3240,17 @@
       });
     }
 
+    // Right side panel: embedded selection inspector + module summary + type cycles list
+    const sidePanel = archContainer.appendChild(document.createElement("aside"));
+    sidePanel.className = "arch-panel";
+    const selectionEl = sidePanel.appendChild(document.createElement("div"));
+    selectionEl.className = "arch-selection";
+
     typeArchState = {
       report,
       tileItems,
       edgeItems,
+      selectionEl,
       selectedItemId: null,
       hoveredItemId: null,
     };
@@ -3082,7 +3260,7 @@
         if (!typeArchState) return;
         typeArchState.hoveredItemId = item.memberIds[0];
         updateTypeArchHighlight();
-        if (item.tile.kind === "type") describeTypeArchItem(report, item.tile.item);
+        if (!typeArchState.selectedItemId && item.tile.kind === "type") describeTypeArchItem(report, item.tile.item);
       });
       item.g.addEventListener("mouseleave", () => {
         if (!typeArchState) return;
@@ -3106,10 +3284,10 @@
         if (item.tile.kind !== "type") return;
         if (item.tile.item.isPeer) {
           vscode.postMessage({ type: "focus", module: report.module, peer: item.tile.item.id });
-        } else if (inspectOn) {
-          vscode.postMessage({ type: "inspect", language: item.tile.item.language, role: "type", id: item.tile.item.id });
         } else if (item.tile.item.file) {
           vscode.postMessage({ type: "open", language: item.tile.item.language, file: item.tile.item.file, line: item.tile.item.line ?? 1 });
+        } else if (inspectOn) {
+          vscode.postMessage({ type: "inspect", language: item.tile.item.language, role: "type", id: item.tile.item.id });
         }
       });
     }
@@ -3117,13 +3295,9 @@
     canvasWrap.addEventListener("click", () => {
       if (!typeArchState) return;
       typeArchState.selectedItemId = null;
-      relations.replaceChildren();
+      selectionEl.replaceChildren();
       updateTypeArchHighlight();
     });
-
-    // Right side panel: module summary + type cycles list
-    const sidePanel = archContainer.appendChild(document.createElement("aside"));
-    sidePanel.className = "arch-panel";
 
     const pHead = sidePanel.appendChild(document.createElement("div"));
     pHead.className = "arch-panel-head";
@@ -3147,7 +3321,9 @@
     if (!cycleEdges.length) {
       const ok = sidePanel.appendChild(document.createElement("div"));
       ok.className = "arch-ok";
-      ok.textContent = S.typeArchNoCycles;
+      const okDot = ok.appendChild(document.createElement("span"));
+      okDot.className = "iris-status-dot dot-high";
+      ok.appendChild(document.createTextNode(S.typeArchNoCycles));
     } else {
       const cHeading = sidePanel.appendChild(document.createElement("div"));
       cHeading.style.fontWeight = "600";
@@ -3162,24 +3338,29 @@
         const bItem = byId.get(e.to);
         const card = cList.appendChild(document.createElement("div"));
         card.className = "arch-v-item";
+        card.tabIndex = 0;
+        card.setAttribute("role", "button");
         const route = card.appendChild(document.createElement("div"));
         route.className = "arch-v-route";
         route.textContent = `${aItem?.name ?? e.from} ${e.bidirectional ? "↔" : "→"} ${bItem?.name ?? e.to}`;
         const meta = card.appendChild(document.createElement("div"));
         meta.className = "arch-v-meta";
         meta.textContent = e.kinds.map((k) => kindOf(k).name).join(", ");
-        card.addEventListener("click", () => {
+        const activateCycle = () => {
           if (!typeArchState || !aItem) return;
           typeArchState.selectedItemId = aItem.id;
           updateTypeArchHighlight();
           describeTypeArchItem(report, aItem);
           const targetTile = itemToTile.get(aItem.id);
           if (targetTile) targetTile.g.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" });
+        };
+        card.addEventListener("click", activateCycle);
+        card.addEventListener("keydown", (ev) => {
+          if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); activateCycle(); }
         });
       }
     }
 
-    archContainer.style.top = `${bar.getBoundingClientRect().bottom}px`;
     updateTypeArchHighlight();
   }
 
@@ -3262,8 +3443,20 @@
       displayMenu.open = false;
     }
   });
+  if (analyzeEmptyBtn) {
+    analyzeEmptyBtn.addEventListener("click", () => vscode.postMessage({ type: "analyze" }));
+  }
+  if (staleChip) {
+    staleChip.addEventListener("click", () => vscode.postMessage({ type: "analyzeChanged" }));
+  }
   window.addEventListener("keydown", (event) => {
     const inInput = document.activeElement && (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "SELECT");
+    if (event.key === "/" && !inInput && !event.ctrlKey && !event.metaKey && !event.altKey && searchInput) {
+      event.preventDefault();
+      searchInput.focus();
+      searchInput.select();
+      return;
+    }
     if (currentLevel === "type" && !inInput && ((event.altKey && event.key === "ArrowLeft") || event.key === "Backspace")) {
       event.preventDefault();
       vscode.postMessage({ type: "level", level: "module" });
@@ -3274,13 +3467,16 @@
       displayMenu.open = false;
     } else if (viewKind === "typeArchitecture" && typeArchState?.selectedItemId) {
       typeArchState.selectedItemId = null;
-      relations.replaceChildren();
+      typeArchState.selectionEl?.replaceChildren();
       updateTypeArchHighlight();
     } else if (viewKind === "architecture" && (archState?.selectedModId || archState?.activeViolationId)) {
       archState.selectedModId = null;
       archState.activeViolationId = null;
-      relations.replaceChildren();
+      archState.selectionEl?.replaceChildren();
       updateArchHighlight();
+    } else if (viewKind === "dsm" && dsmState && dsmState.selectedIdx >= 0) {
+      selectDsmIndex(-1);
+      relations.replaceChildren();
     } else if (egoMode !== "all") {
       requestEgo(null, "all");
     } else if (expanded.size) {
@@ -3300,6 +3496,7 @@
       inspectOn = event.data.inspect === true;
       externalPackages = event.data.externalPackages ?? {};
       excludedCount = event.data.excludedCount ?? 0;
+      syncStaleUI(Boolean(event.data.stale));
       if (searchInput && S.searchPlaceholder) searchInput.placeholder = S.searchPlaceholder;
       drawArchitecture(event.data.report, event.data.reveal, event.data.revealFile);
       return;
@@ -3307,6 +3504,7 @@
     if (event.data.type === "typeArchitecture") {
       S = event.data.strings;
       inspectOn = event.data.inspect === true;
+      syncStaleUI(Boolean(event.data.stale));
       if (searchInput && S.searchPlaceholder) searchInput.placeholder = S.searchPlaceholder;
       drawTypeArchitecture(event.data.report, event.data.highlightFile);
       return;
@@ -3314,12 +3512,14 @@
     if (event.data.type === "dsm") {
       S = event.data.strings;
       inspectOn = event.data.inspect === true;
+      syncStaleUI(Boolean(event.data.stale));
       if (searchInput && S.searchPlaceholder) searchInput.placeholder = S.searchPlaceholder;
       drawDsm(event.data.dsm, event.data.reveal, event.data.revealFile);
       return;
     }
     if (event.data.type !== "graph") return;
     S = event.data.strings;
+    syncStaleUI(Boolean(event.data.stale));
     externalPackages = event.data.externalPackages ?? {};
     excludedCount = event.data.excludedCount ?? 0;
     umlOn = event.data.uml === true;
@@ -3347,7 +3547,7 @@
     foldButton.textContent = S.fold;
     foldButton.title = S.foldHint;
     dirButtons.forEach((b) => {
-      b.textContent = b.dataset.dir === "left-right" ? S.leftRight : S.topDown;
+      setBtnLabel(b, b.dataset.dir === "left-right" ? S.leftRight : S.topDown);
       b.title = b.dataset.dir === "left-right" ? S.leftRightHint : S.topDownHint;
     });
     if (searchInput && S.searchPlaceholder) searchInput.placeholder = S.searchPlaceholder;
