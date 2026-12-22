@@ -6,7 +6,7 @@ def reported(a: list[int]) -> int:
     return n
 
 
-# nomos-disable-next-line ALG001
+# iris-disable-next-line ALG001
 def next_line(a: list[int]) -> int:
     n = 0
     for x in a:
@@ -15,7 +15,7 @@ def next_line(a: list[int]) -> int:
     return n
 
 
-def same(a: list[int]) -> int:  # nomos-disable-line ALG001
+def same(a: list[int]) -> int:  # iris-disable-line ALG001
     n = 0
     for x in a:
         for y in a:
@@ -23,7 +23,7 @@ def same(a: list[int]) -> int:  # nomos-disable-line ALG001
     return n
 
 
-# nomos-disable-next-line CC001
+# iris-disable-next-line CC001
 def other_rule(a: list[int]) -> int:
     n = 0
     for x in a:
@@ -32,7 +32,7 @@ def other_rule(a: list[int]) -> int:
     return n
 
 
-def reasoned(a: list[int]) -> int:  # nomos-disable-line alg001, CC003 -- input is bounded
+def reasoned(a: list[int]) -> int:  # iris-disable-line alg001, CC003 -- input is bounded
     n = 0
     for x in a:
         for y in a:

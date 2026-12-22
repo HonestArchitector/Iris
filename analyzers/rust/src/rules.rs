@@ -1699,7 +1699,7 @@ pub fn build_sarif(catalog: &Catalog, findings: &[Finding]) -> Value {
                     }
                 }],
                 "partialFingerprints": {
-                    "nomos/v1": fp
+                    "iris/v1": fp
                 },
                 "properties": props
             });

@@ -1,4 +1,4 @@
-// Builds the Kotlin analyzer when its sources changed and runs it on the first Java 17+ it finds: $NOMOS_JAVA (a java
+// Builds the Kotlin analyzer when its sources changed and runs it on the first Java 17+ it finds: $IRIS_JAVA (a java
 // executable), $JAVA_HOME, then java from PATH. The analyzer is written in Kotlin and compiled by the CLI compiler
 // inside kotlin-compiler-embeddable — the same jar it parses with — so neither kotlinc nor Gradle is needed (D-059).
 // The jars come from Maven Central at the versions and hashes of deps.json and live in lib/ (not in git).
@@ -71,7 +71,7 @@ function requireJars() {
 /** A Java 17+ runtime; the compiler module is not needed (D-059). `jar` is there only in a JDK. */
 function findJava() {
   const candidates = [];
-  if (process.env.NOMOS_JAVA) candidates.push(process.env.NOMOS_JAVA);
+  if (process.env.IRIS_JAVA) candidates.push(process.env.IRIS_JAVA);
   if (process.env.JAVA_HOME) candidates.push(path.join(process.env.JAVA_HOME, "bin", "java" + exe));
   candidates.push("java");
   for (const java of candidates) {
@@ -82,7 +82,7 @@ function findJava() {
     if (!version || Number(version[1]) < 17 || !home) continue;
     return { java, jar: path.join(home[1].trim(), "bin", "jar" + exe) };
   }
-  process.stderr.write(`error: no Java 17 or newer found (tried ${candidates.join(", ")}); set NOMOS_JAVA or JAVA_HOME\n`);
+  process.stderr.write(`error: no Java 17 or newer found (tried ${candidates.join(", ")}); set IRIS_JAVA or JAVA_HOME\n`);
   process.exit(1);
 }
 
@@ -130,23 +130,23 @@ const jvm = findJava();
 compile(jvm, sources, classes, []);
 if (args[0] === "--build") process.exit(0);
 if (args[0] === "--bundle") {
-  // nomos-kotlin.jar names the other jars in its Class-Path, so `java -jar nomos-kotlin.jar` finds them beside it.
+  // iris-kotlin.jar names the other jars in its Class-Path, so `java -jar iris-kotlin.jar` finds them beside it.
   const out = path.resolve(args[1]);
   fs.mkdirSync(out, { recursive: true });
   for (const jar of runtime) fs.copyFileSync(jar, path.join(out, path.basename(jar)));
   const manifest = path.join(here, "build", "MANIFEST.MF");
-  fs.writeFileSync(manifest, `Main-Class: nomos.kotlin.MainKt\nClass-Path: ${runtime.map((j) => path.basename(j)).join(" ")}\n`);
+  fs.writeFileSync(manifest, `Main-Class: iris.kotlin.MainKt\nClass-Path: ${runtime.map((j) => path.basename(j)).join(" ")}\n`);
   if (!fs.existsSync(jvm.jar)) {
     process.stderr.write(`error: ${jvm.jar} not found; packaging needs a JDK\n`);
     process.exit(1);
   }
-  const result = spawnSync(jvm.jar, ["--create", "--file", path.join(out, "nomos-kotlin.jar"), "--manifest", manifest, "-C", classes, "."], { stdio: "inherit" });
+  const result = spawnSync(jvm.jar, ["--create", "--file", path.join(out, "iris-kotlin.jar"), "--manifest", manifest, "-C", classes, "."], { stdio: "inherit" });
   process.exit(result.status ?? 1);
 }
 if (args[0] === "--test") {
   compile(jvm, tests, testClasses, [classes]);
-  const result = spawnSync(jvm.java, ["-cp", [testClasses, classes, ...runtime].join(path.delimiter), "nomos.kotlin.TestsKt", here], { stdio: "inherit" });
+  const result = spawnSync(jvm.java, ["-cp", [testClasses, classes, ...runtime].join(path.delimiter), "iris.kotlin.TestsKt", here], { stdio: "inherit" });
   process.exit(result.status ?? 1);
 }
-const result = spawnSync(jvm.java, ["-cp", [classes, ...runtime].join(path.delimiter), "nomos.kotlin.MainKt", ...args], { stdio: "inherit" });
+const result = spawnSync(jvm.java, ["-cp", [classes, ...runtime].join(path.delimiter), "iris.kotlin.MainKt", ...args], { stdio: "inherit" });
 process.exit(result.status ?? 1);

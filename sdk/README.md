@@ -1,8 +1,8 @@
-# `iris` (`iris-cli` / `iris-cli`) & `@aine/iris-sdk` — Zero-SDK Static Architecture CLI & SDK
+# `iris` / `iris-cli` & `@aine/iris-sdk` — Zero-SDK Static Architecture CLI & SDK
 
 **English** · [Русский](README.ru.md)
 
-Platform-independent static architecture CLI and optional SDK for **Iris** *(by All In Eye, formerly Nomos; D-078, D-079)* — binaries `iris`, `iris-cli` (with backward-compatible aliases `iris-cli`, `nomos`) for exporting [`nomos-facts.schema.json`](contracts/nomos-facts.schema.json) (`1.0.0`) and publishing service snapshots to **[All In Eye (AINE)](https://github.com/HonestArchitector/All-In-Eye)** from any repository or CI/CD pipeline (GitHub Actions, GitLab CI, Jenkins, Azure DevOps) — **with zero dependencies in your service runtime code**, without an IDE, and strictly without subjective scores or pass/fail verdicts (D-021).
+Platform-independent static architecture CLI and optional SDK for **Iris** *(by All In Eye, formerly Iris; D-078, D-079)* — binaries `iris`, `iris-cli` for exporting [`iris-facts.schema.json`](contracts/iris-facts.schema.json) (`1.0.0`) and publishing service snapshots to **[All In Eye (AINE)](https://github.com/HonestArchitector/All-In-Eye)** from any repository or CI/CD pipeline (GitHub Actions, GitLab CI, Jenkins, Azure DevOps) — **with zero dependencies in your service runtime code**, without an IDE, and strictly without subjective scores or pass/fail verdicts (D-021).
 
 > **Zero-SDK first:** In CI/CD, run standalone `iris` / `iris-cli` (via `npx` or Docker) — your service never imports any library. The programmatic `@aine/iris-sdk` API below is strictly optional for teams that want to write architecture tests directly in TypeScript/Node.
 
@@ -18,7 +18,7 @@ npx -y @aine/iris-sdk scan ./src --out facts.json --download-packs
 ```
 (Or with global/Docker binary: `iris scan ./src --out facts.json --download-packs`.)
 
-### 2. Validate `facts.json` against `nomos-facts.schema.json` (`1.0.0`)
+### 2. Validate `facts.json` against `iris-facts.schema.json` (`1.0.0`)
 ```bash
 npx -y @aine/iris-sdk validate facts.json
 ```
@@ -42,7 +42,7 @@ Output includes canonical deep-link URLs for PR comments and CI logs:
 - `https://aine.internal/?workspace=production&service=svc%3Aorders&view=architecture`
 - `https://aine.internal/?workspace=production&focus=svc%3Aorders`
 
-> **Backward compatibility:** Legacy flags, config filenames, and environment variables (`--atlas-url`, `ATLAS_URL`, `ATLAS_TOKEN`, `ATLAS_WORKSPACE`, `NOMOS_ATLAS_*`, `iris.aine.json`, `nomos.atlas.json`) remain supported as aliases (`ATLAS_*` emit a one-time warning on `stderr`, keeping `stdout` clean for `--json`).
+> **Backward compatibility:** Legacy flags, config filenames, and environment variables (`--atlas-url`, `ATLAS_URL`, `ATLAS_TOKEN`, `ATLAS_WORKSPACE`, `IRIS_ATLAS_*`, `iris.aine.json`, `iris.aine.json`) remain supported as aliases (`ATLAS_*` emit a one-time warning on `stderr`, keeping `stdout` clean for `--json`).
 
 ---
 
@@ -53,10 +53,10 @@ Output includes canonical deep-link URLs for PR comments and CI logs:
 | Command | Description |
 |---|---|
 | `iris scan [dir]` | Analyze a service in Zero-SDK mode, write `facts.json` (`--out`) and/or `--upload` to All In Eye (AINE). |
-| `iris export [dir]` | Analyze a service and write `nomos-facts.schema.json` (`1.0.0`) to `--out` (default `facts.json`, or `-` for stdout). |
+| `iris export [dir]` | Analyze a service and write `iris-facts.schema.json` (`1.0.0`) to `--out` (default `facts.json`, or `-` for stdout). |
 | `iris publish` | Analyze (or load `--facts`) and publish snapshot(s) to All In Eye (AINE). |
 | `iris snapshot` | Record a release-level topology snapshot in All In Eye (AINE) (`POST /api/snapshots` with `--label`). |
-| `iris validate <file>` | Validate a `facts.json` file against `nomos-facts.schema.json` (`1.0.0`). |
+| `iris validate <file>` | Validate a `facts.json` file against `iris-facts.schema.json` (`1.0.0`). |
 | `iris mcp` | Start a standalone zero-dependency MCP server over stdio (no VS Code required). |
 
 ### Key Options & Environment Variables
@@ -64,7 +64,7 @@ Output includes canonical deep-link URLs for PR comments and CI logs:
 | Option | Env variable | Description |
 |---|---|---|
 | `--root <dir>` | — | Service root directory (default: `.` or positional `[dir]`). |
-| `--config <file>` | — | Path to `iris.aine.json` (fallbacks: `iris.aine.json`, `nomos.atlas.json`). |
+| `--config <file>` | — | Path to `iris.aine.json`. |
 | `--workspace-config <file>` | — | Optional path to `iris.json`. |
 | `--language <lang>` | — | Override primary language (`go`, `csharp`, `typescript`, `java`, `python`, `kotlin`, `ruby`, `javascript`). |
 | `--analyzers-dir <dir>` | — | Local directory with `analyzers.json`, unpacked packs, or `.vsix` files (offline / Air-Gapped). |
@@ -73,8 +73,8 @@ Output includes canonical deep-link URLs for PR comments and CI logs:
 | `--cache-dir <dir>` | — | Cache directory for downloaded packs. |
 | `--no-types` | — | Omit `types` and `typeEdges` from exported `facts.json`. |
 | `--no-bindings` | — | Disable static `resourceBindings` source scanner. |
-| `--aine-url <url>` | `AINE_URL` | All In Eye (AINE) base URL (deprecated: `--atlas-url`, `ATLAS_URL`, `NOMOS_ATLAS_URL`). |
-| `--service <id>` | `IRIS_SERVICE_ID` / `IRIS_SERVICE_ID` | Target service ID. |
+| `--aine-url <url>` | `AINE_URL` | All In Eye (AINE) base URL (deprecated: `--atlas-url`, `ATLAS_URL`, `IRIS_ATLAS_URL`). |
+| `--service <id>` | `IRIS_SERVICE_ID` | Target service ID. |
 | `--version <ver>` | — | Service version / git SHA (default: `latest`). |
 | `--workspace <ws>` | `AINE_WORKSPACE` | Enterprise multi-tenant workspace ID (`X-Atlas-Workspace`). |
 | `--token <token>` | `AINE_TOKEN` | Bearer / API token (`Authorization: Bearer ...` + `X-Atlas-Token`). |
@@ -86,7 +86,7 @@ Output includes canonical deep-link URLs for PR comments and CI logs:
 
 ## Configuration (`iris.aine.json`)
 
-Default lookup order: `iris.aine.json` → `iris.aine.json` → `nomos.atlas.json`.
+Default lookup order: `iris.aine.json`.
 
 ### Single-Service Repository
 ```json

@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { AtlasResourceBinding } from "./atlasFacts.ts";
+import type { AineResourceBinding } from "./aineFacts.ts";
 
 export type LayerRules = Record<string, string>;
 
@@ -16,14 +16,14 @@ export interface ServiceConfig {
   /** Glob/prefix rules mapping module paths to architectural layers. */
   layerRules?: LayerRules;
   /** Explicit resource bindings (merged with static scanner results). */
-  resourceBindings?: AtlasResourceBinding[];
-  /** Optional path to a Nomos workspace config (`iris.json`). */
+  resourceBindings?: AineResourceBinding[];
+  /** Optional path to a Iris workspace config (`iris.json`). */
   workspaceConfig?: string;
   /** Extra glob patterns to exclude from scanning. */
   exclude?: string[];
 }
 
-export interface NomosAineConfig {
+export interface IrisAineConfig {
   aineUrl?: string;
   /** @deprecated Use `aineUrl` instead. */
   atlasUrl?: string;
@@ -35,7 +35,7 @@ export interface NomosAineConfig {
   includeTypes?: boolean;
   scanBindings?: boolean;
   layerRules?: LayerRules;
-  resourceBindings?: AtlasResourceBinding[];
+  resourceBindings?: AineResourceBinding[];
   workspaceConfig?: string;
   exclude?: string[];
   analyzersDir?: string;
@@ -46,9 +46,6 @@ export interface NomosAineConfig {
   services?: ServiceConfig[];
 }
 
-/** @deprecated Use `NomosAineConfig` instead. */
-export type NomosAtlasConfig = NomosAineConfig;
-
 export interface ResolvedServiceTarget {
   id: string;
   root: string;
@@ -56,17 +53,16 @@ export interface ResolvedServiceTarget {
   includeTypes: boolean;
   scanBindings: boolean;
   layerRules: LayerRules;
-  resourceBindings: AtlasResourceBinding[];
+  resourceBindings: AineResourceBinding[];
   workspaceConfig?: string;
   exclude: string[];
 }
 
 /**
- * Reads `nomos.aine.json` (falling back to legacy `nomos.atlas.json` if present)
- * and resolves relative paths against its directory.
+ * Reads `iris.aine.json` and resolves relative paths against its directory.
  */
 export function loadAineConfig(configPath?: string, cwd: string = process.cwd()): {
-  config: NomosAineConfig;
+  config: IrisAineConfig;
   baseDir: string;
   filePath?: string;
   usedLegacyConfig?: boolean;
@@ -81,7 +77,7 @@ export function loadAineConfig(configPath?: string, cwd: string = process.cwd())
       throw new Error(`invalid config in ${candidate}: expected a JSON object`);
     }
     return {
-      config: raw as NomosAineConfig,
+      config: raw as IrisAineConfig,
       baseDir: path.dirname(candidate),
       filePath: candidate,
       usedLegacyConfig: false,
@@ -100,7 +96,7 @@ export function loadAineConfig(configPath?: string, cwd: string = process.cwd())
   }
 
   return {
-    config: raw as NomosAineConfig,
+    config: raw as IrisAineConfig,
     baseDir: path.dirname(candidate),
     filePath: candidate,
     usedLegacyConfig: false,
@@ -115,7 +111,7 @@ export const loadAtlasConfig = loadAineConfig;
  * CLI overrides take precedence over config file and environment variables.
  */
 export function resolveServiceTargets(
-  config: NomosAtlasConfig,
+  config: IrisAineConfig,
   baseDir: string,
   overrides: {
     root?: string;
@@ -154,7 +150,6 @@ export function resolveServiceTargets(
   );
   const serviceId =
     overrides.serviceId ??
-    env.IRIS_SERVICE_ID ??
     env.IRIS_SERVICE_ID ??
     config.serviceId ??
     defaultServiceIdFromPath(resolvedRoot);

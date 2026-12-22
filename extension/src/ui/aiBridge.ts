@@ -1,5 +1,5 @@
 /**
- * Bridge from Nomos UI surfaces (Inspector, Score, Graph, Code Actions) to VS Code Chat and external AI agents
+ * Bridge from Iris UI surfaces (Inspector, Score, Graph, Code Actions) to VS Code Chat and external AI agents
  * via clipboard (Stage 26).
  */
 import fs from "node:fs";
@@ -28,7 +28,7 @@ export async function copyMarkdownToClipboard(markdown: string, t: Translate): P
 }
 
 /**
- * Opens VS Code Chat pre-filled with a Nomos participant query. If Chat is not available in this editor,
+ * Opens VS Code Chat pre-filled with a Iris participant query. If Chat is not available in this editor,
  * falls back to copying the full structured context to the clipboard.
  */
 export async function openAiChat(participant: "iris-review" | "iris-arch" | "iris-perf", query: string, fallbackMarkdown: string, t: Translate): Promise<void> {

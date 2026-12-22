@@ -242,7 +242,7 @@ test("upsertPrComment creates and updates comments by marker, and resolvePrNumbe
   assert.equal(calls[1].method, "PATCH");
   assert.match(calls[1].url, /issues\/comments\/42$/);
 
-  const tmpEvent = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "nomos-ev-")), "event.json");
+  const tmpEvent = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "iris-ev-")), "event.json");
   fs.writeFileSync(tmpEvent, JSON.stringify({ pull_request: { number: 123 } }));
   assert.equal(resolvePrNumber(tmpEvent), 123);
   assert.equal(resolvePrNumber(undefined), undefined);

@@ -59,7 +59,7 @@ if (!files.length) {
   process.exit(2);
 }
 
-const temporary = fs.mkdtempSync(path.join(os.tmpdir(), "nomos-packs-"));
+const temporary = fs.mkdtempSync(path.join(os.tmpdir(), "iris-packs-"));
 const results = [];
 try {
   for (const file of files) {
@@ -83,7 +83,7 @@ try {
         }
         const storage = path.join(temporary, "storage", analyzer.language);
         const config = launchConfig(analyzer, analyzer.folder, storage, runtime);
-        const run = await analyze(config, source, implicitWorkspace(config), undefined, path.join(storage, "no-nomos.json"));
+        const run = await analyze(config, source, implicitWorkspace(config), undefined, path.join(storage, "no-iris.json"));
         result.status = "ok";
         result.detail = `${run.facts.modules.length} modules, ${run.facts.types.length} types, ${run.facts.functions.length} functions, ${run.findings.length} findings${run.partial ? ", partial" : ""}${runtime ? `, ${runtime}` : ""}`;
       } catch (error) {

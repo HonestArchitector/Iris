@@ -6,7 +6,7 @@ import type { ValidateFunction } from "ajv/dist/2020";
 /** The major contract version this extension understands. */
 export const SupportedMajor = 1;
 
-export type ContractName = "manifest" | "facts" | "nomos";
+export type ContractName = "manifest" | "facts" | "iris";
 
 export class ContractError extends Error {}
 

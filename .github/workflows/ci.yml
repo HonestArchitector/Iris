@@ -38,6 +38,7 @@ jobs:
         with:
           ruby-version: "3.3"
           bundler: none
+      - uses: dtolnay/rust-toolchain@stable
       - name: Contracts, spec/rules and cases
         working-directory: conformance/runner
         run: |
@@ -49,8 +50,8 @@ jobs:
       - name: Analyzer C#
         working-directory: analyzers/csharp
         run: |
-          dotnet build Nomos.slnx
-          dotnet test Nomos.slnx --no-build
+          dotnet build Iris.slnx
+          dotnet test Iris.slnx --no-build
       - name: Analyzer Go
         working-directory: analyzers/go
         run: |

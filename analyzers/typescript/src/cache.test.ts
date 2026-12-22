@@ -9,7 +9,7 @@ import { analyze, manifest } from "./facts.ts";
 import { Project } from "./project.ts";
 
 function setupProject(files: Record<string, string>): { root: string; cacheDir: string } {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nomos-ts-cache-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "iris-ts-cache-"));
   const root = path.join(dir, "proj");
   const cacheDir = path.join(dir, "cache");
   fs.mkdirSync(root, { recursive: true });
@@ -22,7 +22,7 @@ function setupProject(files: Record<string, string>): { root: string; cacheDir: 
 }
 
 function cleanRun(root: string, language = "typescript", config?: Config, selected?: Set<string>): { facts: string; sarif: string; partial: boolean } {
-  const sarifFile = path.join(os.tmpdir(), `nomos-ts-clean-${process.pid}-${Math.random().toString(36).slice(2)}.sarif`);
+  const sarifFile = path.join(os.tmpdir(), `iris-ts-clean-${process.pid}-${Math.random().toString(36).slice(2)}.sarif`);
   try {
     const cfg = config ?? new Config({}, language);
     const { include, exclude } = cfg.scope();
@@ -43,7 +43,7 @@ function cachedRun(
   config?: Config,
   selected?: Set<string>,
 ): { facts: string; sarif: string; partial: boolean } {
-  const sarifFile = path.join(os.tmpdir(), `nomos-ts-cached-${process.pid}-${Math.random().toString(36).slice(2)}.sarif`);
+  const sarifFile = path.join(os.tmpdir(), `iris-ts-cached-${process.pid}-${Math.random().toString(36).slice(2)}.sarif`);
   try {
     const cfg = config ?? new Config({}, language);
     const res = analyzeWithCache(root, language, { root, sarif: sarifFile, selected, config: cfg }, cacheDir, new Set(changed));
@@ -71,7 +71,7 @@ test("manifest declares contract 1.3.0 with capabilities.incremental = true", ()
 });
 
 test("parseChangedList accepts comma-separated lists and @file lists", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nomos-ts-list-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "iris-ts-list-"));
   try {
     assert.deepEqual([...parseChangedList("a.ts, ./src\\b.ts ")].sort(), ["a.ts", "src/b.ts"]);
     const listFile = path.join(dir, "changed.txt");

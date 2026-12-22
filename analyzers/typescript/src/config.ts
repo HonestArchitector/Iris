@@ -47,7 +47,7 @@ export interface Scoring {
 /** The input is unusable: exit code 3. */
 export class ConfigError extends Error {}
 
-/** The part of the workspace file (contracts/nomos.schema.json) this analyzer reads. */
+/** The part of the workspace file (contracts/iris.schema.json) this analyzer reads. */
 export class Config {
   analyzers: { language: string; include?: string[]; exclude?: string[] }[] = [];
   rules: Record<string, RuleConfig> = {};
@@ -99,7 +99,7 @@ export class Config {
     const outside = new Map<string, string>();
     for (const [rule, list] of owners) {
       if (!list.some((p) => selected.has(p))) {
-        outside.set(rule, `Rule belongs to practice ${[...list].sort(ordinal).join(" or ")}, which is not selected; 'practices' in nomos.json selects them`);
+        outside.set(rule, `Rule belongs to practice ${[...list].sort(ordinal).join(" or ")}, which is not selected; 'practices' in iris.json selects them`);
       }
     }
     return outside;

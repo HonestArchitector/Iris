@@ -1,8 +1,8 @@
-# Iris (Nomos) architecture
+# Iris architecture
 
 **English** · [Русский](ARCHITECTURE.ru.md)
 
-**Iris** *(formerly Nomos, part of the [All In Eye / AINE](https://github.com/HonestArchitector/All-In-Eye) ecosystem; soft rebrand D-079)* is made of independent **analyzers** (one per language), shared **contracts**, a platform-independent **CLI/SDK** (`sdk/`), a headless **CI runner** (`ci/`), and a **VS Code extension** (`extension/`) that only shows the result. There is no single core that parses every language (D-020).
+**Iris** *(part of the [All In Eye / AINE](https://github.com/HonestArchitector/All-In-Eye) ecosystem; D-081)* is made of independent **analyzers** (one per language), shared **contracts**, a platform-independent **CLI/SDK** (`sdk/`), a headless **CI runner** (`ci/`), and a **VS Code extension** (`extension/`) that only shows the result. There is no single core that parses every language (D-020).
 
 Iris gives statistics and observations for a developer to read. There are no acceptance thresholds, no pass or fail grades and no verdicts (D-021); findings are heuristics with a confidence level and an explanation.
 
@@ -14,9 +14,9 @@ flowchart LR
   spec["<b>spec/</b><br/>rules, formulas, paradigms"] -. data .-> analyzers
   contracts["<b>contracts/</b><br/>JSON Schema, SARIF profile"] -. output shape .-> analyzers
   conformance["<b>conformance/</b><br/>reference cases"] -. checks .-> analyzers
-  analyzers["<b>analyzers/&lt;language&gt;</b><br/>C# · Go · TypeScript and JavaScript<br/>Python · Java · Kotlin · Ruby"]
+  analyzers["<b>analyzers/&lt;language&gt;</b><br/>C# · Go · TypeScript and JavaScript<br/>Python · Java · Kotlin · Ruby · Rust"]
   analyzers -- "facts + SARIF" --> extension["<b>extension/</b><br/>VS Code core: Inspector, Architecture View,<br/>Graph/DSM/UML, Structural Metrics, AI & MCP"]
-  analyzers -- "facts + SARIF" --> ci["<b>ci/</b><br/>iris-ci / iris-ci reports & PR deltas"]
+  analyzers -- "facts + SARIF" --> ci["<b>ci/</b><br/>iris-ci reports & PR deltas"]
   analyzers -- "facts" --> sdk["<b>sdk/</b><br/>iris / iris-cli (Zero-SDK)<br/>facts.json 1.0.0 → All In Eye (AINE)"]
 
   classDef law fill:#2d6a4f22,stroke:#2d6a4f
@@ -35,13 +35,14 @@ Each analyzer is a standalone program built on its language's own tools.
 
 | Language | Folder | Parsing | Runs as | Decision |
 |---|---|---|---|---|
-| C# | `analyzers/csharp` | Roslyn | `src/Nomos.Analyzer.CSharp` (`iris-csharp`) on .NET 10 | D-031 |
+| C# | `analyzers/csharp` | Roslyn | `src/Iris.Analyzer.CSharp` (`iris-csharp`) on .NET 10 | D-031 |
 | Go | `analyzers/go` | `go/parser`, `go/types` | `cmd/iris-go`, a binary per platform | D-038 |
 | TypeScript, JavaScript | `analyzers/typescript` | TypeScript Compiler API | `src/main.ts` on VS Code's own Node; `--language javascript` picks the language | D-055 |
 | Python | `analyzers/python` | `ast`, `tokenize` | `main.py` on the user's interpreter, `python -I`, 3.10+ | D-057 |
 | Java | `analyzers/java` | javac Tree API (`jdk.compiler`) | `run.mjs` on the user's JDK 17+ | D-058 |
 | Kotlin | `analyzers/kotlin` | PSI from `kotlin-compiler-embeddable` | `run.mjs` on Java 17+; the compiler is pinned in `deps.json` and fetched by `run.mjs --fetch` | D-059 |
 | Ruby | `analyzers/ruby` | Prism from the standard library | `main.rb` on the user's interpreter, Ruby 3.3+ | D-061 |
+| Rust | `analyzers/rust` | `syn` v2 | `iris-rust`, a native binary per platform | D-080 |
 
 No analyzer depends on anything beyond its language's standard tools, except for the `typescript` compiler and the Kotlin compiler.
 
@@ -56,7 +57,7 @@ Each file in `contracts/` has an `$id` with a version and an `x-contractVersion`
 | Check results | SARIF 2.1.0 + `sarif-profile.md` | the analyzer, `analyze --sarif` | the extension (Diagnostics, tree), CI, GitHub Code Scanning |
 | Rule | `rule.schema.json` | rule authors | the harness, the documentation generator |
 | Practice | `practice.schema.json` (`spec/practices.yaml`) | rule authors | analyzers, the extension (through `npm run spec-json`), the harness |
-| Workspace | `nomos.schema.json` | the user; the extension writes `practices` on command and its own file when there is no `iris.json` | analyzers, the extension, the CI run |
+| Workspace | `iris.schema.json` | the user; the extension writes `practices` on command and its own file when there is no `iris.json` | analyzers, the extension, the CI run |
 | Conformance case | `conformance-case.schema.json` | case authors | the harness |
 
 Rules of change:
@@ -92,7 +93,7 @@ An analyzer is a standalone program. The extension and CI call it the same way:
 
 `--cache <dir>` and `--changed <list>` (same list format as `--files`) enable optional incremental analysis (manifest contract `1.3.0`, `capabilities.incremental = true`, D-071). Clients pass them only to analyzers that declare `incremental: true`; others automatically fall back to a full run. An incremental analyzer reparses only changed and affected modules, yet still emits full facts and SARIF byte-for-byte identical to a clean run, and transparently falls back to a full analysis when configuration changes or the cache is invalid.
 
-Further options shared by all: `--config <iris.json>` (the workspace file, `contracts/nomos.schema.json`) and `--rules <comma-separated ids>`. Without options, behavior follows the manifest and the defaults of `spec/rules`. An analyzer must work without `--config`: that is how the extension runs it in a folder without `iris.json`.
+Further options shared by all: `--config <iris.json>` (the workspace file, `contracts/iris.schema.json`) and `--rules <comma-separated ids>`. Without options, behavior follows the manifest and the defaults of `spec/rules`. An analyzer must work without `--config`: that is how the extension runs it in a folder without `iris.json`.
 
 The output is deterministic: no time, no absolute paths, no random identifiers; arrays are in Ordinal order. Two runs on the same input are byte for byte equal.
 
@@ -110,13 +111,13 @@ Errors and warnings for people go to stderr. A client reads stderr only to show 
 
 ## How the extension finds analyzers
 
-`iris.json` at the workspace root (`contracts/nomos.schema.json`):
+`iris.json` at the workspace root (`contracts/iris.schema.json`):
 
 ```json
 {
   "schemaVersion": "1.0.0",
   "analyzers": [
-    { "language": "csharp", "command": ["dotnet", "run", "--project", "analyzers/csharp/src/Nomos.Analyzer.CSharp", "-v", "q", "--"] }
+    { "language": "csharp", "command": ["dotnet", "run", "--project", "analyzers/csharp/src/Iris.Analyzer.CSharp", "-v", "q", "--"] }
   ]
 }
 ```
@@ -165,16 +166,16 @@ Analyzers and the extension get the catalog as data: C# embeds the YAML, the oth
 
 Two headless entry points run the exact same native analyzers outside VS Code:
 
-1. **`ci/` (`iris-ci` / `iris-ci` and `action.yml`, D-074; see [ci/README.md](../ci/README.md))** — runs with or without `iris.json`, writes `<language>.facts.json`, `<language>.sarif`, `report.md`, `report.html`, and PR-delta comments to `.iris/`. Like the extension, it knows no language: only the contracts.
+1. **`ci/` (`iris-ci` and `action.yml`, D-074; see [ci/README.md](../ci/README.md))** — runs with or without `iris.json`, writes `<language>.facts.json`, `<language>.sarif`, `report.md`, `report.html`, and PR-delta comments to `.iris/`. Like the extension, it knows no language: only the contracts.
 
 ```powershell
-node ci/src/cli.ts --workspace iris.json --out .nomos --write-baseline baseline.json   # snapshot
-node ci/src/cli.ts --workspace iris.json --out .nomos --baseline baseline.json         # comparison
+node ci/src/cli.ts --workspace iris.json --out .iris --write-baseline baseline.json   # snapshot
+node ci/src/cli.ts --workspace iris.json --out .iris --baseline baseline.json         # comparison
 ```
 
-The comparison goes by `partialFingerprints["nomos/v1"]`; the result is `diff.json` and a report section: new, gone, unchanged. Exit code: 0 — the reports are complete, including when an analyzer gave a partial result; 1 — an analyzer did not finish, and the report says so; 2 — a usage error; 3 — no workspace file. The number of findings and new findings do not affect the code (D-021).
+The comparison goes by `partialFingerprints["iris/v1"]`; the result is `diff.json` and a report section: new, gone, unchanged. Exit code: 0 — the reports are complete, including when an analyzer gave a partial result; 1 — an analyzer did not finish, and the report says so; 2 — a usage error; 3 — no workspace file. The number of findings and new findings do not affect the code (D-021).
 
-2. **`sdk/` (`iris` / `iris-cli` / `iris-cli` and optional `@aine/iris-sdk`, D-078; see [sdk/README.md](../sdk/README.md))** — Zero-SDK standalone CLI and optional TypeScript library that exports strictly factual `facts.json` (`nomos-facts.schema.json`, `schemaVersion: "1.0.0"`, zero Score) with modules, layers, edges, types, and `resourceBindings`, and publishes snapshots to **All In Eye (AINE)** (`POST /api/services/{serviceId}/snapshot`, configured via `iris.aine.json` / `iris.aine.json` or `AINE_URL` / `AINE_TOKEN`).
+2. **`sdk/` (`iris` / `iris-cli` and optional `@aine/iris-sdk`, D-078; see [sdk/README.md](../sdk/README.md))** — Zero-SDK standalone CLI and optional TypeScript library that exports strictly factual `facts.json` (`iris-facts.schema.json`, `schemaVersion: "1.0.0"`, zero Score) with modules, layers, edges, types, and `resourceBindings`, and publishes snapshots to **All In Eye (AINE)** (`POST /api/services/{serviceId}/snapshot`, configured via `iris.aine.json` or `AINE_URL` / `AINE_TOKEN`).
 
 ## The VS Code extension
 
@@ -206,4 +207,4 @@ The migration is complete (D-031). The earlier implementation was built around a
 | `Reporting` | removed: facts replaced json, `SarifProfileWriter` writes SARIF, `ci/` writes md/html (D-039) |
 | `Graph` | metrics at the facts level (Ca, Ce, Tarjan, blast radius) |
 | `Languages.TreeSitter` | removed: there is no shared multi-language parsing (D-017 revoked by D-020) |
-| `Cli` | removed; replaced by `Nomos.Analyzer.CSharp` |
+| `Cli` | removed; replaced by `Iris.Analyzer.CSharp` |

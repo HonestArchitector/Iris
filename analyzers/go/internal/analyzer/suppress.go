@@ -11,7 +11,7 @@ type directives struct {
 	lines map[int][]string
 }
 
-var directive = regexp.MustCompile("(?:iris|nomos)-disable(-next-line|-line)?([ \\t,\\w.*]*)")
+var directive = regexp.MustCompile("iris-disable(-next-line|-line)?([ \\t,\\w.*]*)")
 
 func (d *directives) add(comment string, start, end int) {
 	match := directive.FindStringSubmatch(comment)

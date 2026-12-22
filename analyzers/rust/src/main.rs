@@ -416,7 +416,7 @@ mod tests {
 
     #[test]
     fn suppression_directives_parse_correctly() {
-        let src = "// iris-disable-next-line CC001, MNT001 -- ok\nfn foo() {}\n// nomos-disable-line STR002\nstatic mut X: i32 = 0;\n";
+        let src = "// iris-disable-next-line CC001, MNT001 -- ok\nfn foo() {}\n// iris-disable-line STR002\nstatic mut X: i32 = 0;\n";
         let (lines, loc, supp, _) = discover::scan_lines_and_comments(src);
         assert_eq!(lines, 4);
         assert_eq!(loc, 2);

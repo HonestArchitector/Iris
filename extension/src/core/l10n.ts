@@ -2,7 +2,7 @@ import fs from "node:fs";
 import { parseJson } from "./contracts";
 import type { Finding, SkippedRule } from "./model";
 
-/** Languages Nomos shows (D-052): Russian when VS Code is Russian, English otherwise. */
+/** Languages Iris shows (D-052): Russian when VS Code is Russian, English otherwise. */
 export type Locale = "en" | "ru";
 
 export function localeOf(language: string | undefined): Locale {

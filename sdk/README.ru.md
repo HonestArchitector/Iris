@@ -1,8 +1,8 @@
-# `iris` (`iris-cli` / `iris-cli`) и `@aine/iris-sdk` — Zero-SDK CLI и опциональный SDK
+# `iris` / `iris-cli` и `@aine/iris-sdk` — Zero-SDK CLI и опциональный SDK
 
 [English](README.md) · **Русский**
 
-Платформонезависимый CLI и опциональный SDK для **Iris** *(экосистема All In Eye, ранее Nomos; D-078, D-079)* — команды `iris`, `iris-cli` (и обратно совместимые алиасы `iris-cli`, `nomos`) для экспорта [`nomos-facts.schema.json`](contracts/nomos-facts.schema.json) (`1.0.0`) и публикации архитектурных снапшотов сервисов в **[All In Eye (AINE)](https://github.com/HonestArchitector/All-In-Eye)** из любого репозитория или CI/CD-пайплайна (GitHub Actions, GitLab CI, Jenkins, Azure DevOps) — **без единой зависимости в runtime-коде сервиса**, без IDE и строго без субъективных оценок и вердиктов (D-021).
+Платформонезависимый CLI и опциональный SDK для **Iris** *(экосистема All In Eye, ранее Iris; D-078, D-079)* — команды `iris`, `iris-cli` для экспорта [`iris-facts.schema.json`](contracts/iris-facts.schema.json) (`1.0.0`) и публикации архитектурных снапшотов сервисов в **[All In Eye (AINE)](https://github.com/HonestArchitector/All-In-Eye)** из любого репозитория или CI/CD-пайплайна (GitHub Actions, GitLab CI, Jenkins, Azure DevOps) — **без единой зависимости в runtime-коде сервиса**, без IDE и строго без субъективных оценок и вердиктов (D-021).
 
 > **Сначала Zero-SDK:** в CI/CD запускайте автономный `iris` / `iris-cli` (через `npx` или Docker) — ваш сервис не импортирует ни одной библиотеки. Программный API `@aine/iris-sdk` ниже полностью опционален и нужен только командам, которые хотят писать архитектурные тесты прямо на TypeScript/Node.
 
@@ -18,7 +18,7 @@ npx -y @aine/iris-sdk scan ./src --out facts.json --download-packs
 ```
 (Либо через глобальный бинарник / Docker: `iris scan ./src --out facts.json --download-packs`.)
 
-### 2. Проверить `facts.json` по JSON Schema `nomos-facts.schema.json` (`1.0.0`)
+### 2. Проверить `facts.json` по JSON Schema `iris-facts.schema.json` (`1.0.0`)
 ```bash
 npx -y @aine/iris-sdk validate facts.json
 ```
@@ -42,7 +42,7 @@ npx -y @aine/iris-sdk scan ./src \
 - `https://aine.internal/?workspace=production&service=svc%3Aorders&view=architecture`
 - `https://aine.internal/?workspace=production&focus=svc%3Aorders`
 
-> **Обратная совместимость:** прежние флаги, имена конфигов и переменные окружения (`--atlas-url`, `ATLAS_URL`, `ATLAS_TOKEN`, `ATLAS_WORKSPACE`, `NOMOS_ATLAS_*`, `iris.aine.json`, `nomos.atlas.json`) продолжают работать как алиасы (`ATLAS_*` выводят однократное предупреждение в `stderr`, оставляя `stdout` чистым для `--json`).
+> **Обратная совместимость:** прежние флаги, имена конфигов и переменные окружения (`--atlas-url`, `ATLAS_URL`, `ATLAS_TOKEN`, `ATLAS_WORKSPACE`, `IRIS_ATLAS_*`, `iris.aine.json`, `iris.aine.json`) продолжают работать как алиасы (`ATLAS_*` выводят однократное предупреждение в `stderr`, оставляя `stdout` чистым для `--json`).
 
 ---
 
@@ -53,10 +53,10 @@ npx -y @aine/iris-sdk scan ./src \
 | Команда | Описание |
 |---|---|
 | `iris scan [dir]` | Проанализировать сервис в Zero-SDK режиме, записать `facts.json` (`--out`) и/или отправить `--upload` в All In Eye (AINE). |
-| `iris export [dir]` | Проанализировать сервис и записать `nomos-facts.schema.json` (`1.0.0`) в `--out` (по умолчанию `facts.json`, либо `-` для stdout). |
+| `iris export [dir]` | Проанализировать сервис и записать `iris-facts.schema.json` (`1.0.0`) в `--out` (по умолчанию `facts.json`, либо `-` для stdout). |
 | `iris publish` | Проанализировать (или загрузить `--facts`) и опубликовать снапшот(ы) в All In Eye (AINE). |
 | `iris snapshot` | Зафиксировать релизный снапшот топологии в All In Eye (AINE) (`POST /api/snapshots` с `--label`). |
-| `iris validate <file>` | Проверить файл `facts.json` по схеме `nomos-facts.schema.json` (`1.0.0`). |
+| `iris validate <file>` | Проверить файл `facts.json` по схеме `iris-facts.schema.json` (`1.0.0`). |
 | `iris mcp` | Запустить автономный zero-dependency MCP-сервер поверх stdio (без VS Code). |
 
 ### Основные флаги и переменные окружения
@@ -64,7 +64,7 @@ npx -y @aine/iris-sdk scan ./src \
 | Флаг | Переменная окружения | Описание |
 |---|---|---|
 | `--root <папка>` | — | Корень сервиса (по умолчанию `.` или позиционный `[dir]`). |
-| `--config <файл>` | — | Путь к `iris.aine.json` (fallback: `iris.aine.json`, `nomos.atlas.json`). |
+| `--config <файл>` | — | Путь к `iris.aine.json`. |
 | `--workspace-config <файл>` | — | Необязательный путь к `iris.json`. |
 | `--language <язык>` | — | Явно указать основной язык (`go`, `csharp`, `typescript`, `java`, `python`, `kotlin`, `ruby`, `javascript`). |
 | `--analyzers-dir <папка>` | — | Локальная папка с `analyzers.json`, распакованными пакетами или `.vsix` (offline / Air-Gapped). |
@@ -73,8 +73,8 @@ npx -y @aine/iris-sdk scan ./src \
 | `--cache-dir <папка>` | — | Папка кэша для скачанных языковых пакетов. |
 | `--no-types` | — | Не включать `types` и `typeEdges` в экспортируемый `facts.json`. |
 | `--no-bindings` | — | Отключить статический сканер `resourceBindings`. |
-| `--aine-url <url>` | `AINE_URL` | Базовый URL All In Eye (AINE) (deprecated: `--atlas-url`, `ATLAS_URL`, `NOMOS_ATLAS_URL`). |
-| `--service <id>` | `IRIS_SERVICE_ID` / `IRIS_SERVICE_ID` | Идентификатор целевого сервиса. |
+| `--aine-url <url>` | `AINE_URL` | Базовый URL All In Eye (AINE) (deprecated: `--atlas-url`, `ATLAS_URL`, `IRIS_ATLAS_URL`). |
+| `--service <id>` | `IRIS_SERVICE_ID` | Идентификатор целевого сервиса. |
 | `--version <ver>` | — | Версия сервиса / git SHA (по умолчанию `latest`). |
 | `--workspace <ws>` | `AINE_WORKSPACE` | Multi-tenant workspace ID для Enterprise (`X-Atlas-Workspace`). |
 | `--token <token>` | `AINE_TOKEN` | Bearer / API-токен (`Authorization: Bearer ...` + `X-Atlas-Token`). |
@@ -86,7 +86,7 @@ npx -y @aine/iris-sdk scan ./src \
 
 ## Конфигурация (`iris.aine.json`)
 
-Порядок поиска по умолчанию: `iris.aine.json` → `iris.aine.json` → `nomos.atlas.json`.
+Порядок поиска по умолчанию: `iris.aine.json`.
 
 ### Репозиторий одного сервиса
 ```json

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Zero-SDK standalone Nomos CLI (`iris-cli` / `nomos`) for exporting
- * `nomos-facts.schema.json` (1.0.0) and publishing architecture snapshots
+ * Zero-SDK standalone Iris CLI (`iris-cli` / `iris`) for exporting
+ * `iris-facts.schema.json` (1.0.0) and publishing architecture snapshots
  * to All In Eye (AINE).
  * Strictly factual: no scores, no pass/fail thresholds (D-021).
  */
@@ -15,9 +15,9 @@ import {
   createMcpServer,
   loadAineConfig,
   resolveServiceTargets,
-  validateAtlasFacts,
-  type AtlasFacts,
-  type NomosAineConfig,
+  validateAineFacts,
+  type AineFacts,
+  type IrisAineConfig,
 } from "../index.ts";
 
 const USAGE = `Iris (by All In Eye) — Static Architecture CLI
@@ -25,10 +25,10 @@ Usage: iris <command> [options]   (alias: iris-cli)
 
 Commands:
   scan [dir]   Analyze a service in zero-SDK mode, write facts.json and/or --upload to All In Eye (AINE)
-  export [dir] Analyze a service and write nomos-facts.schema.json (1.0.0)
+  export [dir] Analyze a service and write iris-facts.schema.json (1.0.0)
   publish      Analyze (or load --facts) and publish snapshot(s) to All In Eye (AINE)
   snapshot     Record a release-level topology snapshot in All In Eye (AINE) (POST /api/snapshots)
-  validate     Validate a facts.json file against nomos-facts.schema.json (1.0.0)
+  validate     Validate a facts.json file against iris-facts.schema.json (1.0.0)
   mcp          Start a standalone zero-dependency MCP server over stdio (no VS Code required)
 
 Common options:
@@ -129,71 +129,21 @@ interface AineConnection {
 
 function resolveAineConnection(
   args: ParsedArgs,
-  config: NomosAineConfig,
+  config: IrisAineConfig,
   deprecations: DeprecationReporter,
 ): AineConnection {
-  let aineUrl = args.values["aine-url"];
-  if (!aineUrl && args.values["atlas-url"]) {
-    aineUrl = args.values["atlas-url"];
-    deprecations.warnOnce("flag:--atlas-url", "--atlas-url is deprecated; use --aine-url instead");
-  }
-  if (!aineUrl && process.env.AINE_URL) {
-    aineUrl = process.env.AINE_URL;
-  }
-  if (!aineUrl && process.env.NOMOS_ATLAS_URL) {
-    aineUrl = process.env.NOMOS_ATLAS_URL;
-    deprecations.warnOnce("env:NOMOS_ATLAS_URL", "NOMOS_ATLAS_URL is deprecated; use AINE_URL instead");
-  }
-  if (!aineUrl && process.env.ATLAS_URL) {
-    aineUrl = process.env.ATLAS_URL;
-    deprecations.warnOnce("env:ATLAS_URL", "ATLAS_URL is deprecated; use AINE_URL instead");
-  }
-  if (!aineUrl && config.aineUrl) {
-    aineUrl = config.aineUrl;
-  }
-  if (!aineUrl && config.atlasUrl) {
-    aineUrl = config.atlasUrl;
-    deprecations.warnOnce("cfg:atlasUrl", "config field \"atlasUrl\" is deprecated; use \"aineUrl\" instead");
-  }
-
-  let workspace: string | undefined = args.values.workspace ?? process.env.AINE_WORKSPACE;
-  if (!workspace && process.env.NOMOS_ATLAS_WORKSPACE) {
-    workspace = process.env.NOMOS_ATLAS_WORKSPACE;
-    deprecations.warnOnce("env:NOMOS_ATLAS_WORKSPACE", "NOMOS_ATLAS_WORKSPACE is deprecated; use AINE_WORKSPACE instead");
-  }
-  if (!workspace && process.env.ATLAS_WORKSPACE) {
-    workspace = process.env.ATLAS_WORKSPACE;
-    deprecations.warnOnce("env:ATLAS_WORKSPACE", "ATLAS_WORKSPACE is deprecated; use AINE_WORKSPACE instead");
-  }
-  if (!workspace) {
-    workspace = config.workspace;
-  }
-
-  let token: string | undefined = args.values.token ?? process.env.AINE_TOKEN;
-  if (!token && process.env.NOMOS_ATLAS_TOKEN) {
-    token = process.env.NOMOS_ATLAS_TOKEN;
-    deprecations.warnOnce("env:NOMOS_ATLAS_TOKEN", "NOMOS_ATLAS_TOKEN is deprecated; use AINE_TOKEN instead");
-  }
-  if (!token && process.env.ATLAS_TOKEN) {
-    token = process.env.ATLAS_TOKEN;
-    deprecations.warnOnce("env:ATLAS_TOKEN", "ATLAS_TOKEN is deprecated; use AINE_TOKEN instead");
-  }
-  if (!token) {
-    token = config.token;
-  }
+  const aineUrl = args.values["aine-url"] ?? process.env.AINE_URL ?? config.aineUrl;
+  const workspace = args.values.workspace ?? process.env.AINE_WORKSPACE ?? config.workspace;
+  const token = args.values.token ?? process.env.AINE_TOKEN ?? config.token;
 
   return { aineUrl, workspace, token };
 }
 
-function loadConfigWithWarning(configPath: string | undefined, deprecations: DeprecationReporter) {
-  const loaded = loadAineConfig(configPath);
-  if (loaded.usedLegacyConfig) {
-    deprecations.warnOnce("cfg:nomos.atlas.json", "nomos.atlas.json is deprecated; rename to nomos.aine.json");
-  }
-  return loaded;
+function loadConfigWithWarning(configPath: string | undefined, _deprecations: DeprecationReporter) {
+  return loadAineConfig(configPath);
 }
 
-function writeFactsOutput(outPath: string, facts: AtlasFacts, language: string, silent: boolean): void {
+function writeFactsOutput(outPath: string, facts: AineFacts, language: string, silent: boolean): void {
   const json = JSON.stringify(facts, null, 2) + "\n";
   if (outPath === "-") {
     process.stdout.write(json);
@@ -373,7 +323,7 @@ async function runPublish(args: ParsedArgs, deprecations: DeprecationReporter): 
   const asJson = args.flags.has("json");
 
   if (!aineUrl) {
-    console.error("error: --aine-url (or AINE_URL / aineUrl in nomos.aine.json) is required");
+    console.error("error: --aine-url (or AINE_URL / aineUrl in iris.aine.json) is required");
     return 2;
   }
 
@@ -395,8 +345,8 @@ async function runPublish(args: ParsedArgs, deprecations: DeprecationReporter): 
       console.error(`error: facts file not found: ${args.values.facts}`);
       return 3;
     }
-    const facts = JSON.parse(fs.readFileSync(factsPath, "utf8")) as AtlasFacts;
-    const invalid = validateAtlasFacts(facts);
+    const facts = JSON.parse(fs.readFileSync(factsPath, "utf8")) as AineFacts;
+    const invalid = validateAineFacts(facts);
     if (invalid) {
       console.error(`error: ${invalid}`);
       return 3;
@@ -530,25 +480,25 @@ function runValidate(args: ParsedArgs): number {
     return 3;
   }
   const doc = JSON.parse(fs.readFileSync(resolved, "utf8")) as unknown;
-  const invalid = validateAtlasFacts(doc);
+  const invalid = validateAineFacts(doc);
   if (invalid) {
     console.error(`invalid: ${invalid}`);
     return 1;
   }
-  console.log(`valid: ${file} matches nomos-facts.schema.json (1.0.0)`);
+  console.log(`valid: ${file} matches iris-facts.schema.json (1.0.0)`);
   return 0;
 }
 
 async function runMcp(args: ParsedArgs, deprecations: DeprecationReporter): Promise<number> {
   const factsFile = args.values.facts;
-  const loadFacts = async (): Promise<AtlasFacts> => {
+  const loadFacts = async (): Promise<AineFacts> => {
     if (factsFile) {
       const resolved = path.resolve(factsFile);
       if (!fs.existsSync(resolved)) {
         throw new Error(`facts file not found: ${factsFile}`);
       }
-      const doc = JSON.parse(fs.readFileSync(resolved, "utf8")) as AtlasFacts;
-      const invalid = validateAtlasFacts(doc);
+      const doc = JSON.parse(fs.readFileSync(resolved, "utf8")) as AineFacts;
+      const invalid = validateAineFacts(doc);
       if (invalid) throw new Error(invalid);
       return doc;
     }

@@ -10,17 +10,17 @@ export const goPracticesPath = path.join(repoRoot, "analyzers", "go", "internal"
 export const typescriptRulesPath = path.join(repoRoot, "analyzers", "typescript", "src", "rules.json");
 export const typescriptPracticesPath = path.join(repoRoot, "analyzers", "typescript", "src", "practices.json");
 /** The Python analyzer reads them with json from the standard library (D-057). */
-export const pythonRulesPath = path.join(repoRoot, "analyzers", "python", "nomos_python", "rules.json");
-export const pythonPracticesPath = path.join(repoRoot, "analyzers", "python", "nomos_python", "practices.json");
+export const pythonRulesPath = path.join(repoRoot, "analyzers", "python", "iris_python", "rules.json");
+export const pythonPracticesPath = path.join(repoRoot, "analyzers", "python", "iris_python", "practices.json");
 /** The Java analyzer reads them as resources of its jar with its own JSON reader (D-058). */
-export const javaRulesPath = path.join(repoRoot, "analyzers", "java", "src", "nomos", "java", "rules.json");
-export const javaPracticesPath = path.join(repoRoot, "analyzers", "java", "src", "nomos", "java", "practices.json");
+export const javaRulesPath = path.join(repoRoot, "analyzers", "java", "src", "iris", "java", "rules.json");
+export const javaPracticesPath = path.join(repoRoot, "analyzers", "java", "src", "iris", "java", "practices.json");
 /** The Kotlin analyzer reads them as resources of its jar with its own JSON reader (D-059). */
-export const kotlinRulesPath = path.join(repoRoot, "analyzers", "kotlin", "src", "nomos", "kotlin", "rules.json");
-export const kotlinPracticesPath = path.join(repoRoot, "analyzers", "kotlin", "src", "nomos", "kotlin", "practices.json");
+export const kotlinRulesPath = path.join(repoRoot, "analyzers", "kotlin", "src", "iris", "kotlin", "rules.json");
+export const kotlinPracticesPath = path.join(repoRoot, "analyzers", "kotlin", "src", "iris", "kotlin", "practices.json");
 /** The Ruby analyzer reads them with json from the standard library (D-061). */
-export const rubyRulesPath = path.join(repoRoot, "analyzers", "ruby", "lib", "nomos_ruby", "rules.json");
-export const rubyPracticesPath = path.join(repoRoot, "analyzers", "ruby", "lib", "nomos_ruby", "practices.json");
+export const rubyRulesPath = path.join(repoRoot, "analyzers", "ruby", "lib", "iris_ruby", "rules.json");
+export const rubyPracticesPath = path.join(repoRoot, "analyzers", "ruby", "lib", "iris_ruby", "practices.json");
 /** The Rust analyzer embeds them with include_str! (D-080). */
 export const rustRulesPath = path.join(repoRoot, "analyzers", "rust", "src", "rules.json");
 export const rustPracticesPath = path.join(repoRoot, "analyzers", "rust", "src", "practices.json");

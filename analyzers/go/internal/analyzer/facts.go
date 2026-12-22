@@ -16,7 +16,7 @@ import (
 
 // Protocol identity.
 const (
-	Name            = "nomos-go"
+	Name            = "iris-go"
 	Language        = "go"
 	Version         = "0.1.0"
 	factsVersion    = "1.3.0"
@@ -341,9 +341,9 @@ func Analyze(p *Project, options Options) (*Result, error) {
 			anyEnabled = anyEnabled || enabled[paradigm]
 		}
 		if !anyEnabled {
-			skips = append(skips, skipped{rule.ID, "", "disabled-by-config", "Rule needs paradigm " + strings.Join(sortedStrings(rule.Paradigms), " or ") + ", which is off for this language; 'paradigms' in nomos.json selects them"})
+			skips = append(skips, skipped{rule.ID, "", "disabled-by-config", "Rule needs paradigm " + strings.Join(sortedStrings(rule.Paradigms), " or ") + ", which is off for this language; 'paradigms' in iris.json selects them"})
 		} else if byConfig {
-			skips = append(skips, skipped{rule.ID, "", "disabled-by-config", "Rule is off by nomos.json or by --rules"})
+			skips = append(skips, skipped{rule.ID, "", "disabled-by-config", "Rule is off by iris.json or by --rules"})
 		} else if outside {
 			skips = append(skips, skipped{rule.ID, "", "disabled-by-config", practiceMessage})
 		}
@@ -691,7 +691,7 @@ func (r *run) sarif(findings []Finding) ([]byte, error) {
 				"artifactLocation": map[string]string{"uri": f.Place.File},
 				"region":           map[string]int{"startLine": f.Place.StartLine, "startColumn": f.Place.StartColumn, "endLine": f.Place.EndLine, "endColumn": f.Place.EndColumn},
 			}}},
-			"partialFingerprints": map[string]string{"nomos/v1": f.Fingerprint()},
+			"partialFingerprints": map[string]string{"iris/v1": f.Fingerprint()},
 			"properties":          properties,
 		})
 	}

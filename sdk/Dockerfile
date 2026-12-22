@@ -1,4 +1,4 @@
-# Zero-SDK standalone Nomos CLI (nomos-cli) container for CI/CD pipelines and All In Eye (AINE).
+# Zero-SDK standalone Iris CLI (iris-cli) container for CI/CD pipelines and All In Eye (AINE).
 FROM node:22-alpine AS builder
 WORKDIR /build
 COPY package.json package-lock.json* ./

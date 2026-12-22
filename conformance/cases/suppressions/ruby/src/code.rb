@@ -8,7 +8,7 @@ def reported(a)
   n
 end
 
-# nomos-disable-next-line ALG001
+# iris-disable-next-line ALG001
 def next_line(a)
   n = 0
   a.each do |x|
@@ -19,7 +19,7 @@ def next_line(a)
   n
 end
 
-def same(a) # nomos-disable-line ALG001
+def same(a) # iris-disable-line ALG001
   n = 0
   a.each do |x|
     a.each do |y|
@@ -29,7 +29,7 @@ def same(a) # nomos-disable-line ALG001
   n
 end
 
-# nomos-disable-next-line CC001
+# iris-disable-next-line CC001
 def other_rule(a)
   n = 0
   a.each do |x|
@@ -40,7 +40,7 @@ def other_rule(a)
   n
 end
 
-def reasoned(a) # nomos-disable-line alg001, CC003 -- input is bounded
+def reasoned(a) # iris-disable-line alg001, CC003 -- input is bounded
   n = 0
   a.each do |x|
     a.each do |y|

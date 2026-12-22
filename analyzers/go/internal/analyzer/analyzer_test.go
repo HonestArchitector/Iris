@@ -118,7 +118,7 @@ func TestManifestDeclaresTheFilesItReads(t *testing.T) {
 
 func writeConfig(t *testing.T, text string) string {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "nomos.json")
+	path := filepath.Join(t.TempDir(), "iris.json")
 	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +137,7 @@ func TestPracticesTurnOffTheRulesOutsideThem(t *testing.T) {
 	if _, off := outside["DSN004"]; off {
 		t.Error("DSN004 is in oop as well as in architecture; one selected practice is enough")
 	}
-	if outside["CC001"] != "Rule belongs to practice clean-code, which is not selected; 'practices' in nomos.json selects them" {
+	if outside["CC001"] != "Rule belongs to practice clean-code, which is not selected; 'practices' in iris.json selects them" {
 		t.Errorf("CC001: %q", outside["CC001"])
 	}
 	if outside["DSN001"] == "" {

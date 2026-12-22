@@ -292,7 +292,7 @@ test("buildArchitectureContext formats both overview and specific violation for 
   );
   const report = analyzeArchitecture([run], "layered");
   const overview = buildArchitectureContext(report, undefined, undefined, "ru");
-  assert.match(overview, /# Nomos Architecture Overview: layered/);
+  assert.match(overview, /# Iris Architecture Overview: layered/);
   assert.match(overview, /Pattern deviations \(1\)/);
 
   const single = buildArchitectureContext(report, report.violations[0], undefined, "en");

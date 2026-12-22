@@ -211,17 +211,17 @@ ${tokensLink}<style nonce="${nonce}">
   text { fill: var(--iris-text); text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: var(--iris-bg); stroke-width: 3.5px; stroke-linejoin: round; transition: opacity 0.15s ease; }
   .dim { opacity: 0.16; }
   .neighbor { opacity: 0.78; }
-  .skip { opacity: 0.22; }
-  .dense .skip { opacity: 0.08; }
-  .dense .edge { stroke-opacity: 0.52; }
+  .skip { opacity: 0.36; }
+  .dense .skip { opacity: 0.14; }
+  .dense .edge { stroke-opacity: 0.56; }
   .skip.near, .dense .skip.near { opacity: 1; }
-  .skip.dim, .dense .skip.dim { opacity: 0.05; }
+  .skip.dim, .dense .skip.dim { opacity: 0.08; }
   .band-bg { fill: var(--iris-text); fill-opacity: 0.025; pointer-events: none; }
   .band-bg.band-alt { fill-opacity: 0.045; }
   .band-bg.band-active { fill-opacity: 0.085; }
-  .band-line { stroke: var(--iris-border); stroke-opacity: 0.8; stroke-dasharray: 4 4; pointer-events: none; vector-effect: non-scaling-stroke; }
-  .band-label { fill: var(--iris-muted); font-size: 11px; font-weight: 600; stroke: none; pointer-events: all; cursor: pointer; }
-  .band-label:hover, .band-label.active { fill: var(--iris-text); }
+  .band-line { stroke: var(--iris-border); stroke-opacity: 0.85; stroke-dasharray: 4 4; pointer-events: none; vector-effect: non-scaling-stroke; }
+  .band-label { fill: var(--iris-text); fill-opacity: 0.72; font-size: 12px; font-weight: 600; stroke: none; pointer-events: all; cursor: pointer; }
+  .band-label:hover, .band-label.active { fill: var(--iris-text-strong); fill-opacity: 1; }
   text.via { fill-opacity: 0.55; stroke-width: 2px; stroke-opacity: 0.8; }
   .busy text.via { display: none; }
   .busy text.via.near { display: block; }
@@ -488,9 +488,9 @@ ${tokensLink}<style nonce="${nonce}">
   .dsm-dot { display: inline-block; width: 6px; height: 6px; border-radius: 999px; margin-right: 6px; vertical-align: middle; }
   .dsm-cell { width: 24px; height: 24px; min-width: 24px; border-radius: var(--iris-radius-xs); font-family: var(--iris-font-mono); font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums; background: var(--iris-surface); border: 1px solid var(--iris-border); transition: opacity 0.12s ease, outline-color 0.12s ease; }
   .dsm-cell.diag { background: var(--iris-surface-alt); color: var(--iris-muted); }
-  .dsm-cell.fwd { background: color-mix(in srgb, var(--iris-accent) 18%, var(--iris-surface)); color: var(--iris-text); cursor: pointer; }
-  .dsm-cell.fwd-med { background: color-mix(in srgb, var(--iris-accent) 34%, var(--iris-surface)); color: var(--iris-text); cursor: pointer; }
-  .dsm-cell.fwd-hi { background: var(--iris-badge-bg); color: var(--iris-badge-fg); border-color: var(--iris-accent); cursor: pointer; }
+  .dsm-cell.fwd { background: color-mix(in srgb, var(--iris-accent) 16%, var(--iris-surface)); color: var(--iris-text); cursor: pointer; }
+  .dsm-cell.fwd-med { background: color-mix(in srgb, var(--iris-accent) 32%, var(--iris-surface)); color: var(--iris-text-strong); cursor: pointer; }
+  .dsm-cell.fwd-hi { background: color-mix(in srgb, var(--iris-accent) 52%, var(--iris-surface)); color: var(--iris-text-strong); border-color: var(--iris-accent); font-weight: 700; cursor: pointer; }
   .dsm-cell.back { background: color-mix(in srgb, var(--iris-danger) 24%, var(--iris-surface)); color: var(--iris-text); cursor: pointer; border-color: var(--iris-danger); }
   .dsm-cell.back-hi { background: color-mix(in srgb, var(--iris-danger) 42%, var(--iris-surface)); color: var(--iris-text); cursor: pointer; border-color: var(--iris-danger); font-weight: 700; }
   .dsm-hl { outline: 1.5px solid var(--iris-focus); outline-offset: -1px; }
@@ -532,7 +532,7 @@ ${tokensLink}<style nonce="${nonce}">
   .mark { stroke-width: 1.5; stroke-linejoin: miter; pointer-events: none; vector-effect: non-scaling-stroke; }
   .mark.hollow { fill: var(--iris-surface); }
   .mark.open { fill: none; stroke-linecap: round; }
-  text.role { font-size: 10px; fill-opacity: 0.85; stroke-width: 2px; }
+  text.role { font-size: 10.5px; fill: var(--iris-text); fill-opacity: 0.92; paint-order: stroke; stroke: var(--iris-bg); stroke-width: 4px; stroke-linejoin: round; }
 ${LAYER_TOKENS.map((color, i) => `  .layer-${i} { fill: ${color}; background: ${color}; }\n  .box-${i} { stroke: ${color}; }`).join("\n")}
 ${Object.entries(EDGE_COLORS).map(([kind, color]) => `  .kind-${kind} { stroke: ${color}; }\n  .head.kind-${kind} { fill: ${color}; stroke: none; }`).join("\n")}
 ${Object.entries(UML_COLORS).map(([kind, color]) => `  .kind-${kind} { stroke: ${color}; }\n  .mark.solid.kind-${kind} { fill: ${color}; }`).join("\n")}

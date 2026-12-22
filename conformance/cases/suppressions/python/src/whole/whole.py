@@ -1,4 +1,4 @@
-# nomos-disable ALG001
+# iris-disable ALG001
 def pairs(a: list[int]) -> int:
     n = 0
     for x in a:

@@ -23,7 +23,7 @@ import type { SerializedDirectives } from "./suppress.ts";
 import { Directives } from "./suppress.ts";
 
 /** Protocol identity. */
-export const analyzerName = "nomos-typescript";
+export const analyzerName = "iris-typescript";
 export const analyzerVersion = "0.1.0";
 const factsVersion = "1.3.0";
 const manifestVersion = "1.3.0";
@@ -387,9 +387,9 @@ export function assembleResult(
     const practiceMessage = explicit === undefined ? outside?.get(rule.id) : undefined;
     const anyEnabled = rule.paradigms.length === 0 || rule.paradigms.some((x) => enabled.has(x));
     if (!anyEnabled) {
-      skips.push({ ruleId: rule.id, reason: "disabled-by-config", message: `Rule needs paradigm ${[...rule.paradigms].sort(ordinal).join(" or ")}, which is off for this language; 'paradigms' in nomos.json selects them` });
+      skips.push({ ruleId: rule.id, reason: "disabled-by-config", message: `Rule needs paradigm ${[...rule.paradigms].sort(ordinal).join(" or ")}, which is off for this language; 'paradigms' in iris.json selects them` });
     } else if (byConfig) {
-      skips.push({ ruleId: rule.id, reason: "disabled-by-config", message: "Rule is off by nomos.json or by --rules" });
+      skips.push({ ruleId: rule.id, reason: "disabled-by-config", message: "Rule is off by iris.json or by --rules" });
     } else if (practiceMessage) {
       skips.push({ ruleId: rule.id, reason: "disabled-by-config", message: practiceMessage });
     }
@@ -548,7 +548,7 @@ function sarif(findings: Finding[]): string {
     return {
       ruleId: f.rule, ruleIndex: index.get(f.rule), level: level(f.severity), message,
       locations: [{ physicalLocation: { artifactLocation: { uri: f.place.file }, region: { startLine: f.place.startLine, startColumn: f.place.startColumn, endLine: f.place.endLine, endColumn: f.place.endColumn } } }],
-      partialFingerprints: { "nomos/v1": fingerprint(f) },
+      partialFingerprints: { "iris/v1": fingerprint(f) },
       properties,
     };
   });

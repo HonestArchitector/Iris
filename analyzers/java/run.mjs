@@ -1,5 +1,5 @@
 // Builds the Java analyzer when its sources changed and runs it on the first JDK 17+ with jdk.compiler it finds:
-// $NOMOS_JAVA (a java executable), $JAVA_HOME, then java from PATH. For the conformance harness, nomos.json and CI of
+// $IRIS_JAVA (a java executable), $JAVA_HOME, then java from PATH. For the conformance harness, iris.json and CI of
 // this repository, where the command is fixed text on every platform; the extension finds the JDK itself through the
 // runtime entry of its registry (D-058).
 //
@@ -22,7 +22,7 @@ const testClasses = path.join(here, "build", "test-classes");
 /** A JDK whose java has the compiler module and runs the analyzer's class files (release 17). */
 function findJdk() {
   const candidates = [];
-  if (process.env.NOMOS_JAVA) candidates.push(process.env.NOMOS_JAVA);
+  if (process.env.IRIS_JAVA) candidates.push(process.env.IRIS_JAVA);
   if (process.env.JAVA_HOME) candidates.push(path.join(process.env.JAVA_HOME, "bin", "java" + exe));
   candidates.push("java");
   for (const java of candidates) {
@@ -35,7 +35,7 @@ function findJdk() {
     if (!fs.existsSync(javac)) continue;
     return { java, javac, jar: path.join(home[1].trim(), "bin", "jar" + exe) };
   }
-  process.stderr.write(`error: no JDK 17 or newer found (tried ${candidates.join(", ")}); set NOMOS_JAVA or JAVA_HOME\n`);
+  process.stderr.write(`error: no JDK 17 or newer found (tried ${candidates.join(", ")}); set IRIS_JAVA or JAVA_HOME\n`);
   process.exit(1);
 }
 
@@ -74,13 +74,13 @@ const jdk = findJdk();
 compile(jdk, sources, classes);
 if (args[0] === "--build") process.exit(0);
 if (args[0] === "--jar") {
-  const result = spawnSync(jdk.jar, ["--create", "--file", args[1], "--main-class", "nomos.java.Main", "-C", classes, "."], { stdio: "inherit" });
+  const result = spawnSync(jdk.jar, ["--create", "--file", args[1], "--main-class", "iris.java.Main", "-C", classes, "."], { stdio: "inherit" });
   process.exit(result.status ?? 1);
 }
 if (args[0] === "--test") {
   compile(jdk, tests, testClasses, classes);
-  const result = spawnSync(jdk.java, ["-cp", [testClasses, classes].join(path.delimiter), "nomos.java.Tests", here], { stdio: "inherit" });
+  const result = spawnSync(jdk.java, ["-cp", [testClasses, classes].join(path.delimiter), "iris.java.Tests", here], { stdio: "inherit" });
   process.exit(result.status ?? 1);
 }
-const result = spawnSync(jdk.java, ["-cp", classes, "nomos.java.Main", ...args], { stdio: "inherit" });
+const result = spawnSync(jdk.java, ["-cp", classes, "iris.java.Main", ...args], { stdio: "inherit" });
 process.exit(result.status ?? 1);

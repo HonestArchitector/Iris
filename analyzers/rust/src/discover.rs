@@ -392,9 +392,9 @@ fn parse_comment(
         }
     }
 
-    // Parse iris-disable* and nomos-disable* directives (spec/suppressions.md)
+    // Parse iris-disable* directives (spec/suppressions.md)
     let lower = comment.to_ascii_lowercase();
-    for prefix in ["iris-disable", "nomos-disable"] {
+    for prefix in ["iris-disable"] {
         if let Some(idx) = lower.find(prefix) {
             let rest = &comment[idx + prefix.len()..];
             let (kind, after) = if let Some(r) = rest.strip_prefix("-next-line") {

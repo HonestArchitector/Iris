@@ -17,7 +17,7 @@ conformance/
         src/                       # sources in this language
         expected.facts.json        # the expected facts, checked against contracts/facts.schema.json
         expected.sarif.json        # only with case.json: expectSarif = true
-        nomos.json                 # only with case.json: config = true, passed as --config
+        iris.json                 # only with case.json: config = true, passed as --config
 ```
 
 One case is one scenario, written in every language with the same shape: the same modules, the same dependencies, the same branches. The sources are written so that the expected numbers match between languages; where a language makes a difference (for example, `object` as the root), it is described in `case.json` and in that language's `expected.facts.json`.
@@ -31,7 +31,7 @@ One case is one scenario, written in every language with the same shape: the sam
 5. SARIF is checked against the profile (`contracts/sarif-profile.md`) for each case; the official SARIF 2.1.0 schema is checked if it was downloaded by `npm run fetch-sarif-schema` (there is no copy in the repository, D-029). With `expectSarif`, the set of `(ruleId, file, startLine)` of the rules in `covers` equals the reference `expected.sarif.json` of the form `{ "results": [{ "ruleId": "CC001", "file": "A.cs", "startLine": 12 }] }`; results of other rules are not compared. An entry may hold `measured`, and then `{ metric, value, threshold }` is compared exactly.
    The manifest is checked against the spec: the paradigms and the category of each shared rule equal its entry in `spec/rules`.
 6. Applicability: `activeParadigms` follow from the evidence marked "yes" in the tables of `spec/paradigms.md`; a rule without an active paradigm has a `paradigm-not-detected` entry, and a rule with one does not.
-7. External inputs: a rule with `requires` in `spec/rules` whose input is missing from the case's `nomos.json` has a `missing-input` entry, and a rule with the input does not.
+7. External inputs: a rule with `requires` in `spec/rules` whose input is missing from the case's `iris.json` has a `missing-input` entry, and a rule with the input does not.
 
 ## Running
 
@@ -43,13 +43,14 @@ npm test             # self-test of the comparison
 npm run selftest     # an echo analyzer: the harness's success path
 npm run rules-doc    # rebuild docs/ANALYZERS.md and docs/ANALYZERS.ru.md from spec/rules
 npm run spec-json    # rebuild rules.json and practices.json of the analyzers that read JSON
-npm run csharp       # the built C# analyzer: dotnet build analyzers/csharp/Nomos.slnx, then every case
+npm run csharp       # the built C# analyzer: dotnet build analyzers/csharp/Iris.slnx, then every case
 npm run go           # build and every case for Go
 npm run typescript   # every case for TypeScript and JavaScript (one analyzer, two languages)
-npm run python       # every case for Python; analyzers/python/run.mjs finds 3.10+ (NOMOS_PYTHON, python3, python, py)
-npm run java         # every case for Java; analyzers/java/run.mjs finds JDK 17+ (NOMOS_JAVA, JAVA_HOME, java)
+npm run python       # every case for Python; analyzers/python/run.mjs finds 3.10+ (IRIS_PYTHON, python3, python, py)
+npm run java         # every case for Java; analyzers/java/run.mjs finds JDK 17+ (IRIS_JAVA, JAVA_HOME, java)
 npm run kotlin       # every case for Kotlin; first node analyzers/kotlin/run.mjs --fetch (the compiler jars), Java 17+ as for Java
-npm run ruby         # every case for Ruby; analyzers/ruby/run.mjs finds Ruby 3.3+ (NOMOS_RUBY, ruby)
+npm run ruby         # every case for Ruby; analyzers/ruby/run.mjs finds Ruby 3.3+ (IRIS_RUBY, ruby)
+npm run rust         # every case for Rust; cargo build --release in analyzers/rust
 npm run all          # every analyzer and the parity between them
 node src/cli.ts run --analyzer "csharp=<command>" [--case cycles]
 ```
@@ -70,7 +71,7 @@ The analyzer's exit code in `run` is not set in `case.json`: it follows from the
 | `cycles-complex` | components on complex graphs: shared vertices, a chord, a one-way bridge, a module cycle without a type cycle; DSN002 |
 | `oop-cohesion` | `dit`, `cbo`, `lcom4`, `wmc`, `atfd`, `tcc` |
 | `blast-radius` | `blastRadius` on a chain, a diamond and a ring with a tail; a function inherits its type's value; DSN006, the `missing-input` entry of DSN003 |
-| `layers` | DSN003 through `nomos.json` |
+| `layers` | DSN003 through `iris.json` |
 | `design-smells` | DSN004, DSN005, `foreignMembers`, `ownMembers` |
 | `complexity-estimates` | `timeDegree`, `timeLogFactor`, `timeExponential`, `spaceDegree`, `allocationDepth`; ALG001, ALG003, ALG004 and their `measured` |
 | `paradigm-evidence` | the `oop.*`, `fp.*`, `str.*` evidence; a `paradigm-not-detected` entry for a module without classes |
@@ -81,6 +82,9 @@ The analyzer's exit code in `run` is not set in `case.json`: it follows from the
 | `suppressions` | the directives of `spec/suppressions.md`; suppressed results do not reach SARIF, metrics stay |
 | `maintainability` | `halsteadVolume`, `maintainabilityIndex`, `coverage`; MNT002–MNT004 |
 | `partial-failure` | a file with a syntax error: exit code 4, `parsed: false`, `diagnostics` |
+| `concurrency-heuristics` | `concurrency` paradigm evidence (`conc.*`) and rules `CON001–CON006` |
+| `practices` | rule filtering via `practices` in `iris.json` and `disabled-by-config` records |
+| `type-structure` | type members (`fields`, `methods`, `properties`), visibilities, static/abstract flags for UML |
 
 ## Adding a case
 

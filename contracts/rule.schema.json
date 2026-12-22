@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:nomos:contracts:1.1.0:rule",
+  "$id": "urn:iris:contracts:1.1.0:rule",
   "title": "Rule specification file",
   "description": "Schema of spec/rules/*.yaml (validated after YAML-to-JSON conversion). Contract version 1.1.0: l10n and messages are optional (D-052).",
   "x-contractVersion": "1.1.0",

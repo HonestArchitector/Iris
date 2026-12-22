@@ -1,6 +1,6 @@
 /**
  * Tracks whether a VS Code language model (vscode.lm) or a known AI assistant
- * extension is available, so Nomos can hide "AI context" / "Ask AI" buttons
+ * extension is available, so Iris can hide "AI context" / "Ask AI" buttons
  * cleanly when no AI agent is connected.
  */
 import * as vscode from "vscode";

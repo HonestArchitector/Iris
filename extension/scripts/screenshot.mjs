@@ -5,7 +5,7 @@
 //        [--flat] [--open <folder,folder>] [--limit N] [--expand]
 // --flat draws without the compact view (D-064); --open opens folders, --limit changes how many nodes the compact
 // graph keeps, --expand opens every bundle.
-// Facts come from an analyzer: `dotnet bundle/csharp/nomos-csharp.dll analyze --root <project> > facts.json`
+// Facts come from an analyzer: `dotnet bundle/csharp/iris-csharp.dll analyze --root <project> > facts.json`
 // (after `npm run package -- --bundle-only`). BROWSER overrides the path to Edge or Chrome.
 // The page, graph.js and the data go to a folder next to the screenshot; nothing is written into the extension.
 import { execFileSync } from "node:child_process";
@@ -90,12 +90,12 @@ const archReport = archFlag ? analyzeArchitecture(runs, archPattern) : undefined
 const typeArchReport = typeArchFlag ? buildTypeArchitecture(runs, module, peer, typeGroupBy, t) : undefined;
 const level = module ? "type" : "module";
 
-// The VS Code theme variables the page uses, for the default dark and light themes.
+// Full VS Code Dark Modern & Light Modern CSS variables for realistic screenshots.
 const isLight = option("theme") === "light";
 const theme = isLight
-  ? { fg: "#1f1f1f", bg: "#ffffff", side: "#f3f3f3", hover: "#e8e8e8", border: "#e5e5e5", link: "#005fb8", desc: "#717171", err: "#e51400", focus: "#005fb8", btn: "#005fb8", btnFg: "#fff", btn2: "#e5e5e5", btn2Fg: "#3b3b3b" }
-  : { fg: "#cccccc", bg: "#1f1f1f", side: "#181818", hover: "#2a2d2e", border: "#2b2b2b", link: "#3794ff", desc: "#9d9d9d", err: "#f85149", focus: "#3794ff", btn: "#0078d4", btnFg: "#fff", btn2: "#313131", btn2Fg: "#cccccc" };
-const variables = `:root{--vscode-foreground:${theme.fg};--vscode-editor-background:${theme.bg};--vscode-sideBar-background:${theme.side};--vscode-list-hoverBackground:${theme.hover};--vscode-panel-border:${theme.border};--vscode-textLink-foreground:${theme.link};--vscode-descriptionForeground:${theme.desc};--vscode-errorForeground:${theme.err};--vscode-focusBorder:${theme.focus};--vscode-button-background:${theme.btn};--vscode-button-foreground:${theme.btnFg};--vscode-button-secondaryBackground:${theme.btn2};--vscode-button-secondaryForeground:${theme.btn2Fg};--vscode-font-family:Segoe UI;--vscode-editor-font-family:Consolas}`;
+  ? { fg: "#3b3b3b", editorFg: "#171717", bg: "#ffffff", side: "#f8f8f8", hover: "#f0f0f0", border: "#e4e4e4", link: "#1d7a63", desc: "#6b6b6b", err: "#c43e3e", focus: "#1d7a63", btn: "#1d7a63", btnFg: "#ffffff", btnHover: "#16614f", btn2: "#ececec", btn2Fg: "#3b3b3b", badgeBg: "#e8e8e8", badgeFg: "#171717", inputBg: "#ffffff", inputBorder: "#cecece", dropBg: "#ffffff", dropBorder: "#cecece" }
+  : { fg: "#d4d4d4", editorFg: "#f0f0f0", bg: "#1f1f1f", side: "#181818", hover: "#252526", border: "#2e2e2e", link: "#3fb395", desc: "#969696", err: "#d96b6b", focus: "#3fb395", btn: "#1d7a63", btnFg: "#ffffff", btnHover: "#238f74", btn2: "#2a2a2a", btn2Fg: "#d4d4d4", badgeBg: "#2e2e2e", badgeFg: "#f0f0f0", inputBg: "#1f1f1f", inputBorder: "#3c3c3c", dropBg: "#1f1f1f", dropBorder: "#3c3c3c" };
+const variables = `:root{--vscode-foreground:${theme.fg};--vscode-editor-foreground:${theme.editorFg};--vscode-editor-background:${theme.bg};--vscode-sideBar-background:${theme.side};--vscode-list-hoverBackground:${theme.hover};--vscode-panel-border:${theme.border};--vscode-textLink-foreground:${theme.link};--vscode-descriptionForeground:${theme.desc};--vscode-errorForeground:${theme.err};--vscode-focusBorder:${theme.focus};--vscode-button-background:${theme.btn};--vscode-button-foreground:${theme.btnFg};--vscode-button-hoverBackground:${theme.btnHover};--vscode-button-secondaryBackground:${theme.btn2};--vscode-button-secondaryForeground:${theme.btn2Fg};--vscode-badge-background:${theme.badgeBg};--vscode-badge-foreground:${theme.badgeFg};--vscode-input-background:${theme.inputBg};--vscode-input-foreground:${theme.fg};--vscode-input-border:${theme.inputBorder};--vscode-dropdown-background:${theme.dropBg};--vscode-dropdown-foreground:${theme.fg};--vscode-dropdown-border:${theme.dropBorder};--vscode-font-family:"Segoe UI",sans-serif;--vscode-editor-font-family:"Cascadia Code",Consolas,monospace}`;
 
 // Stands in for the extension: answers the page's first request with the graph, then clicks the legend and hovers a node.
 const hide = (option("hide") ?? "").split(",").filter(Boolean);

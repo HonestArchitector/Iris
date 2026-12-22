@@ -11,9 +11,9 @@ require "fileutils"
 HERE = __dir__
 MAIN = File.join(HERE, "..", "main.rb")
 $LOAD_PATH.unshift(File.join(HERE, "..", "lib"))
-require "nomos_ruby/text"
-require "nomos_ruby/config"
-require "nomos_ruby/project"
+require "iris_ruby/text"
+require "iris_ruby/config"
+require "iris_ruby/project"
 
 module Check
   class Failure < StandardError; end
@@ -53,7 +53,7 @@ HELPERS = { "check_secret" => "SEC001" }.freeze
 
 def source_templates
   found = []
-  Dir[File.join(HERE, "..", "lib", "nomos_ruby", "*.rb")].sort.each do |path|
+  Dir[File.join(HERE, "..", "lib", "iris_ruby", "*.rb")].sort.each do |path|
     next if File.basename(path) == "text.rb"
 
     tree = Prism.parse(File.read(path, encoding: "UTF-8")).value
@@ -82,23 +82,23 @@ def test(name, &blk)
 end
 
 test "a text keeps its template and renders the arguments" do
-  text = NomosRuby::Texts.tx("{0} has {1}% coverage, D = {2}, {{3}}", "a.rb", 42, NomosRuby::Texts.fixed(0.5, 2))
+  text = IrisRuby::Texts.tx("{0} has {1}% coverage, D = {2}, {{3}}", "a.rb", 42, IrisRuby::Texts.fixed(0.5, 2))
   Check.equal("{0} has {1}% coverage, D = {2}, {{3}}", text.template)
   Check.equal(["a.rb", "42", "0.50"], text.args)
-  Check.equal("a.rb has 42% coverage, D = 0.50, {3}", NomosRuby::Texts.render(text))
+  Check.equal("a.rb has 42% coverage, D = 0.50, {3}", IrisRuby::Texts.render(text))
   raised = begin
-    NomosRuby::Texts.tx("{0}", 0.5)
+    IrisRuby::Texts.tx("{0}", 0.5)
     false
   rescue TypeError
     true
   end
   Check.truthy(raised, "a fractional argument must be formatted by the caller")
-  Check.equal("0.13", NomosRuby::Texts.fixed(0.125, 2))
-  Check.equal("3", NomosRuby::Texts.fixed(2.5, 0))
+  Check.equal("0.13", IrisRuby::Texts.fixed(0.125, 2))
+  Check.equal("3", IrisRuby::Texts.fixed(2.5, 0))
 end
 
 test "every text of a finding is a template of its rule" do
-  spec = NomosRuby.spec_rules.to_h { |r| [r["id"], (r["messages"] || {}).values.map { |m| m["text"] }] }
+  spec = IrisRuby.spec_rules.to_h { |r| [r["id"], (r["messages"] || {}).values.map { |m| m["text"] }] }
   found = source_templates
   Check.truthy(found.size > 50, "only #{found.size} texts found: the scan is broken")
   problems = found.filter_map do |rule, template, where|
@@ -267,10 +267,10 @@ test "global variables and class variables written in methods are shared state" 
 end
 
 test "practices switch rules off with the shared message" do
-  _, facts = run({ "a.rb" => "def f(a) = a\n", "nomos.json" => JSON.generate({ schemaVersion: "1.1.0", practices: ["security"] }) }, "--config", "nomos.json")
+  _, facts = run({ "a.rb" => "def f(a) = a\n", "iris.json" => JSON.generate({ schemaVersion: "1.1.0", practices: ["security"] }) }, "--config", "iris.json")
   skipped = facts["skippedRules"].find { |s| s["ruleId"] == "CC003" }
   Check.equal("disabled-by-config", skipped["reason"])
-  Check.truthy(skipped["message"].include?("'practices' in nomos.json"), skipped["message"])
+  Check.truthy(skipped["message"].include?("'practices' in iris.json"), skipped["message"])
 end
 
 test "exit codes" do
@@ -304,7 +304,7 @@ test "output is deterministic" do
 end
 
 test "the clone search with its cache finds what the plain search finds" do
-  require "nomos_ruby/facts"
+  require "iris_ruby/facts"
   row = "  ROW = [1, 2, 3, 4]
 "
   files = { "a.rb" => "TABLE = [
@@ -315,16 +315,16 @@ def f(x) = x
 #{row * 30}" }
   Dir.mktmpdir do |root|
     files.each { |name, text| File.write(File.join(root, name), text) }
-    p = NomosRuby::Project.new(root)
+    p = IrisRuby::Project.new(root)
     p.load([], [])
     window = 20
-    run = NomosRuby::Run.new(p, NomosRuby::Config.new({ "rules" => { "MNT003" => { "threshold" => { "minTokens" => window } } } }), [], nil, {})
-    run.rule = NomosRuby.spec_rules.find { |r| r["id"] == "MNT003" }
-    NomosRuby::Detectors.mnt003(run)
+    run = IrisRuby::Run.new(p, IrisRuby::Config.new({ "rules" => { "MNT003" => { "threshold" => { "minTokens" => window } } } }), [], nil, {})
+    run.rule = IrisRuby.spec_rules.find { |r| r["id"] == "MNT003" }
+    IrisRuby::Detectors.mnt003(run)
     fast = run.findings.map { |f| [f.place.file, f.place.start_line, f.message] }
     # The search without the cache: every earlier place with the same hash compared in full.
     ids = {}
-    sources = p.files.map { |f| [f, NomosRuby::Detectors.normalized(f, ids)] }.select { |x| x[1].size >= window }
+    sources = p.files.map { |f| [f, IrisRuby::Detectors.normalized(f, ids)] }.select { |x| x[1].size >= window }
     plain = []
     seen = Hash.new { |h, k| h[k] = [] }
     sources.each_with_index do |(file, tokens), index|
@@ -352,8 +352,8 @@ def f(x) = x
 end
 
 test "incremental cache matches clean runs byte-for-byte across edits, dependencies, additions, deletions, clones and fallbacks" do
-  require "nomos_ruby/cache"
-  m = NomosRuby.manifest
+  require "iris_ruby/cache"
+  m = IrisRuby.manifest
   Check.equal("1.3.0", m["schemaVersion"])
   Check.equal(true, m["capabilities"]["incremental"])
 

@@ -1,4 +1,4 @@
-// nomos-disable ALG001
+// iris-disable ALG001
 package sup.whole;
 
 public class Quiet {

@@ -1,4 +1,4 @@
-// Tools and prompts of the Nomos MCP server. Every tool reads the snapshot afresh, so it shows the last analysis.
+// Tools and prompts of the Iris MCP server. Every tool reads the snapshot afresh, so it shows the last analysis.
 // Results are deterministic JSON or text; tools never change files.
 import fs from "node:fs";
 import path from "node:path";
@@ -26,12 +26,12 @@ const limitProperty = { type: "integer", minimum: 1, description: "Largest numbe
 export const tools: ToolDefinition[] = [
   {
     name: "iris_overview",
-    description: "Languages, sizes, health scores (statistics, not verdicts) and finding counts per rule of the last Nomos analysis.",
+    description: "Languages, sizes, health scores (statistics, not verdicts) and finding counts per rule of the last Iris analysis.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
   {
     name: "iris_findings",
-    description: "Heuristic findings of Nomos with confidence, message and explanation; filter by file, module, ruleId, category, level or confidence.",
+    description: "Heuristic findings of Iris with confidence, message and explanation; filter by file, module, ruleId, category, level or confidence.",
     inputSchema: {
       type: "object",
       properties: {
@@ -94,7 +94,7 @@ export const tools: ToolDefinition[] = [
   },
   {
     name: "iris_diff",
-    description: "Delta between the current and previous Nomos analysis: added and resolved findings, health and cycle changes.",
+    description: "Delta between the current and previous Iris analysis: added and resolved findings, health and cycle changes.",
     inputSchema: {
       type: "object",
       properties: {
@@ -146,17 +146,17 @@ const agentArguments = [
 ];
 
 export const prompts: PromptDefinition[] = [
-  { name: "review", description: "Nomos Review: agreement of the code with its paradigms and with practices and approaches.", arguments: agentArguments },
-  { name: "performance", description: "Nomos Performance: speed of functions and ways to optimize them.", arguments: agentArguments },
-  { name: "architecture", description: "Nomos Architecture: dependency cycles, module stability, blast radius and decomposition.", arguments: agentArguments },
+  { name: "review", description: "Iris Review: agreement of the code with its paradigms and with practices and approaches.", arguments: agentArguments },
+  { name: "performance", description: "Iris Performance: speed of functions and ways to optimize them.", arguments: agentArguments },
+  { name: "architecture", description: "Iris Architecture: dependency cycles, module stability, blast radius and decomposition.", arguments: agentArguments },
 ];
 
 export const resources: ResourceDefinition[] = [
-  { uri: "nomos://overview", name: "Nomos Overview", description: "Languages, sizes, cycles, health statistics and finding counts of the last analysis.", mimeType: "application/json" },
-  { uri: "nomos://findings", name: "Nomos Findings", description: "Heuristic findings of the last analysis with confidence and explanations.", mimeType: "application/json" },
-  { uri: "nomos://cycles", name: "Nomos Cycles", description: "Module and type dependency cycles of the last analysis.", mimeType: "application/json" },
-  { uri: "nomos://diff", name: "Nomos Diff", description: "Delta between the current and previous Nomos analysis.", mimeType: "application/json" },
-  { uri: "nomos://score", name: "Nomos Score", description: "Architectural scores, scalability, top score losses and blast-radius hubs.", mimeType: "application/json" },
+  { uri: "iris://overview", name: "Iris Overview", description: "Languages, sizes, cycles, health statistics and finding counts of the last analysis.", mimeType: "application/json" },
+  { uri: "iris://findings", name: "Iris Findings", description: "Heuristic findings of the last analysis with confidence and explanations.", mimeType: "application/json" },
+  { uri: "iris://cycles", name: "Iris Cycles", description: "Module and type dependency cycles of the last analysis.", mimeType: "application/json" },
+  { uri: "iris://diff", name: "Iris Diff", description: "Delta between the current and previous Iris analysis.", mimeType: "application/json" },
+  { uri: "iris://score", name: "Iris Score", description: "Architectural scores, scalability, top score losses and blast-radius hubs.", mimeType: "application/json" },
 ];
 
 export class ToolInputError extends Error {}
@@ -526,14 +526,14 @@ export function callTool(name: string, args: Args, snapshot: () => Snapshot): st
   }
 }
 
-/** Reads a Nomos MCP resource by URI. */
+/** Reads a Iris MCP resource by URI. */
 export function readResource(uri: string, snapshot: () => Snapshot): { uri: string; mimeType: string; text: string } {
   const map: Record<string, string> = {
-    "nomos://overview": "iris_overview",
-    "nomos://findings": "iris_findings",
-    "nomos://cycles": "iris_cycles",
-    "nomos://diff": "iris_diff",
-    "nomos://score": "iris_score",
+    "iris://overview": "iris_overview",
+    "iris://findings": "iris_findings",
+    "iris://cycles": "iris_cycles",
+    "iris://diff": "iris_diff",
+    "iris://score": "iris_score",
   };
   const tool = map[uri];
   if (!tool) throw new ToolInputError(`unknown resource ${uri}`);

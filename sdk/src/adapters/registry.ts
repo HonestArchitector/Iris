@@ -6,16 +6,16 @@ import type {
   LanguageAdapter,
   SkippedLanguage,
 } from "./types.ts";
-import { NativeNomosAdapter } from "./nativeAdapter.ts";
+import { NativeIrisAdapter } from "./nativeAdapter.ts";
 
 /**
- * Registry of language adapters. Ships with `NativeNomosAdapter` (Go, C#, TS/JS,
+ * Registry of language adapters. Ships with `NativeIrisAdapter` (Go, C#, TS/JS,
  * Python, Java, Kotlin, Ruby) and allows registering custom adapters (e.g. Rust).
  */
 export class AdapterRegistry {
   private readonly adapters: LanguageAdapter[];
 
-  constructor(adapters: LanguageAdapter[] = [new NativeNomosAdapter()]) {
+  constructor(adapters: LanguageAdapter[] = [new NativeIrisAdapter()]) {
     this.adapters = [...adapters];
   }
 

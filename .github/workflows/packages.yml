@@ -1,14 +1,13 @@
 name: Packages
 
-# Stage 18: the core and the language packs for every VS Code target, each checked on its own platform. Only the Go pack
-# is per target; the core and the other packs are the same everywhere and are checked on every platform too. It runs on
-# demand and on version tags, not on every push: the macOS and ARM runners cost more minutes.
+# Stage 18 & D-080: the core and all 8 language packs for every VS Code target, each checked on its own platform.
+# Native packs (iris-go and iris-rust) are built per target; the core and the other packs are platform-independent.
 on:
   workflow_dispatch:
   push:
     tags: ["v*"]
 
-# The packages are built and checked here, not published: reading the code is enough (D-069).
+# The packages are built and checked here, not published to Marketplace: reading the code is enough (D-069).
 permissions:
   contents: read
 
@@ -27,7 +26,6 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22.18
-      # The build asks every analyzer for its manifest, so each needs its runtime here (D-057, D-058, D-061).
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.10"
@@ -39,6 +37,7 @@ jobs:
         with:
           ruby-version: "3.3"
           bundler: none
+      - uses: dtolnay/rust-toolchain@stable
       - name: Analyzer dependencies
         run: |
           (cd analyzers/typescript && npm ci)
@@ -54,12 +53,49 @@ jobs:
           ls -l dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: packages
+          name: packages-core
           path: extension/dist/*.vsix
           if-no-files-found: error
 
+  build-rust:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: linux-arm64, os: ubuntu-24.04-arm }
+          - { target: alpine-x64, os: ubuntu-latest, rust_target: x86_64-unknown-linux-musl }
+          - { target: win32-x64, os: windows-latest }
+          - { target: win32-arm64, os: windows-11-arm }
+          - { target: darwin-x64, os: macos-15-intel }
+          - { target: darwin-arm64, os: macos-latest }
+    name: build iris-rust (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22.18
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
+      - if: ${{ matrix.target == 'alpine-x64' }}
+        name: Install musl tools
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: Package iris-rust for ${{ matrix.target }}
+        working-directory: extension
+        env:
+          IRIS_RUST_TARGET: ${{ matrix.rust_target }}
+        run: |
+          npm ci
+          npm run package -- --target ${{ matrix.target }} --only iris-rust
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages-rust-${{ matrix.target }}
+          path: extension/dist/iris-rust-*.vsix
+          if-no-files-found: error
+
   check:
-    needs: build
+    needs: [build, build-rust]
     strategy:
       fail-fast: false
       matrix:
@@ -87,17 +123,15 @@ jobs:
           npm run compile
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: packages
+          pattern: packages-*
+          merge-multiple: true
           path: extension/dist
-      # Go, TypeScript and JavaScript need nothing on the machine, so they must run everywhere; the others run where the
-      # runner image has their runtime and are reported as skipped elsewhere. C# takes its runtime from the .NET Install
-      # Tool extension, which is not here, so it is always skipped.
+      # Go, Rust, TypeScript and JavaScript need nothing on the machine, so they must run everywhere.
       - name: Packs on ${{ matrix.target }}
         working-directory: extension
-        run: node scripts/check-packs.mjs --target ${{ matrix.target }} --require go,typescript,javascript
+        run: node scripts/check-packs.mjs --target ${{ matrix.target }} --require go,typescript,javascript,rust
       # Stage 18: a real VS Code with the core and the packs of this target installed into a clean profile, on a folder
-      # without nomos.json with files of every language (npm run e2e -- <folder> --packs, D-062). Every analyzer must run
-      # from its pack; the runtimes are the oldest the analyzers support, the C# one comes from the .NET Install Tool.
+      # without iris.json with files of every language (npm run e2e -- <folder> --packs, D-062).
       - if: ${{ matrix.e2e }}
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -143,14 +177,15 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build, check]
+    needs: [build, build-rust, check]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: packages
+          pattern: packages-*
+          merge-multiple: true
           path: dist
       - name: Publish GitHub Release with VSIX packages
         env:
@@ -161,25 +196,26 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/*.vsix --clobber
           else
-            gh release create "$TAG" dist/*.vsix --title "Nomos $TAG" --generate-notes
+            gh release create "$TAG" dist/*.vsix --title "Iris $TAG" --generate-notes
           fi
 
   sdk-docker:
+    needs: [check]
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Build @nomos/sdk Docker image
-        run: docker build -t ghcr.io/honestarchitector/nomos-sdk:latest ./sdk
+      - name: Build @aine/iris-sdk Docker image
+        run: docker build -t ghcr.io/honestarchitector/iris-sdk:latest ./sdk
       - if: startsWith(github.ref, 'refs/tags/v')
-        name: Push @nomos/sdk Docker image to GHCR
+        name: Push @aine/iris-sdk Docker image to GHCR
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          docker tag ghcr.io/honestarchitector/nomos-sdk:latest "ghcr.io/honestarchitector/nomos-sdk:${TAG}"
-          docker push ghcr.io/honestarchitector/nomos-sdk:latest
-          docker push "ghcr.io/honestarchitector/nomos-sdk:${TAG}"
+          docker tag ghcr.io/honestarchitector/iris-sdk:latest "ghcr.io/honestarchitector/iris-sdk:${TAG}"
+          docker push ghcr.io/honestarchitector/iris-sdk:latest
+          docker push "ghcr.io/honestarchitector/iris-sdk:${TAG}"

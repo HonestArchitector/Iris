@@ -1,0 +1,6 @@
+{
+  "schemaVersion": "1.1.0",
+  "analyzers": [{ "language": "go", "command": ["iris-go"] }],
+  "practices": ["security"],
+  "rules": { "SEC001": { "enabled": false } }
+}

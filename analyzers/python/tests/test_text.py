@@ -6,11 +6,11 @@ import sys
 import unittest
 
 here = os.path.dirname(os.path.abspath(__file__))
-package = os.path.join(here, "..", "nomos_python")
+package = os.path.join(here, "..", "iris_python")
 sys.path.insert(0, os.path.join(here, ".."))
 
-from nomos_python.config import spec_rules  # noqa: E402
-from nomos_python.text import fixed, render, tx  # noqa: E402
+from iris_python.config import spec_rules  # noqa: E402
+from iris_python.text import fixed, render, tx  # noqa: E402
 
 # Helpers outside a detector that report for one rule.
 HELPERS = {"check_secret": "SEC001"}

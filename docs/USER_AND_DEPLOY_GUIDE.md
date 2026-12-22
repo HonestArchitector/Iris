@@ -1,6 +1,6 @@
 # Iris (All In Eye) — Руководство пользователя и план развертывания
 
-Этот документ описывает, как начать работу с **Iris** *(ранее Nomos, часть экосистемы All In Eye / AINE)* за 3 минуты на машине разработчика и как поэтапно развернуть экосистему (**VS Code → Zero-SDK `iris` / `iris-cli` → CI/CD → All In Eye (AINE) → Air-Gapped**) в команде и компании.
+Этот документ описывает, как начать работу с **Iris** *(ранее Iris, часть экосистемы All In Eye / AINE)* за 3 минуты на машине разработчика и как поэтапно развернуть экосистему (**VS Code → Zero-SDK `iris` / `iris-cli` → CI/CD → All In Eye (AINE) → Air-Gapped**) в команде и компании.
 
 > **100% локально:** Iris не отправляет исходный код в облако и не собирает телеметрию. Все анализаторы работают локально или внутри вашего CI-контура.
 
@@ -31,7 +31,7 @@
 4. Для быстрого знакомства с интерфейсом запустите `Iris: Обучение (Quick Tour)` (`iris.showTutorial`).
 
 ### Шаг 3. Подключение встроенного MCP-сервера к ИИ-агентам
-- **Внутри VS Code:** после первого анализа сервер `nomos.mcp` (отображается как **Iris**) регистрируется автоматически. Включите инструменты `nomos_*` в VS Code Chat (Agent mode) или используйте `@iris-review`, `@iris-perf`, `@iris-arch`.
+- **Внутри VS Code:** после первого анализа сервер `iris.mcp` (отображается как **Iris**) регистрируется автоматически. Включите инструменты `iris_*` в VS Code Chat (Agent mode) или используйте `@iris-review`, `@iris-perf`, `@iris-arch`.
 - **Во внешних ИИ-клиентах (Claude Code, Cursor, Windsurf, Claude Desktop):**
   Добавьте в конфиг MCP путь к встроенному бандлу `out/mcp/server.js` (из папки расширения) и папке `.iris`:
   ```json
@@ -41,7 +41,7 @@
         "command": "node",
         "args": [
           "/path/to/honestarchitector.iris-<version>/out/mcp/server.js",
-          "--snapshot", ".nomos",
+          "--snapshot", ".iris",
           "--root", ".",
           "--locale", "ru"
         ]
@@ -54,7 +54,7 @@
 
 ## 2. Работа с Zero-SDK CLI (`iris` / `iris-cli`) и опциональным `@aine/iris-sdk`
 
-Пакет `sdk/` работает **без IDE**, **без Score** и **без единой зависимости в runtime-коде сервиса** — он экспортирует строго объективные архитектурные факты по контракту `nomos-facts.schema.json` (`1.0.0`) и публикует их в **All In Eye (AINE)** (`HonestArchitector/All-In-Eye`, бинарники `aine`, `aine-pr`, `aine-mcp`). Прежние команды `iris-cli` и `nomos` работают как полные алиасы `iris` / `iris-cli`.
+Пакет `sdk/` работает **без IDE**, **без Score** и **без единой зависимости в runtime-коде сервиса** — он экспортирует строго объективные архитектурные факты по контракту `iris-facts.schema.json` (`1.0.0`) и публикует их в **All In Eye (AINE)** (`HonestArchitector/All-In-Eye`, бинарники `aine`, `aine-pr`, `aine-mcp`). Прежние команды `iris-cli` и `iris` работают как полные алиасы `iris` / `iris-cli`.
 
 > Программный API `@aine/iris-sdk` остаётся опциональным режимом для команд, которые хотят писать архитектурные тесты прямо в коде.
 
@@ -67,7 +67,7 @@ npx -y @aine/iris-sdk scan ./src --out facts.json --download-packs
 npx -y @aine/iris-sdk validate facts.json
 ```
 
-### Конфигурация `iris.aine.json` (fallback: `iris.aine.json` → `nomos.atlas.json`)
+### Конфигурация `iris.aine.json`
 
 #### Одиночный сервис
 ```json
@@ -136,7 +136,7 @@ npx -y @aine/iris-sdk scan ./src \
 
 ### Этап 1. Подключение в CI/CD (1 неделя, 1 репозиторий)
 - **Цель:** автоматическая архитектурная дельта в Pull Request без блокировки сборок.
-- **Вариант A — GitHub Actions (`iris-ci` / `iris-ci`, PR-комментарий с дельтой):**
+- **Вариант A — GitHub Actions (`iris-ci`, PR-комментарий с дельтой):**
   ```yaml
   name: Iris Architecture Check
   on: [pull_request]
@@ -172,14 +172,14 @@ npx -y @aine/iris-sdk scan ./src \
      ```bash
      iris scan . --upload --version "$CI_COMMIT_TAG" --snapshot-release
      ```
-  4. Передать секреты `AINE_URL`, `AINE_TOKEN` (роль `editor`) и `AINE_WORKSPACE` через переменные окружения CI (старые `ATLAS_*` / `NOMOS_ATLAS_*` продолжают работать как deprecated-алиасы).
+  4. Передать секреты `AINE_URL`, `AINE_TOKEN` (роль `editor`) и `AINE_WORKSPACE` через переменные окружения CI (старые `ATLAS_*` / `IRIS_ATLAS_*` продолжают работать как deprecated-алиасы).
 
 ### Этап 3. Закрытый контур / Air-Gapped (Enterprise)
 - **Цель:** работа полностью без доступа к интернету и GitHub Releases.
 - **Действия:**
-  1. Скачать нужные языковые пакеты (`.vsix`) один раз и положить во внутреннее хранилище / volume CI-раннера (например, `/opt/nomos/packs`).
+  1. Скачать нужные языковые пакеты (`.vsix`) один раз и положить во внутреннее хранилище / volume CI-раннера (например, `/opt/iris/packs`).
   2. Собрать образ из `sdk/Dockerfile` и загрузить во внутренний Docker Registry.
-  3. Запускать CLI с флагом `--analyzers-dir /opt/nomos/packs` (без `--download-packs`).
+  3. Запускать CLI с флагом `--analyzers-dir /opt/iris/packs` (без `--download-packs`).
   4. В VS Code устанавливать ядро и языковые `.vsix` через `Extensions: Install from VSIX...` или внутренний Open VSX.
 
 ---

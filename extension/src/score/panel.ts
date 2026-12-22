@@ -1,4 +1,4 @@
-// Integrated Nomos Score dashboard panel (D-065, D-072): runs inside the core extension over its live runs and deltas.
+// Integrated Iris Score dashboard panel (D-065, D-072): runs inside the core extension over its live runs and deltas.
 import { randomBytes } from "node:crypto";
 import path from "node:path";
 import * as vscode from "vscode";

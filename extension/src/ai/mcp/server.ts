@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Nomos MCP server over stdio (newline-delimited JSON-RPC 2.0, MCP 2025-06-18): tools over the last analysis and
+// Iris MCP server over stdio (newline-delimited JSON-RPC 2.0, MCP 2025-06-18): tools over the last analysis and
 // the prompts of the two agents. Written without the MCP SDK: the server needs a handful of methods, and the
 // package then has no dependency for it (D-063). Logs go to stderr; stdout carries only protocol messages.
 //
 // Usage: node out/mcp/server.js [--snapshot <folder>] [--root <folder>] [--locale en|ru]
-//   --snapshot  folder with <language>.facts.json and .findings.json or .sarif (default .nomos, as iris-ci writes)
+//   --snapshot  folder with <language>.facts.json and .findings.json or .sarif (default .iris, as iris-ci writes)
 //   --root      analyzed root, when the snapshot has no snapshot.json (default: the parent of the snapshot folder)
 import fs from "node:fs";
 import path from "node:path";
@@ -58,7 +58,7 @@ export function handle(message: Message, options: Options): object | undefined {
           protocolVersion: SupportedVersions.includes(asked) ? asked : SupportedVersions[0],
           capabilities: { tools: {}, prompts: {}, resources: {} },
           serverInfo: { name: "iris", version: ServerVersion },
-          instructions: "Nomos gives statistics and heuristic observations about code, not verdicts. Run the Nomos analysis first; tools read its last result.",
+          instructions: "Iris gives statistics and heuristic observations about code, not verdicts. Run the Iris analysis first; tools read its last result.",
         });
       }
       case "ping":

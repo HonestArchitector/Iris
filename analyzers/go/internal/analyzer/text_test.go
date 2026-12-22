@@ -94,7 +94,7 @@ func TestTemplatesAreInSpec(t *testing.T) {
 		}
 	}
 	found := sourceTemplates(t)
-	if dump := os.Getenv("NOMOS_DUMP_TEMPLATES"); dump != "" {
+	if dump := os.Getenv("IRIS_DUMP_TEMPLATES"); dump != "" {
 		data, _ := json.MarshalIndent(found, "", "  ")
 		_ = os.WriteFile(dump, data, 0o644)
 	}

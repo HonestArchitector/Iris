@@ -1,4 +1,4 @@
-// Every text Nomos shows has a translation (D-052, docs/TRANSLATING.md): strings of the interface (calls of t),
+// Every text Iris shows has a translation (D-052, docs/TRANSLATING.md): strings of the interface (calls of t),
 // package.nls, rule and practice texts of spec, finding templates, and the reports of ci. Usage: npm run check-l10n.
 // Russian must be complete. Any other language with files (bundle.l10n.<lang>.json, package.nls.<lang>.json) is checked
 // too: a broken template or a key nobody uses fails, a missing string only warns, since VS Code shows English for it.
@@ -117,7 +117,7 @@ function checkManifest(dir) {
     ...(contributed.viewsContainers?.activitybar ?? []).map((v) => v.title),
     ...(contributed.chatParticipants ?? []).flatMap((p) => [p.description, ...(p.commands ?? []).map((c) => c.description)]),
     ...Object.values(contributed.configuration?.properties ?? {}).flatMap((p) => [p.description ?? p.markdownDescription, ...(p.enumDescriptions ?? [])]),
-  ].filter((text) => typeof text === "string" && text !== "Nomos" && text !== "Iris" && !/^%[^%]+%$/.test(text));
+  ].filter((text) => typeof text === "string" && text !== "Iris" && !/^%[^%]+%$/.test(text));
   for (const text of plain) problems.push(`${name}: "${text}" is shown but not a %key% of package.nls.json`);
   return keys.length;
 }

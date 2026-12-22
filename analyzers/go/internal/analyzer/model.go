@@ -1,4 +1,4 @@
-// Package analyzer implements the Nomos protocol for Go with the standard library only:
+// Package analyzer implements the Iris protocol for Go with the standard library only:
 // go/parser for syntax, go/types for symbols. Formulas follow spec/metrics.md.
 package analyzer
 

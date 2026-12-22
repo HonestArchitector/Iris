@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { AtlasResourceBinding } from "../domain/atlasFacts.ts";
-import type { NomosFacts, NomosFunctionFact, NomosTypeFact } from "../domain/nomosFacts.ts";
+import type { AineResourceBinding } from "../domain/aineFacts.ts";
+import type { IrisFacts, IrisFunctionFact, IrisTypeFact } from "../domain/irisFacts.ts";
 
 interface PatternRule {
   regex: RegExp;
@@ -63,8 +63,8 @@ function compareStrings(a: string, b: string): number {
 function findEnclosingSymbol(
   filePath: string,
   line: number,
-  functions: readonly NomosFunctionFact[],
-  types: readonly NomosTypeFact[],
+  functions: readonly IrisFunctionFact[],
+  types: readonly IrisTypeFact[],
 ): string | undefined {
   const matchingFn = functions
     .filter((f) => f.location?.file === filePath && f.location.startLine <= line && (!f.location.endLine || f.location.endLine >= line))
@@ -81,10 +81,10 @@ function scanSourceText(
   content: string,
   moduleId: string,
   relFile: string,
-  functions: readonly NomosFunctionFact[],
-  types: readonly NomosTypeFact[],
-): AtlasResourceBinding[] {
-  const bindings: AtlasResourceBinding[] = [];
+  functions: readonly IrisFunctionFact[],
+  types: readonly IrisTypeFact[],
+): AineResourceBinding[] {
+  const bindings: AineResourceBinding[] = [];
   const lines = content.split(/\r?\n/);
 
   for (let i = 0; i < lines.length; i++) {
@@ -129,21 +129,21 @@ function scanSourceText(
 
 export interface ExtractBindingsOptions {
   root?: string;
-  explicitBindings?: readonly AtlasResourceBinding[];
+  explicitBindings?: readonly AineResourceBinding[];
   scanSourceFiles?: boolean;
 }
 
 /**
  * Extracts infrastructure resource bindings (`resourceBindings`) using a 2-tier approach:
- * 1. Explicit bindings from `nomos.aine.json` (or legacy `nomos.atlas.json`) — always preserved.
+ * 1. Explicit bindings from `iris.aine.json` (or legacy `iris.aine.json`) — always preserved.
  * 2. Static source scan over analyzed module files (Kafka/RabbitMQ/SQL/Redis),
- *    enriched with enclosing function/type symbols from `NomosFacts`.
+ *    enriched with enclosing function/type symbols from `IrisFacts`.
  */
 export function extractResourceBindings(
-  rawFacts: NomosFacts,
+  rawFacts: IrisFacts,
   options: ExtractBindingsOptions = {},
-): AtlasResourceBinding[] {
-  const collected: AtlasResourceBinding[] = [];
+): AineResourceBinding[] {
+  const collected: AineResourceBinding[] = [];
 
   if (options.explicitBindings) {
     for (const b of options.explicitBindings) {
@@ -177,7 +177,7 @@ export function extractResourceBindings(
 
   // Deduplicate and sort deterministically in Ordinal order.
   const seen = new Set<string>();
-  const unique: AtlasResourceBinding[] = [];
+  const unique: AineResourceBinding[] = [];
   for (const b of collected) {
     const key = [
       b.resourceId ?? "",

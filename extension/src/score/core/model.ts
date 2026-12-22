@@ -33,10 +33,10 @@ export interface Finding {
   entity?: string;
 }
 
-/** One analyzer run as the core's NomosApi gives it. */
+/** One analyzer run as the core's IrisApi gives it. */
 export interface AnalysisRun { language: string; root: string; facts: Facts; findings: Finding[] }
 
-/** Ordinal comparison: UTF-16 code units, as everywhere in Nomos. */
+/** Ordinal comparison: UTF-16 code units, as everywhere in Iris. */
 export function ordinal(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }

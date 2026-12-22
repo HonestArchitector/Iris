@@ -236,12 +236,13 @@ function sidebarHtml(nonce: string, scriptUri: string, tokensUri: string, cspSou
     background: var(--iris-surface-alt);
     border: 1px solid var(--iris-warn);
   }
-  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 2px; border-radius: var(--iris-radius-sm); border: 1px solid var(--iris-border); background: var(--iris-bg); }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0; border: 0; border-bottom: 1px solid var(--iris-border); background: transparent; }
   .tab {
     border: 0;
-    border-radius: var(--iris-radius-xs);
-    height: 23px;
-    padding: 0 6px;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    height: 26px;
+    padding: 0 4px;
     font-family: var(--iris-font-sans);
     font-size: 11.5px;
     font-weight: 500;
@@ -252,10 +253,11 @@ function sidebarHtml(nonce: string, scriptUri: string, tokensUri: string, cspSou
     align-items: center;
     justify-content: center;
     gap: 5px;
-    transition: background-color 0.14s ease, color 0.14s ease;
+    margin-bottom: -1px;
+    transition: border-color 0.14s ease, color 0.14s ease;
   }
-  .tab:hover { color: var(--iris-text); background: var(--iris-surface-alt); }
-  .tab.active { background: var(--iris-btn-bg); color: var(--iris-btn-fg); }
+  .tab:hover { color: var(--iris-text); background: transparent; }
+  .tab.active { background: transparent; color: var(--iris-text-strong, var(--iris-text)); border-bottom-color: var(--iris-accent); font-weight: 600; }
   .tab-count { font-size: 10px; font-family: var(--iris-font-mono); font-variant-numeric: tabular-nums; padding: 0 5px; border-radius: 999px; background: color-mix(in srgb, currentColor 16%, transparent); }
   .delta-bar { display: flex; align-items: center; gap: 8px; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--iris-muted); padding: 0 2px; font-family: var(--iris-font-mono); }
   .delta-add { color: var(--iris-danger); font-weight: 600; }
@@ -357,7 +359,8 @@ function sidebarHtml(nonce: string, scriptUri: string, tokensUri: string, cspSou
   .finding-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; color: var(--iris-muted); }
   .finding-loc { font-family: var(--iris-font-mono); font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .foot-actions { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; }
-  .why-btn { border: 0; background: transparent; color: var(--iris-accent); font: inherit; font-size: 11px; padding: 0; cursor: pointer; flex-shrink: 0; }
+  .why-btn { border: 0; background: transparent; color: var(--iris-muted); font: inherit; font-size: 11px; padding: 0; cursor: pointer; flex-shrink: 0; }
+  .why-btn:hover { color: var(--iris-accent); text-decoration: underline; }
   .why-btn:hover { text-decoration: underline; }
   .show-more { width: 100%; margin-top: 6px; }
   .muted { color: var(--iris-muted); font-size: 12px; text-align: center; padding: 14px 8px; }

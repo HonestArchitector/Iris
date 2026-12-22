@@ -1,9 +1,9 @@
 /**
- * Quick Fix Code Actions for Nomos diagnostics (Stage 26):
+ * Quick Fix Code Actions for Iris diagnostics (Stage 26):
  * - Suppress a finding via `iris-disable-next-line <ruleId>` (spec/suppressions.md) using VS Code's own language
  *   configuration so zero language names or extensions appear in the core extension.
- * - Jump to the module on the dependency graph or in Nomos Score.
- * - Copy AI context or ask a Nomos AI chat participant about the finding.
+ * - Jump to the module on the dependency graph or in Iris Score.
+ * - Copy AI context or ask a Iris AI chat participant about the finding.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -102,7 +102,7 @@ function findMatchingFinding(runs: AnalysisRun[], filePath: string, ruleId: stri
   return undefined;
 }
 
-export class NomosCodeActionProvider implements vscode.CodeActionProvider {
+export class IrisCodeActionProvider implements vscode.CodeActionProvider {
   static readonly providedCodeActionKinds = [vscode.CodeActionKind.QuickFix];
 
   constructor(
@@ -115,8 +115,8 @@ export class NomosCodeActionProvider implements vscode.CodeActionProvider {
     _range: vscode.Range | vscode.Selection,
     context: vscode.CodeActionContext,
   ): vscode.CodeAction[] {
-    const nomosDiagnostics = context.diagnostics.filter((d) => d.source === "Iris" || d.source === "Iris");
-    if (!nomosDiagnostics.length) return [];
+    const irisDiagnostics = context.diagnostics.filter((d) => d.source === "Iris");
+    if (!irisDiagnostics.length) return [];
 
     const t = this.t;
     const allRuns = this.runs();
@@ -125,7 +125,7 @@ export class NomosCodeActionProvider implements vscode.CodeActionProvider {
     const actions: vscode.CodeAction[] = [];
     const seenRules = new Set<string>();
 
-    for (const diagnostic of nomosDiagnostics) {
+    for (const diagnostic of irisDiagnostics) {
       const ruleId = ruleIdOf(diagnostic);
       if (!ruleId) continue;
       const key = `${ruleId}:${diagnostic.range.start.line}`;
@@ -187,12 +187,12 @@ export class NomosCodeActionProvider implements vscode.CodeActionProvider {
     if (ctx?.module) {
       const target = { language: ctx.run.language, root: ctx.run.root, module: ctx.module.id };
       const graphAction = new vscode.CodeAction(t("Iris: Show module on graph"), vscode.CodeActionKind.QuickFix);
-      graphAction.diagnostics = nomosDiagnostics;
+      graphAction.diagnostics = irisDiagnostics;
       graphAction.command = { command: "iris.revealInGraph", title: graphAction.title, arguments: [target] };
       actions.push(graphAction);
 
       const scoreAction = new vscode.CodeAction(t("Iris: Open module in Structural Metrics"), vscode.CodeActionKind.QuickFix);
-      scoreAction.diagnostics = nomosDiagnostics;
+      scoreAction.diagnostics = irisDiagnostics;
       scoreAction.command = { command: "iris.openModuleScore", title: scoreAction.title, arguments: [target] };
       actions.push(scoreAction);
     }

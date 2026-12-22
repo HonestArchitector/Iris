@@ -12,7 +12,7 @@
   "license": "MIT",
   "icon": "media/icon-128-min.png",
   "galleryBanner": {
-    "color": "#0b1220",
+    "color": "#181818",
     "theme": "dark"
   },
   "engines": {
@@ -28,7 +28,6 @@
     "iris",
     "aine",
     "all-in-eye",
-    "nomos",
     "static analysis",
     "code metrics",
     "complexity",
@@ -56,7 +55,8 @@
     "python",
     "java",
     "kotlin",
-    "ruby"
+    "ruby",
+    "rust"
   ],
   "main": "./out/extension.js",
   "bin": {

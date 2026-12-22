@@ -14,17 +14,17 @@ import {
   classifyModuleLayer,
   extractResourceBindings,
   loadAineConfig,
-  mapNomosToAtlasFacts,
-  normalizeAtlasTypeKind,
+  mapIrisToAineFacts,
+  normalizeAineTypeKind,
   normalizeRedisKeyPrefix,
   resolveServiceTargets,
   selectPrimaryRun,
-  validateAtlasFacts,
-  type NomosFacts,
+  validateAineFacts,
+  type IrisFacts,
 } from "./index.ts";
 import { main as cliMain } from "./cli/index.ts";
 
-function sampleRawFacts(): NomosFacts {
+function sampleRawFacts(): IrisFacts {
   return {
     schemaVersion: "1.3.0",
     analyzer: { name: "iris-go", version: "0.4.1", language: "go", semantic: true },
@@ -70,16 +70,16 @@ describe("transform/layers", () => {
 });
 
 describe("transform/mapper & schema validation", () => {
-  it("maps Nomos 1.3.0 facts to deterministic, valid AINE 1.0.0 facts", () => {
+  it("maps Iris 1.3.0 facts to deterministic, valid AINE 1.0.0 facts", () => {
     const raw = sampleRawFacts();
-    const facts = mapNomosToAtlasFacts(raw, {
+    const facts = mapIrisToAineFacts(raw, {
       includeTypes: true,
       explicitBindings: [
         { resourceName: "Order 1", moduleId: "internal/kafka", operation: "publish" },
       ],
     });
 
-    assert.equal(validateAtlasFacts(facts), undefined);
+    assert.equal(validateAineFacts(facts), undefined);
     assert.equal(facts.schemaVersion, "1.0.0");
     assert.equal(facts.language, "go");
     assert.deepEqual(
@@ -96,17 +96,17 @@ describe("transform/mapper & schema validation", () => {
   });
 
   it("omits types and typeEdges when includeTypes is false", () => {
-    const facts = mapNomosToAtlasFacts(sampleRawFacts(), { includeTypes: false });
-    assert.equal(validateAtlasFacts(facts), undefined);
+    const facts = mapIrisToAineFacts(sampleRawFacts(), { includeTypes: false });
+    assert.equal(validateAineFacts(facts), undefined);
     assert.equal(facts.types, undefined);
     assert.equal(facts.typeEdges, undefined);
   });
 
-  it("normalizes open-set type kinds to nomos-facts 1.0.0 enum", () => {
-    assert.equal(normalizeAtlasTypeKind("struct"), "struct");
-    assert.equal(normalizeAtlasTypeKind("protocol"), "interface");
-    assert.equal(normalizeAtlasTypeKind("function"), "func");
-    assert.equal(normalizeAtlasTypeKind("delegate"), "type");
+  it("normalizes open-set type kinds to iris-facts 1.0.0 enum", () => {
+    assert.equal(normalizeAineTypeKind("struct"), "struct");
+    assert.equal(normalizeAineTypeKind("protocol"), "interface");
+    assert.equal(normalizeAineTypeKind("function"), "func");
+    assert.equal(normalizeAineTypeKind("delegate"), "type");
   });
 });
 
@@ -191,7 +191,7 @@ describe("domain/config & adapter selection", () => {
 
   it("selects primary language by max LOC unless explicitly overridden", () => {
     const goFacts = sampleRawFacts();
-    const pyFacts: NomosFacts = {
+    const pyFacts: IrisFacts = {
       ...sampleRawFacts(),
       analyzer: { name: "iris-python", version: "0.4.1", language: "python" },
       modules: [{ id: "scripts", name: "scripts", files: ["scripts/gen.py"], loc: 20 }],
@@ -245,7 +245,7 @@ describe("aine/deeplinks & client & CLI", () => {
     const baseUrl = `http://127.0.0.1:${addr.port}`;
 
     try {
-      const facts = mapNomosToAtlasFacts(sampleRawFacts());
+      const facts = mapIrisToAineFacts(sampleRawFacts());
       assert.equal(AineClient, AtlasClient);
       const client = new AineClient({ baseUrl, workspace: "enterprise-ws", token: "secret-tok" });
       await client.publishServiceSnapshot("svc:orders", { version: "v1.2.3", facts });
@@ -289,28 +289,6 @@ describe("aine/deeplinks & client & CLI", () => {
         );
         assert.equal(received.length, 4);
 
-        // Deprecated --atlas-url alias (still works, emits warning to stderr)
-        const warnings: string[] = [];
-        const origError = console.error;
-        console.error = (...msg: unknown[]) => warnings.push(msg.join(" "));
-        try {
-          assert.equal(
-            await cliMain([
-              "publish",
-              "--atlas-url", baseUrl,
-              "--service", "svc:orders",
-              "--version", "v1.2.3",
-              "--facts", factsFile,
-              "--json",
-            ]),
-            0,
-          );
-        } finally {
-          console.error = origError;
-        }
-        assert.equal(received.length, 5);
-        assert.ok(warnings.some((w) => w.includes("--atlas-url is deprecated")));
-
         // AINE_URL / AINE_TOKEN / AINE_WORKSPACE environment variables
         const prevUrl = process.env.AINE_URL;
         const prevTok = process.env.AINE_TOKEN;
@@ -323,9 +301,9 @@ describe("aine/deeplinks & client & CLI", () => {
             await cliMain(["publish", "--service", "svc:orders", "--facts", factsFile, "--json"]),
             0,
           );
-          assert.equal(received.length, 6);
-          assert.equal(received[5].headers["x-aine-workspace"], "env-ws");
-          assert.equal(received[5].headers["x-aine-token"], "env-tok");
+          assert.equal(received.length, 5);
+          assert.equal(received[4].headers["x-aine-workspace"], "env-ws");
+          assert.equal(received[4].headers["x-aine-token"], "env-tok");
         } finally {
           if (prevUrl === undefined) delete process.env.AINE_URL;
           else process.env.AINE_URL = prevUrl;

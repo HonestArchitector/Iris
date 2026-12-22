@@ -1,9 +1,11 @@
 # Iris (All In Eye)
 
-**Architectural X-ray & structural context for VS Code and AI agents — formerly Nomos.**
+**Architectural X-ray & structural context for VS Code and AI agents — part of the All In Eye (AINE) ecosystem.**
 Architecture View by default (6 patterns), colored Type Architecture zones, clean dependency graphs & DSM matrix without multi-edges, UML class diagrams, concurrency analysis, built-in Structural Metrics dashboards, Quick Tour, and an embedded MCP server — 100% local, without verdicts.
 
-Iris analyzes your workspace with native tools for each language and gives you a clear map of your codebase in the **All In Eye (AINE)** visual language (**Technical Blueprint Dark** and **Crisp Daylight Light**): an interactive **Inspector** side panel, **Architecture View** by default (Layered, Onion/Clean, Hexagonal, MVC/MVVM, Microkernel, Pipes & Filters with violation detection and a one-click toolbar switcher to Dependency Graph or DSM matrix), **Type Architecture** (colored zones by role or by file, with `← Modules` breadcrumb navigation and zero multi-edges), UML class diagrams, built-in **Structural Metrics** dashboards (Overview + Graph analytics with direct jump to problem code), active paradigms per module (including **concurrency**), an optional first-run **Quick Tour**, and heuristic findings (`CON001–CON006`, `ARCH001`, design, algorithms, clean code, security) with confidence, explanations, and Quick Fixes. Everything runs 100% locally — no AI or API keys required (AI buttons stay hidden automatically when no AI agent is connected), and when you do use an AI coding agent, Iris feeds it compact architectural context via one-click **AI context**, VS Code Chat (`@iris-review`, `@iris-perf`, `@iris-arch`), or the embedded **MCP server**.
+Iris analyzes your workspace with native tools for each language and gives you a clear, low-noise map of your codebase in a native VS Code **Swiss Telemetry + Graphite CAD** visual language (adapting seamlessly to Dark Modern, Light Modern, and custom themes). Explore your project through an interactive **Inspector** side panel, **Architecture View** by default (Layered, Onion/Clean, Hexagonal, MVC/MVVM, Microkernel, Pipes & Filters with `ARCH001` violation detection), **Type Architecture** colored zones, UML class diagrams, and built-in **Structural Metrics** dashboards.
+
+Everything runs 100% locally — no AI or API keys required (AI buttons stay hidden automatically when no AI agent is connected). When you do use an AI coding agent, Iris feeds it compact architectural context via one-click **AI context**, VS Code Chat (`@iris-review`, `@iris-perf`, `@iris-arch`), or the embedded **MCP server**.
 
 ![Iris interactive demo](https://raw.githubusercontent.com/HonestArchitector/Iris/main/docs/animation.gif)
 
@@ -13,7 +15,7 @@ Iris analyzes your workspace with native tools for each language and gives you a
 2. Open the **Iris** icon in the Activity Bar.
 3. Press **Analyze Workspace**. Nothing runs until you ask.
 
-No configuration is needed: without a `iris.json`, every installed analyzer runs on the folder with its defaults.
+No configuration is needed: without an `iris.json`, every installed analyzer runs on the folder with its defaults.
 
 ## What you get
 
@@ -64,8 +66,8 @@ Iris ships a zero-dependency **MCP server** (stdio, JSON-RPC 2.0, MCP `2025-06-1
 ### Option 1 — Inside VS Code (automatic, zero config)
 
 1. Open a **trusted** workspace and run **Iris: Analyze Workspace**.
-2. Iris automatically registers its MCP server via VS Code's `mcpServerDefinitionProviders` (`nomos.mcp`, displayed as **Iris**).
-3. Open **VS Code Chat** in **Agent** mode (or run **Command Palette → `MCP: List Servers`** to verify `Iris` is listed) and enable the `nomos_*` tools — or mention `@iris-review`, `@iris-perf`, `@iris-arch` directly in chat.
+2. Iris automatically registers its MCP server via VS Code's `mcpServerDefinitionProviders` (`iris.mcp`, displayed as **Iris**).
+3. Open **VS Code Chat** in **Agent** mode (or run **Command Palette → `MCP: List Servers`** to verify `Iris` is listed) and enable the `iris_*` tools — or mention `@iris-review`, `@iris-perf`, `@iris-arch` directly in chat.
 
 ### Option 2 — External MCP clients (Claude Code, Cursor, Windsurf, Claude Desktop, Codex)
 
@@ -90,7 +92,7 @@ Point your client to the bundled `out/mcp/server.js` inside the installed extens
 **Available capabilities:**
 - **12 tools:** `iris_overview`, `iris_score`, `iris_findings`, `iris_functions`, `iris_types`, `iris_dependencies`, `iris_cycles`, `iris_hotspots`, `iris_paradigms`, `iris_changes`, `iris_diff`, `iris_source`
 - **3 prompts:** `review`, `performance`, `architecture`
-- **5 resources:** `nomos://overview`, `nomos://score`, `nomos://findings`, `nomos://cycles`, `nomos://diff`
+- **5 resources:** `iris://overview`, `iris://score`, `iris://findings`, `iris://cycles`, `iris://diff`
 
 ## Settings
 
@@ -98,7 +100,7 @@ The gear on the side bar (**Iris: Settings**) controls `iris.codeLens` (`notable
 
 - **Analysis runs when you ask.** Cached snapshots restore immediately on reopen; `iris.analyzeChanged` refreshes only modified languages with incremental caching.
 - **`iris.json`** in the folder root replaces the defaults: which analyzers run and how, rule overrides, layers, paradigms.
-- **Backward compatibility:** Extension ID (`honestarchitector.iris`), command/setting IDs (`nomos.*`), suppression directives (`iris-disable-next-line`), and `.iris/` cache remain unchanged after the soft rebrand from Nomos to Iris (D-079).
+- **Headless CI & Zero-SDK CLI:** Run Iris outside VS Code with `iris-ci` (GitHub Action `HonestArchitector/Iris@v0.1.0`) or export `facts.json` to All In Eye (AINE) via `@aine/iris-sdk` (`iris` / `iris-cli`).
 
 ## Good to know
 

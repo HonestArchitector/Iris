@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// iris-ci: runs Nomos analyzers without an IDE (with or without iris.json, D-074) and writes facts, SARIF,
+// iris-ci: runs Iris analyzers without an IDE (with or without iris.json, D-074) and writes facts, SARIF,
 // Markdown/HTML reports, architectural summary and PR comment.
 // The exit code never depends on findings or on the score (D-021): 0 means the reports are complete.
 import fs from "node:fs";
@@ -17,7 +17,7 @@ import { readWorkspaceConfig, runAnalyzers } from "./run.ts";
 import { summarizeArchitecture } from "./score.ts";
 
 const usage =
-  "Usage: iris-ci [--workspace iris.json] [--root <dir>] [--out .nomos] [--baseline <file>] " +
+  "Usage: iris-ci [--workspace iris.json] [--root <dir>] [--out .iris] [--baseline <file>] " +
   "[--write-baseline <file>] [--pr-comment <file>] [--analyzers-dir <dir>] [--download-packs] " +
   "[--release <tag>] [--cache-dir <dir>] [--locale en|ru]";
 

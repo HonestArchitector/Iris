@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:nomos:contracts:1.3.0:facts",
+  "$id": "urn:iris:contracts:1.3.0:facts",
   "title": "Analysis facts",
   "description": "Output of `<analyzer> analyze`. Contract version 1.3.0. Facts are measurements and observations; they carry no verdicts. Findings are reported separately as SARIF (see contracts/sarif-profile.md). Changing this file requires a schemaVersion bump and a record in docs/DECISIONS.md.",
   "x-contractVersion": "1.3.0",

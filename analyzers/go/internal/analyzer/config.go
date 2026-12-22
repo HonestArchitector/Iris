@@ -172,7 +172,7 @@ func (c *Config) OutsidePractices() map[string]string {
 			chosen = chosen || selected[practice]
 		}
 		if !chosen {
-			outside[rule] = "Rule belongs to practice " + strings.Join(sortedStrings(practices), " or ") + ", which is not selected; 'practices' in nomos.json selects them"
+			outside[rule] = "Rule belongs to practice " + strings.Join(sortedStrings(practices), " or ") + ", which is not selected; 'practices' in iris.json selects them"
 		}
 	}
 	return outside

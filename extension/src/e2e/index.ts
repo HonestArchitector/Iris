@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import * as vscode from "vscode";
-import type { NomosApi } from "../extension";
+import type { IrisApi } from "../extension";
 import { focusDiagram, toMermaid, toPlantUml } from "../core/uml";
 import { openNextToGraph } from "../ui/graphPanel";
 import { interfaceTranslator } from "../ui/translate";
 
 /** Runs inside a real VS Code on the folder given by scripts/run-e2e.mjs. */
 export async function run(): Promise<void> {
-  const extension = vscode.extensions.getExtension<NomosApi>("honestarchitector.iris");
+  const extension = vscode.extensions.getExtension<IrisApi>("honestarchitector.iris");
   assert.ok(extension, "the extension is not installed in the test host");
   const api = await extension.activate();
 

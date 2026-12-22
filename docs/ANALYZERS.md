@@ -120,7 +120,7 @@ Empty paradigms mean the rule applies to any module. The templates of finding me
 
 ## Practices
 
-A practice is a set of rules you can choose: `practices` in `nomos.json` or the **Nomos: Choose Practices** command in VS Code (D-051). Rules outside the chosen practices do not run and are recorded in `skippedRules` as `disabled-by-config`; metrics are always reported. A rule can belong to several practices.
+A practice is a set of rules you can choose: `practices` in `iris.json` or the **Iris: Choose Practices** command in VS Code (D-051). Rules outside the chosen practices do not run and are recorded in `skippedRules` as `disabled-by-config`; metrics are always reported. A rule can belong to several practices.
 
 | Id | Title | What it looks at | Rules |
 |---|---|---|---|

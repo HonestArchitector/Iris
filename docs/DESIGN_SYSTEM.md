@@ -1,7 +1,7 @@
 # All In Eye (AINE) — Полное руководство по визуальному стилю и дизайн-системе
 
-> Документ фиксирует актуальную визуальную систему проекта **All In Eye (AINE)** (ранее *Nomos Atlas*) на основе исходных токенов (`web/src/theme/tokens.ts`), стилей (`web/src/styles.css`), иконографии (`web/src/components/Icons.tsx`) и рендереров SVG-холста (`AtlasCanvas.tsx`, `ServiceDrilldown.tsx`).
-> Может использоваться напрямую как единый гайд для ребрендинга связанных продуктов экосистемы (включая ядро статического анализа **Nomos**), веб-интерфейсов, CLI-отчётов, документации и лендингов.
+> Документ фиксирует актуальную визуальную систему проекта **All In Eye (AINE)** (ранее *Iris Atlas*) на основе исходных токенов (`web/src/theme/tokens.ts`), стилей (`web/src/styles.css`), иконографии (`web/src/components/Icons.tsx`) и рендереров SVG-холста (`AtlasCanvas.tsx`, `ServiceDrilldown.tsx`).
+> Может использоваться напрямую как единый гайд для ребрендинга связанных продуктов экосистемы (включая ядро статического анализа **Iris**), веб-интерфейсов, CLI-отчётов, документации и лендингов.
 
 ---
 
@@ -62,7 +62,7 @@
 </svg>
 ```
 
-### Дочерний бренд в экосистеме — **Iris** (ранее *Nomos*)
+### Дочерний бренд в экосистеме — **Iris**
 **Iris** — платформонезависимое ядро статического анализа архитектуры кода и расширение для VS Code. В отличие от «глаза» **All In Eye (AINE)**, у Iris собственный, ультра-лаконичный силуэт, оптимизированный под боковую панель **VS Code Activity Bar (`24×24` monochrome)**.
 
 - **Логотип Iris (Iris Ring):** всего 3 чистых геометрических примитива — две разомкнутые оптические дуги (кольцо сканирования / радужка) и центральное кольцо-ядро. Идеально читается в монохроме `24×24` без мелких деталей.
@@ -172,7 +172,7 @@
 
 ### 3.5. Палитра архитектурных слоёв (Drill-down / Внутренняя архитектура кода)
 
-Используется для визуализации слоёв из Nomos `facts.json` (`ServiceDrilldown.tsx`). Фон холста Drill-down: Light `#f8fafc`, Dark `#0f172a`; карточки модулей: Light `#ffffff` (stroke `#cbd5e1`), Dark `#1e293b` (stroke `#475569`); вложенные карточки типов: Light `#f1f5f9`, Dark `#0f172a`.
+Используется для визуализации слоёв из Iris `facts.json` (`ServiceDrilldown.tsx`). Фон холста Drill-down: Light `#f8fafc`, Dark `#0f172a`; карточки модулей: Light `#ffffff` (stroke `#cbd5e1`), Dark `#1e293b` (stroke `#475569`); вложенные карточки типов: Light `#f1f5f9`, Dark `#0f172a`.
 
 | Слой | Light (`fill` / `stroke` / `title`) | Dark (`fill` / `stroke` / `title`) |
 |---|---|---|
@@ -348,34 +348,34 @@
 
 ## 11. Адаптация единого стиля для Iris (VS Code Extension)
 
-**Главный принцип:** внутри VS Code расширение **Iris** должно выглядеть **родной частью IDE** в *любой* теме пользователя (Dark+, Light+, Tokyo Night, Catppuccin, High Contrast), а не чужеродным веб-сайтом внутри Webview.
+**Главный принцип:** внутри VS Code расширение **Iris** использует гибридный стиль **Swiss Telemetry + Graphite CAD** с фирменным акцентом **Шалфей** (`#3fb395` Dark / `#1d7a63` Light) и строго наследует базовые поверхности текущей темы редактора (Dark Modern, Light Modern, High Contrast, кастомные темы), чтобы выглядеть родной инженерной частью IDE без AI-штампов и без «синего текста на синем фоне».
 
 ### 11.1. Маппинг поверхностей на нативные токены VS Code (`var(--vscode-*)`)
 
-В Webview и панелях Iris **запрещено** хардкодить `#090d16` или `#ffffff` для базовых поверхностей — вместо них используется прямой маппинг на токены VS Code с fallback на палитру AINE (для автономных HTML-отчётов/CLI):
+В Webview и панелях Iris **запрещено** хардкодить тёмно-синий веб-фон AINE (`#090d16` / `#0f1624`) — вместо него используется прямой маппинг на токены VS Code с нейтральными fallback-ами VS Code Dark Modern / Light Modern (`docs/iris-vscode-tokens.css`):
 
-| Токен AINE | Нативный токен VS Code (приоритет 1) | Fallback (standalone report) |
+| Токен Iris | Нативный токен VS Code (приоритет 1) | Fallback (Dark Modern / Light Modern) |
 |---|---|---|
-| `--bg` | `var(--vscode-editor-background)` | `#090d16` / `#f6f7fb` |
-| `--surface` | `var(--vscode-sideBar-background)` | `#0f1624` / `#ffffff` |
-| `--surface-alt` | `var(--vscode-list-hoverBackground)` | `#162033` / `#f1f5f9` |
-| `--border` | `var(--vscode-panel-border)` | `rgba(148,163,184,0.15)` |
-| `--text` | `var(--vscode-foreground)` | `#edf2ff` / `#0f172a` |
-| `--muted` | `var(--vscode-descriptionForeground)` | `#8a9ab5` / `#64748b` |
-| `--accent` | `var(--vscode-textLink-foreground)` | `#06b6d4` / `#3b82f6` |
-| `--focus-ring` | `var(--vscode-focusBorder)` | `#3b82f6` |
-| `--font-sans` | `var(--vscode-font-family)` | `"Inter", sans-serif` |
-| `--font-mono` | `var(--vscode-editor-font-family)` | `"JetBrains Mono", monospace` |
+| `--iris-bg` | `var(--vscode-editor-background)` | `#1f1f1f` / `#ffffff` |
+| `--iris-surface` | `var(--vscode-sideBar-background)` | `#181818` / `#f8f8f8` |
+| `--iris-surface-alt` | `var(--vscode-list-hoverBackground)` | `#252526` / `#f0f0f0` |
+| `--iris-border` | `var(--vscode-panel-border)` | `#2e2e2e` / `#e4e4e4` |
+| `--iris-text` | `var(--vscode-foreground)` | `#d4d4d4` / `#3b3b3b` |
+| `--iris-text-strong` | `var(--vscode-editor-foreground)` | `#f0f0f0` / `#171717` |
+| `--iris-muted` | `var(--vscode-descriptionForeground)` | `#969696` / `#6b6b6b` |
+| `--iris-accent` | Фирменный акцент **Шалфей** | `#3fb395` / `#1d7a63` |
+| `--iris-focus` | `var(--vscode-focusBorder)` | `var(--iris-accent)` |
+| `--iris-btn-bg` | `var(--vscode-button-background)` | `#1d7a63` / `#1d7a63` |
+| `--iris-font-sans` | `var(--vscode-font-family)` | `-apple-system, "Segoe UI", sans-serif` |
+| `--iris-font-mono` | `var(--vscode-editor-font-family)` | `"Cascadia Code", Consolas, monospace` |
 
-### 11.2. Платформенные отличия VS Code от Web-версии AINE
-- **Никаких плавающих островов и `backdrop-filter`:** в VS Code Sidebar и Webview используются плоские стыкованные панели с `1px solid var(--vscode-panel-border)` — без теней `--shadow-md` и без «парящих» тулбаров.
-- **Компактная IDE-плотность:** высота строк деревьев `22–24 px`, компактных кнопок `24–26 px`, базовый размер шрифта `var(--vscode-font-size, 13px)`.
-- **Иконография VS Code:**
-  - В Activity Bar — строго монохромная иконка `docs/brand/iris-activity-bar.svg` (`24×24`, `currentColor`, `stroke-width: 1.8`).
-  - В тулбарах TreeView и контекстных меню — нативные **VS Code Codicons** (`$(refresh)`, `$(search)`, `$(filter)`, `$(export)`), а для специфичных архитектурных сущностей — `docs/brand/icons/*.svg`.
+### 11.2. Swiss Telemetry (панели метрик и списки) + Graphite CAD (холсты)
+- **Никаких плавающих островов, `backdrop-filter` и синих стен текста:** в Sidebar и Webview используются плоские стыкованные панели с `1px solid var(--iris-border)`, ровные KPI-сетки (`align-items: stretch`), `tabular-nums`, активная вкладка выделяется тонким `2px` underline цветом `--iris-accent` (без цветных плашек с низким контрастом), а заголовки и текст находок всегда нейтрального контрастного цвета `--iris-text-strong` / `--iris-text` (акцент только на действиях и `:hover`).
+- **Нативные контролы и темы:** `:root` задаёт `color-scheme: dark; accent-color: var(--iris-accent)`, а `body.vscode-light` — `color-scheme: light` и полный набор светлых fallback-токенов.
+- **Graphite CAD для графов и архитектуры:** деликатная `24×24 px` dot-grid сетка (`rgba(255,255,255,0.065)` Dark / `rgba(0,0,0,0.075)` Light), минеральная палитра 4 слоёв (`#6b8afd`, `#3fb395`, `#d4973b`, `#a378d6`), компактные радиусы (`3 / 4 / 6 / 8 px`), `galleryBanner.color: "#181818"`.
+- **Иконография VS Code:** в Activity Bar — монохромная `docs/brand/iris-activity-bar.svg`, в TreeView — нативные Codicons, в Webview — `1.5px` inline SVG.
 
-### 11.3. Что переносится из AINE в Iris 1-в-1 (единое ДНК экосистемы)
-1. **Логотип и бренд:** `Iris Ring` (`docs/brand/iris-logo.svg` для Marketplace/README, `iris-activity-bar.svg` для Activity Bar); именование **Iris** *(by All In Eye)*, CLI `iris scan / diff / export`, контракт `facts.json`.
-2. **Семантическая палитра 4 слоёв кода (раздел 3.5):** `Presentation` (Indigo), `Application` (Sky), `Domain` (Emerald), `Infrastructure` (Amber) — локальный граф Iris в VS Code и Service Drill-Down в AINE читаются абсолютно одинаково.
-3. **Холст графа в Webview:** деликатная масштабируемая `dot-grid` сетка `24×24 px`, ортогональные рёбра с закруглением, 4-ступенчатая шкала радиусов (`4 / 6 / 8 / 10 px`), динамическое усечение путей модулей с сохранением имени пакета (`…/orders`).
-4. **Философия и тон:** **Facts-First / No-Verdict** — никаких оценок `health` в статус-баре и никаких красно-зелёных «светофоров»; в панели **Structural Metrics** сводные индексы используются исключительно как нейтральный ориентир для сравнения дельты «до/после» рефакторинга (акцент `var(--iris-accent)`, а `var(--iris-danger)` только для явных циклов и архитектурных отклонений) рядом с сырыми метриками и объяснимыми фактами + соблюдение всех 5 правил из раздела 10.
+### 11.3. Общее ДНК экосистемы AINE + Iris
+1. **Логотип и бренд:** `Iris Ring` (`docs/brand/iris-logo.svg`), именование **Iris** *(by All In Eye)*, CLI `iris scan / diff / export`, контракт `facts.json`.
+2. **Семантика 4 слоёв кода:** `Presentation`, `Application`, `Domain`, `Infrastructure` — локальный Вид архитектуры в VS Code и Service Drill-Down в AINE читаются единообразно.
+3. **Философия Facts-First / No-Verdict:** никаких оценок `health` в статус-баре и никаких красно-зелёных «светофоров»; в **Structural Metrics** сводные индексы используются исключительно как нейтральный ориентир для сравнения дельты «до/после» рефакторинга (акцент `var(--iris-accent)`, а `var(--iris-danger)` только для явных циклов и архитектурных отклонений) рядом с сырыми метриками и объяснимыми фактами + соблюдение всех 5 правил из раздела 10.

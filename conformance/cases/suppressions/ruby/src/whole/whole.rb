@@ -1,4 +1,4 @@
-# nomos-disable ALG001
+# iris-disable ALG001
 def pairs(a)
   n = 0
   a.each do |x|

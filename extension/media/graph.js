@@ -126,6 +126,10 @@
   function inspect(node) {
     if (inspectOn && node.role !== "folder") vscode.postMessage({ type: "inspect", language: node.language, role: node.role, id: node.id });
   }
+  function setSvgHidden(hidden) {
+    if (hidden) svg.setAttribute("hidden", "");
+    else svg.removeAttribute("hidden");
+  }
   function syncLegendBar() {
     if (legendBar) legendBar.hidden = legend.childNodes.length === 0;
   }
@@ -161,7 +165,7 @@
     ? (node.waypoint ? WAYPOINT_TD : node.box ? node.box.w + BOX_GAP_X * 0.55 : COL_TD)
     : (node.waypoint ? WAYPOINT : node.box ? node.box.h + BOX_GAP_Y : ROW);
   const mainOf = (node) => isTD()
-    ? (node.box ? node.box.h + BOX_GAP_Y + 55 : LAYER_TD)
+    ? (node.box ? node.box.h + BOX_GAP_Y + 26 : LAYER_TD)
     : (node.box ? node.box.w + BOX_GAP_X : COLUMN);
   const mainStep = () => (isTD() ? LAYER_TD : COLUMN);
   const crossStep = () => (isTD() ? COL_TD : ROW);
@@ -1469,7 +1473,7 @@
       displayMenu.hidden = false;
       displayMenu.open = false;
     }
-    svg.hidden = false;
+    setSvgHidden(false);
     revealedModuleId = reveal ?? null;
     revealedFile = revealFile ?? null;
     highlightFile = level === "type" ? (activeHighlightFile ?? null) : null;
@@ -1508,7 +1512,7 @@
     updateEgoUI();
     if (!graph.nodes.length) {
       info.textContent = focused ? fmt(S.noTypeLinks, title(level, focus)) : S.noData;
-      svg.hidden = true;
+      setSvgHidden(true);
       showEmptyState(focused ? fmt(S.noTypeLinks, title(level, focus)) : S.noData, !focused);
       syncLegendBar();
       return;
@@ -1780,7 +1784,7 @@
     revealedFile = revealFile ?? null;
     highlightFile = null;
     spotlight = null;
-    svg.hidden = true;
+    setSvgHidden(true);
     svg.replaceChildren();
     dsmContainer.hidden = false;
     dsmContainer.replaceChildren();
@@ -1853,12 +1857,21 @@
       }
     };
 
+    const dsmLabelCounts = new Map();
+    for (const n of dsm.nodes) dsmLabelCounts.set(n.label, (dsmLabelCounts.get(n.label) ?? 0) + 1);
+    const dsmDisplayLabel = (n) => {
+      if ((dsmLabelCounts.get(n.label) ?? 0) <= 1) return n.label;
+      const parts = String(n.id || "").split("/").filter(Boolean);
+      return parts.length >= 2 ? parts.slice(-2).join("/") : n.label;
+    };
+
     dsm.nodes.forEach((node, colIdx) => {
+      const disp = dsmDisplayLabel(node);
       const th = headRow.appendChild(document.createElement("th"));
       th.className = `dsm-col${node.cycle ? " cycle" : ""}`;
       th.title = `${colIdx + 1}. ${node.id}`;
       const inner = th.appendChild(document.createElement("div"));
-      inner.textContent = `${colIdx + 1}. ${node.label}`;
+      inner.textContent = `${colIdx + 1}. ${disp}`;
       th.addEventListener("mouseenter", () => { setCross(-1, colIdx); if (!dsmState || dsmState.selectedIdx < 0) describeDsmModule(dsm, colIdx); });
       th.addEventListener("mouseleave", () => setCross(-1, -1));
       th.addEventListener("click", () => selectDsmIndex(colIdx));
@@ -1877,7 +1890,7 @@
       idxSpan.textContent = String(rowIdx + 1);
       const dot = th.appendChild(document.createElement("span"));
       dot.className = `dsm-dot layer-${Math.min(node.layer, colors - 1)}`;
-      th.append(node.label);
+      th.append(dsmDisplayLabel(node));
       th.addEventListener("mouseenter", () => { setCross(rowIdx, -1); if (!dsmState || dsmState.selectedIdx < 0) describeDsmModule(dsm, rowIdx); });
       th.addEventListener("mouseleave", () => setCross(-1, -1));
       th.addEventListener("click", () => selectDsmIndex(rowIdx));
@@ -2237,14 +2250,13 @@
     revealedFile = revealFile ?? null;
     highlightFile = null;
     spotlight = null;
-    svg.hidden = true;
+    setSvgHidden(true);
     svg.replaceChildren();
     dsmContainer.hidden = true;
     dsmContainer.replaceChildren();
     archContainer.hidden = false;
     archContainer.replaceChildren();
     relations.replaceChildren();
-    relations.hidden = true;
     relations.hidden = true;
 
     syncToolbarNav("module", "architecture", "");
@@ -3032,7 +3044,7 @@
     revealedFile = null;
     highlightFile = activeHighlightFile ?? null;
     spotlight = null;
-    svg.hidden = true;
+    setSvgHidden(true);
     svg.replaceChildren();
     dsmContainer.hidden = true;
     dsmContainer.replaceChildren();

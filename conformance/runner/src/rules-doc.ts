@@ -50,7 +50,7 @@ function renderEnglish(groups: Map<string, Rule[]>, practices: Practice[]): stri
   lines.push(
     "## Practices",
     "",
-    "A practice is a set of rules you can choose: `practices` in `nomos.json` or the **Nomos: Choose Practices** command in VS Code (D-051). Rules outside the chosen practices do not run and are recorded in `skippedRules` as `disabled-by-config`; metrics are always reported. A rule can belong to several practices.",
+    "A practice is a set of rules you can choose: `practices` in `iris.json` or the **Iris: Choose Practices** command in VS Code (D-051). Rules outside the chosen practices do not run and are recorded in `skippedRules` as `disabled-by-config`; metrics are always reported. A rule can belong to several practices.",
     "",
     "| Id | Title | What it looks at | Rules |",
     "|---|---|---|---|",
@@ -85,7 +85,7 @@ function renderRussian(groups: Map<string, Rule[]>, practices: Practice[]): stri
   lines.push(
     "## Практики",
     "",
-    "Практика — набор правил, который можно выбрать: `practices` в `nomos.json` или команда «Nomos: Выбрать практики» (Choose Practices) в VS Code (D-051). Правила вне выбранных практик не запускаются и записываются в `skippedRules` как `disabled-by-config`; метрики выводятся всегда. Правило может входить в несколько практик.",
+    "Практика — набор правил, который можно выбрать: `practices` в `iris.json` или команда «Iris: Выбрать практики» (Choose Practices) в VS Code (D-051). Правила вне выбранных практик не запускаются и записываются в `skippedRules` как `disabled-by-config`; метрики выводятся всегда. Правило может входить в несколько практик.",
     "",
     "| Id | Название | English | Что смотрит | Правила |",
     "|---|---|---|---|---|",

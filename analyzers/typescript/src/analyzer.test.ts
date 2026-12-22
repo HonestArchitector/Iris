@@ -11,7 +11,7 @@ import { supported } from "./rules.ts";
 
 /** Writes the files into a fresh folder and analyzes it. */
 function run(files: Record<string, string>, language = "typescript", config?: Config): { facts: any; sarif: any } {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "nomos-ts-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "iris-ts-"));
   try {
     for (const [name, text] of Object.entries(files)) {
       fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
@@ -142,7 +142,7 @@ test("practices turn off the rules outside them; an explicit rule setting wins",
 });
 
 test("an unknown practice is a configuration error", () => {
-  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "nomos-ts-")), "nomos.json");
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "iris-ts-")), "iris.json");
   fs.writeFileSync(file, JSON.stringify({ schemaVersion: "1.1.0", analyzers: [], practices: ["nope"] }));
   assert.throws(() => loadConfig(file, "typescript"), ConfigError);
 });

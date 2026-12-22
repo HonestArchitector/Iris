@@ -6,10 +6,10 @@ import {
   findModuleCycles,
   MCP_PROTOCOL_VERSION,
   summarizeOverview,
-  type AtlasFacts,
+  type AineFacts,
 } from "./index.ts";
 
-function sampleAtlasFacts(): AtlasFacts {
+function sampleAineFacts(): AineFacts {
   return {
     schemaVersion: "1.0.0",
     language: "go",
@@ -46,7 +46,7 @@ function sampleAtlasFacts(): AtlasFacts {
 
 describe("mcp/graph", () => {
   it("finds module cycles via Tarjan SCC and computes transitive blast radius", () => {
-    const facts = sampleAtlasFacts();
+    const facts = sampleAineFacts();
     assert.deepEqual(findModuleCycles(facts), [["internal/billing", "internal/orders"]]);
 
     const kafkaDeps = computeModuleDependencies(facts, "internal/kafka");
@@ -73,7 +73,7 @@ describe("mcp/server", () => {
     let loads = 0;
     const server = createMcpServer(async () => {
       loads += 1;
-      return sampleAtlasFacts();
+      return sampleAineFacts();
     });
 
     const init = await server.handleRequest({ jsonrpc: "2.0", id: 1, method: "initialize" });

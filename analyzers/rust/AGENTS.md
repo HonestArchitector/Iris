@@ -14,7 +14,7 @@
 - `src/main.rs` — CLI (`manifest`, `analyze`), сборка `Facts` (`1.3.0`), код возврата 4 при `parsed: false`
 - `src/model.rs` — модели контрактов `manifest`, `facts`, `config`, `rules`
 - `src/catalog.rs` — встроенные `rules.json`/`practices.json` (`include_str!`), `SUPPORTED_RULES` (35 правил), шаблоны сообщений
-- `src/discover.rs` — обход `.rs`, чтение `Cargo.toml`, расчёт `module_id`, `lines`/`loc`, подавления `iris-disable*`/`nomos-disable*`
+- `src/discover.rs` — обход `.rs`, чтение `Cargo.toml`, расчёт `module_id`, `lines`/`loc`, подавления `iris-disable*`
 - `src/parser.rs` — разбор AST через `syn`, типы, члены, `impl`, функции, метрики, Halstead/MI, конкурентность `conc.*`
 - `src/graph.rs` — разрешение имён, зависимости, метрики Мартина, ООП (`LCOM4`, `TCC`, `WMC`, `ATFD`, `CBO`, `DIT`), циклы (Тарьян), `blastRadius`, клоны (`MNT003`), покрытие (`MNT004`), парадигмы
 - `src/rules.rs` — 35 правил (включая `CON001–CON004`), `skippedRules`, `SARIF 2.1.0`, `health`

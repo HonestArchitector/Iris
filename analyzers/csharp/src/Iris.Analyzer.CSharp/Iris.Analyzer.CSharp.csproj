@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>iris-csharp</AssemblyName>
+    <RootNamespace>Iris.Analyzer.CSharp</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="YamlDotNet" />
+    <InternalsVisibleTo Include="Iris.Analyzers.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The rules are data (spec/rules): titles, descriptions and rationale are read from here, not duplicated in code. -->
+    <EmbeddedResource Include="..\..\..\..\spec\rules\*.yaml" LogicalName="spec/rules/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\..\..\spec\practices.yaml" LogicalName="spec/practices.yaml" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Iris.Core\Iris.Core.csproj" />
+    <ProjectReference Include="..\Iris.Facts\Iris.Facts.csproj" />
+    <ProjectReference Include="..\Iris.Languages.CSharp\Iris.Languages.CSharp.csproj" />
+    <ProjectReference Include="..\Iris.Analyzers.Principles\Iris.Analyzers.Principles.csproj" />
+    <ProjectReference Include="..\Iris.Analyzers.CleanCode\Iris.Analyzers.CleanCode.csproj" />
+    <ProjectReference Include="..\Iris.Analyzers.Paradigms\Iris.Analyzers.Paradigms.csproj" />
+    <ProjectReference Include="..\Iris.Analyzers.Algorithms\Iris.Analyzers.Algorithms.csproj" />
+    <ProjectReference Include="..\Iris.Analyzers.Design\Iris.Analyzers.Design.csproj" />
+    <ProjectReference Include="..\Iris.Analyzers.Patterns\Iris.Analyzers.Patterns.csproj" />
+    <ProjectReference Include="..\Iris.Analyzers.Maintainability\Iris.Analyzers.Maintainability.csproj" />
+    <ProjectReference Include="..\Iris.Analyzers.Security\Iris.Analyzers.Security.csproj" />
+  </ItemGroup>
+</Project>

@@ -78,7 +78,7 @@ export async function excludeModuleFlow(target: { module: string; folder?: strin
   choices.push({
     pattern: target.module,
     label: `$(symbol-module) ${t("Exclude only module {0}", label)}`,
-    detail: t("Hides this module and its findings from graphs, Score, and Problems"),
+    detail: t("Hides this module and its findings from graphs, Structural Metrics, and Problems"),
   });
 
   const picked = await vscode.window.showQuickPick(choices, {

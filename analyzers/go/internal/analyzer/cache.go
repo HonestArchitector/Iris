@@ -462,9 +462,9 @@ func assembleResult(orderedFiles []cachedFile, orderedModules []cachedModule, se
 			anyEnabled = anyEnabled || enabled[paradigm]
 		}
 		if !anyEnabled {
-			skips = append(skips, skipped{rule.ID, "", "disabled-by-config", "Rule needs paradigm " + strings.Join(sortedStrings(rule.Paradigms), " or ") + ", which is off for this language; 'paradigms' in nomos.json selects them"})
+			skips = append(skips, skipped{rule.ID, "", "disabled-by-config", "Rule needs paradigm " + strings.Join(sortedStrings(rule.Paradigms), " or ") + ", which is off for this language; 'paradigms' in iris.json selects them"})
 		} else if byConfig {
-			skips = append(skips, skipped{rule.ID, "", "disabled-by-config", "Rule is off by nomos.json or by --rules"})
+			skips = append(skips, skipped{rule.ID, "", "disabled-by-config", "Rule is off by iris.json or by --rules"})
 		} else if outside {
 			skips = append(skips, skipped{rule.ID, "", "disabled-by-config", practiceMessage})
 		}

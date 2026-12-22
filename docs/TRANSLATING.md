@@ -1,12 +1,12 @@
-# Translating Nomos
+# Translating Iris
 
-Nomos speaks English and Russian. A new language is added in this repository, by a pull request, and ships with the next release of the packages; there are no separate translation packs (D-067).
+Iris speaks English and Russian. A new language is added in this repository, by a pull request, and ships with the next release of the packages; there are no separate translation packs (D-067).
 
 ## What is translated where
 
 | Text | English source | Translation |
 |---|---|---|
-| Strings of the Nomos extension (Inspector, graph, Score, AI) | calls of `t("…")` in `extension/src` | `extension/l10n/bundle.l10n.<lang>.json` |
+| Strings of the Iris extension (Inspector, graph, Score, AI) | calls of `t("…")` in `extension/src` | `extension/l10n/bundle.l10n.<lang>.json` |
 | Menus, commands, settings of the extension | `extension/package.nls.json` | `extension/package.nls.<lang>.json` |
 | Reports of the `ci` command | `ci/src` | `ci/l10n/bundle.l10n.<lang>.json` |
 | Rules, practices, texts of findings | `spec/rules/*.yaml`, `spec/practices.yaml` | for now only `l10n.ru` and `messages.<key>.ru`, see below |
@@ -30,7 +30,7 @@ Nomos speaks English and Russian. A new language is added in this repository, by
 
 ## Limits today
 
-The interface follows the language of VS Code. The core of Nomos, however, knows only English and Russian: `extension/src/core/l10n.ts` maps every other language to English, word forms `{n|…|…|…}` follow Russian rules (three forms), and rules in `spec` carry only `ru`. So the bundles and `package.nls` of a new language are picked up by VS Code at once, while texts of findings and rules stay English until the core learns the language. Making the core general — any language code, plural forms by `Intl.PluralRules`, `l10n.<lang>` in spec — is planned before the first translation is merged (`docs/ROADMAP.md`). Right-to-left languages also need the graph and Score pages checked.
+The interface follows the language of VS Code. The core of Iris, however, knows only English and Russian: `extension/src/core/l10n.ts` maps every other language to English, word forms `{n|…|…|…}` follow Russian rules (three forms), and rules in `spec` carry only `ru`. So the bundles and `package.nls` of a new language are picked up by VS Code at once, while texts of findings and rules stay English until the core learns the language. Making the core general — any language code, plural forms by `Intl.PluralRules`, `l10n.<lang>` in spec — is planned before the first translation is merged (`docs/ROADMAP.md`). Right-to-left languages also need the graph and Score pages checked.
 
 Good to know:
 

@@ -1,24 +1,31 @@
 /* Iris (by All In Eye) — VS Code Native Webview & Standalone Report Tokens
+ * Style: Swiss Telemetry + Graphite CAD with Sage accent (#3fb395 dark / #1d7a63 light).
  * Follows docs/DESIGN_SYSTEM.md Section 10 (Anti-AI-Design) & Section 11 (VS Code Native).
  */
 
 :root {
-  /* Native VS Code surfaces first, Obsidian Blueprint / Crisp Daylight fallback */
-  --iris-bg: var(--vscode-editor-background, #090d16);
-  --iris-surface: var(--vscode-sideBar-background, #0f1624);
-  --iris-surface-alt: var(--vscode-list-hoverBackground, #162033);
-  --iris-border: var(--vscode-panel-border, rgba(148, 163, 184, 0.15));
-  --iris-text: var(--vscode-foreground, #edf2ff);
-  --iris-muted: var(--vscode-descriptionForeground, #8a9ab5);
-  --iris-accent: var(--vscode-textLink-foreground, #06b6d4);
-  --iris-focus: var(--vscode-focusBorder, #3b82f6);
-  --iris-danger: var(--vscode-errorForeground, #f87171);
+  color-scheme: dark;
+
+  /* Native VS Code surfaces first, VS Code Dark Modern fallback */
+  --iris-bg: var(--vscode-editor-background, #1f1f1f);
+  --iris-surface: var(--vscode-sideBar-background, #181818);
+  --iris-surface-alt: var(--vscode-list-hoverBackground, #252526);
+  --iris-border: var(--vscode-panel-border, #2e2e2e);
+  --iris-text: var(--vscode-foreground, #d4d4d4);
+  --iris-text-strong: var(--vscode-editor-foreground, #f0f0f0);
+  --iris-muted: var(--vscode-descriptionForeground, #969696);
+
+  /* Signature Iris Sage accent (WCAG AA on Dark Modern) */
+  --iris-accent: #3fb395;
+  --iris-accent-soft: rgba(63, 179, 149, 0.14);
+  --iris-focus: var(--vscode-focusBorder, var(--iris-accent));
+  --iris-danger: var(--vscode-errorForeground, #d96b6b);
 
   /* Native VS Code interactive controls */
-  --iris-btn-bg: var(--vscode-button-background, var(--iris-accent));
+  --iris-btn-bg: var(--vscode-button-background, #1d7a63);
   --iris-btn-fg: var(--vscode-button-foreground, #ffffff);
-  --iris-btn-hover: var(--vscode-button-hoverBackground, var(--iris-focus));
-  --iris-btn-sec-bg: var(--vscode-button-secondaryBackground, var(--iris-surface-alt));
+  --iris-btn-hover: var(--vscode-button-hoverBackground, #238f74);
+  --iris-btn-sec-bg: var(--vscode-button-secondaryBackground, #2a2a2a);
   --iris-btn-sec-fg: var(--vscode-button-secondaryForeground, var(--iris-text));
   --iris-input-bg: var(--vscode-input-background, var(--iris-bg));
   --iris-input-fg: var(--vscode-input-foreground, var(--iris-text));
@@ -27,53 +34,77 @@
   --iris-dropdown-fg: var(--vscode-dropdown-foreground, var(--iris-text));
   --iris-dropdown-border: var(--vscode-dropdown-border, var(--iris-border));
   --iris-badge-bg: var(--vscode-badge-background, var(--iris-surface-alt));
-  --iris-badge-fg: var(--vscode-badge-foreground, var(--iris-text));
+  --iris-badge-fg: var(--vscode-badge-foreground, var(--iris-text-strong));
+
+  accent-color: var(--iris-accent);
 
   /* Typography */
-  --iris-font-sans: var(--vscode-font-family, "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
-  --iris-font-mono: var(--vscode-editor-font-family, "JetBrains Mono", ui-monospace, Consolas, monospace);
+  --iris-font-sans: var(--vscode-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+  --iris-font-mono: var(--vscode-editor-font-family, "Cascadia Code", ui-monospace, Consolas, monospace);
 
-  /* Strict 4-step radius scale */
-  --iris-radius-xs: 4px;
-  --iris-radius-sm: 6px;
-  --iris-radius-md: 8px;
-  --iris-radius-lg: 10px;
+  /* Strict 4-step radius scale (tighter Swiss/CAD geometry) */
+  --iris-radius-xs: 3px;
+  --iris-radius-sm: 4px;
+  --iris-radius-md: 6px;
+  --iris-radius-lg: 8px;
 
-  /* 4 Clean Architecture Layer Semantics (1:1 with All In Eye Drill-Down, DESIGN_SYSTEM.md §3.5) */
-  --iris-layer-presentation-bg: rgba(99, 102, 241, 0.14);
-  --iris-layer-presentation-stroke: #818cf8;
-  --iris-layer-presentation-title: #c7d2fe;
-  --iris-layer-application-bg: rgba(14, 165, 233, 0.14);
-  --iris-layer-application-stroke: #38bdf8;
-  --iris-layer-application-title: #bae6fd;
-  --iris-layer-domain-bg: rgba(16, 185, 129, 0.15);
-  --iris-layer-domain-stroke: #34d399;
-  --iris-layer-domain-title: #a7f3d0;
-  --iris-layer-infra-bg: rgba(245, 158, 11, 0.14);
-  --iris-layer-infra-stroke: #fbbf24;
-  --iris-layer-infra-title: #fde68a;
+  /* 4 Mineral Architecture Layer Semantics (Graphite CAD palette) */
+  --iris-layer-presentation-bg: rgba(107, 138, 253, 0.08);
+  --iris-layer-presentation-stroke: #6b8afd;
+  --iris-layer-presentation-title: #b9c9ff;
+  --iris-layer-application-bg: rgba(63, 179, 149, 0.09);
+  --iris-layer-application-stroke: #3fb395;
+  --iris-layer-application-title: #a8e6d5;
+  --iris-layer-domain-bg: rgba(212, 151, 59, 0.09);
+  --iris-layer-domain-stroke: #d4973b;
+  --iris-layer-domain-title: #f2cf94;
+  --iris-layer-infra-bg: rgba(163, 120, 214, 0.09);
+  --iris-layer-infra-stroke: #a378d6;
+  --iris-layer-infra-title: #d8c2f2;
 
-  /* Subtle blueprint dot-grid color for Webview SVG canvas */
-  --iris-dot-grid: rgba(148, 163, 184, 0.16);
+  /* Subtle CAD dot-grid color for Webview SVG canvas */
+  --iris-dot-grid: rgba(255, 255, 255, 0.065);
 }
 
 body.vscode-light {
-  --iris-dot-grid: rgba(100, 116, 139, 0.24);
-  --iris-layer-presentation-bg: rgba(99, 102, 241, 0.09);
-  --iris-layer-presentation-stroke: #6366f1;
-  --iris-layer-presentation-title: #4338ca;
-  --iris-layer-application-bg: rgba(14, 165, 233, 0.09);
-  --iris-layer-application-stroke: #0ea5e9;
-  --iris-layer-application-title: #0369a1;
-  --iris-layer-domain-bg: rgba(16, 185, 129, 0.11);
-  --iris-layer-domain-stroke: #10b981;
-  --iris-layer-domain-title: #047857;
-  --iris-layer-infra-bg: rgba(245, 158, 11, 0.09);
-  --iris-layer-infra-stroke: #f59e0b;
-  --iris-layer-infra-title: #b45309;
+  color-scheme: light;
+
+  /* VS Code Light Modern fallbacks */
+  --iris-bg: var(--vscode-editor-background, #ffffff);
+  --iris-surface: var(--vscode-sideBar-background, #f8f8f8);
+  --iris-surface-alt: var(--vscode-list-hoverBackground, #f0f0f0);
+  --iris-border: var(--vscode-panel-border, #e4e4e4);
+  --iris-text: var(--vscode-foreground, #3b3b3b);
+  --iris-text-strong: var(--vscode-editor-foreground, #171717);
+  --iris-muted: var(--vscode-descriptionForeground, #6b6b6b);
+  --iris-accent: #1d7a63;
+  --iris-accent-soft: rgba(29, 122, 99, 0.10);
+  --iris-focus: var(--vscode-focusBorder, var(--iris-accent));
+  --iris-danger: var(--vscode-errorForeground, #c43e3e);
+
+  --iris-btn-bg: var(--vscode-button-background, #1d7a63);
+  --iris-btn-fg: var(--vscode-button-foreground, #ffffff);
+  --iris-btn-hover: var(--vscode-button-hoverBackground, #16614f);
+  --iris-btn-sec-bg: var(--vscode-button-secondaryBackground, #ececec);
+  --iris-btn-sec-fg: var(--vscode-button-secondaryForeground, var(--iris-text));
+
+  --iris-dot-grid: rgba(0, 0, 0, 0.075);
+  --iris-layer-presentation-bg: rgba(59, 99, 214, 0.06);
+  --iris-layer-presentation-stroke: #3b63d6;
+  --iris-layer-presentation-title: #2846a3;
+  --iris-layer-application-bg: rgba(29, 122, 99, 0.07);
+  --iris-layer-application-stroke: #1d7a63;
+  --iris-layer-application-title: #145948;
+  --iris-layer-domain-bg: rgba(176, 114, 25, 0.07);
+  --iris-layer-domain-stroke: #b07219;
+  --iris-layer-domain-title: #82520e;
+  --iris-layer-infra-bg: rgba(123, 79, 184, 0.06);
+  --iris-layer-infra-stroke: #7b4fb8;
+  --iris-layer-infra-title: #57348a;
 }
 
 body.vscode-high-contrast {
+  color-scheme: dark;
   --iris-dot-grid: transparent;
   --iris-border: var(--vscode-contrastBorder, #6fc3df);
   --iris-surface-alt: var(--vscode-editor-background, #000000);
@@ -88,6 +119,7 @@ body.vscode-high-contrast {
 }
 
 body.vscode-high-contrast-light {
+  color-scheme: light;
   --iris-dot-grid: transparent;
   --iris-border: var(--vscode-contrastBorder, #0f4a85);
   --iris-surface-alt: var(--vscode-editor-background, #ffffff);

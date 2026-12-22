@@ -11,12 +11,12 @@ new version of the affected packages on the Visual Studio Marketplace.
 
 Supported versions: the latest published version of each package. Older versions get no fixes.
 
-## What Iris (Nomos) runs
+## What Iris runs
 
 Iris reads code and runs programs locally, so it is worth knowing which:
 
 - **The VS Code extension (`honestarchitector.iris`)** runs the native language analyzers. Without `iris.json`, they
-  come from the installed language packs (`nomos-*`); with it, the `command`, `cwd`, and `env` of each analyzer in
+  come from the installed language packs (`iris-*`); with it, the `command`, `cwd`, and `env` of each analyzer in
   `iris.json` are run as written. Runtimes (Python, Java, Ruby, .NET) are found through other extensions, settings,
   environment variables, and `PATH`.
 - **Built-in AI chat & MCP server** (integrated into the core extension, D-073): chat participants (`@iris-review`,
@@ -24,7 +24,7 @@ Iris reads code and runs programs locally, so it is worth knowing which:
   hooks disabled) and pass the analysis and selected functions only to the VS Code language model (`vscode.lm`) you
   explicitly invoke. The embedded MCP server only reads the analysis snapshot and files under the analyzed root.
 - **Built-in Structural Metrics** runs nothing; it renders the core's analysis locally.
-- **`iris-ci` / `iris-ci`** and **`iris` / `iris-cli` / `iris-cli`** run the analyzers in your CI pipeline or terminal;
+- **`iris-ci`** and **`iris` / `iris-cli`** run the analyzers in your CI pipeline or terminal;
   `iris scan --upload` sends only `facts.json` (structural metadata, no source code) to the All In Eye (AINE) URL you
   explicitly configure.
 

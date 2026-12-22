@@ -28,7 +28,7 @@ public class OrderService
         var count = 0;
         foreach (var order in orders)
         {
-            if (ids.Contains(order.Id)) count++; // nomos-disable-line ALG002
+            if (ids.Contains(order.Id)) count++; // iris-disable-line ALG002
         }
         return count;
     }

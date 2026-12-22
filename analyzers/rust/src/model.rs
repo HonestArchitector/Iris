@@ -252,7 +252,7 @@ pub struct Diagnostic {
     pub code: Option<String>,
 }
 
-// --- Configuration (nomos.json / iris.json) ---
+// --- Configuration (iris.json) ---
 
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]

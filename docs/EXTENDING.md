@@ -2,7 +2,7 @@
 
 **English** · [Русский](EXTENDING.ru.md)
 
-Adding a language to **Iris (Nomos)** does not change `extension/`, `sdk/`, `ci/`, the existing contracts, or other analyzers. All it takes is a standalone program that speaks the protocol and passes conformance.
+Adding a language to **Iris (Iris)** does not change `extension/`, `sdk/`, `ci/`, the existing contracts, or other analyzers. All it takes is a standalone program that speaks the protocol and passes conformance.
 
 An earlier version of this document described extending the .NET core through `[Analyzer]` and `ILanguageAdapter`; it is obsolete (D-020).
 
@@ -38,7 +38,7 @@ An earlier version of this document described extending the .NET core through `[
 9. **Register the analyzer** in `iris.json`. The command runs from the folder of `iris.json`, and the `--sarif` path is relative to it too, so it is better not to set `cwd`:
 
 ```json
-{ "language": "go", "command": ["go", "run", "nomos/analyzers/go/cmd/iris-go"], "exclude": ["conformance/**"] }
+{ "language": "go", "command": ["go", "run", "iris/analyzers/go/cmd/iris-go"], "exclude": ["conformance/**"] }
 ```
 
 For the analyzer to reach the published extension and work in folders without `iris.json` (D-046), declare `files` in the manifest — the patterns of the files it reads (`["**/*.go"]`) — and add its build to `extension/scripts/package.mjs`: a binary for the target platform in `bundle/<language>/` and an entry in `analyzers.json` with `files` from the manifest. The analyzer must work without `--config`.

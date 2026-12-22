@@ -1,4 +1,4 @@
-// The TypeScript and JavaScript analyzer of Nomos. It speaks the protocol of docs/ARCHITECTURE.md: facts go to stdout,
+// The TypeScript and JavaScript analyzer of Iris. It speaks the protocol of docs/ARCHITECTURE.md: facts go to stdout,
 // SARIF to the file named by --sarif, messages for people to stderr. One program serves two registry entries; the
 // language comes first: `main.js [--language javascript] manifest | analyze …` (D-055).
 import fs from "node:fs";
@@ -15,7 +15,7 @@ const badInput = 3;
 const partial = 4;
 
 function usage(message: string): number {
-  process.stderr.write(`${message}\nUsage: ${analyzerName} [--language typescript|javascript] manifest | analyze --root <path> [--sarif <file>] [--config <nomos.json>] [--rules <ids>] [--cache <dir>] [--changed <list>]\n`);
+  process.stderr.write(`${message}\nUsage: ${analyzerName} [--language typescript|javascript] manifest | analyze --root <path> [--sarif <file>] [--config <iris.json>] [--rules <ids>] [--cache <dir>] [--changed <list>]\n`);
   return usageError;
 }
 

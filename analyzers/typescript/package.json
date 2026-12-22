@@ -1,9 +1,9 @@
 {
-  "name": "nomos-typescript",
+  "name": "iris-typescript",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Nomos analyzer for TypeScript and JavaScript on the TypeScript Compiler API (D-055).",
+  "description": "Iris analyzer for TypeScript and JavaScript on the TypeScript Compiler API (D-055).",
   "engines": {
     "node": ">=22.18"
   },

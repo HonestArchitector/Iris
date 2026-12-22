@@ -16,7 +16,7 @@
 | `results[].message.text` | Короткое утверждение о коде, на английском |
 | `results[].message.id`, `message.arguments` | С 1.1.0: ключ шаблона правила и аргументы-строки; `text` — этот шаблон с аргументами на местах (`spec/l10n.md`). Обязательны, если у правила есть `messageStrings` |
 | `results[].locations[0].physicalLocation` | `artifactLocation.uri` — путь относительно `--root` с прямыми слэшами, `region.startLine` и далее по возможности |
-| `results[].partialFingerprints["nomos/v1"]` | Хэш, не зависящий от номера строки: ruleId + id сущности + нормализованное сообщение |
+| `results[].partialFingerprints["iris/v1"]` | Хэш, не зависящий от номера строки: ruleId + id сущности + нормализованное сообщение |
 | `results[].properties.confidence` | `low`, `medium` или `high`. Обязательно: любая находка — эвристика |
 | `results[].properties.explanation` | Непустое объяснение, почему это может быть проблемой и чем оно ограничено. Результат без объяснения недопустим |
 | `results[].properties.explanationMessage` | С 1.1.0: `{ "id", "arguments" }` шаблона, из которого получено объяснение. Обязательно, если у правила есть `messageStrings` |

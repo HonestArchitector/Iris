@@ -103,14 +103,14 @@ export function validateRepository(): string[] {
         }
       }
       for (const language of spec.config ? (spec.languages as string[]) : []) {
-        const config = path.join(dir, language, "nomos.json");
+        const config = path.join(dir, language, "iris.json");
         if (!fs.existsSync(config)) {
-          errors.push(`cases/${id}/${language}: config is true but nomos.json is missing`);
+          errors.push(`cases/${id}/${language}: config is true but iris.json is missing`);
           continue;
         }
-        const validateConfig = validators.get("nomos")!;
+        const validateConfig = validators.get("iris")!;
         if (!validateConfig(readJson(config))) {
-          for (const message of formatErrors(validateConfig)) errors.push(`cases/${id}/${language}/nomos.json: ${message}`);
+          for (const message of formatErrors(validateConfig)) errors.push(`cases/${id}/${language}/iris.json: ${message}`);
         }
       }
       for (const parity of (spec.parity ?? []) as { metric: string; entities: Record<string, string> }[]) {
@@ -122,11 +122,9 @@ export function validateRepository(): string[] {
   }
 
   // 4. The workspace file of this repository and the generated rule catalog.
-  const workspace = fs.existsSync(path.join(repoRoot, "iris.json"))
-    ? path.join(repoRoot, "iris.json")
-    : path.join(repoRoot, "nomos.json");
+  const workspace = path.join(repoRoot, "iris.json");
   const workspaceName = path.basename(workspace);
-  const validateWorkspace = validators.get("nomos")!;
+  const validateWorkspace = validators.get("iris")!;
   if (!validateWorkspace(readJson(workspace))) {
     for (const message of formatErrors(validateWorkspace)) errors.push(`${workspaceName}: ${message}`);
   }

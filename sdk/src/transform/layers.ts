@@ -1,6 +1,6 @@
 import { globToRegExp } from "../adapters/nativeAdapter.ts";
 import type { LayerRules } from "../domain/config.ts";
-import type { NomosModuleFact } from "../domain/nomosFacts.ts";
+import type { IrisModuleFact } from "../domain/irisFacts.ts";
 
 export type StandardLayer = "api" | "application" | "domain" | "infrastructure";
 
@@ -74,7 +74,7 @@ function matchExplicitRule(moduleId: string, folder: string, rules: LayerRules):
  * Returns `undefined` when no strong signal exists (facts without forced guesses).
  */
 export function classifyModuleLayer(
-  mod: NomosModuleFact,
+  mod: IrisModuleFact,
   layerRules: LayerRules = {},
 ): string | undefined {
   const folder = commonFolder(mod.files);

@@ -7,7 +7,7 @@ import path from "node:path";
 const [command, ...args] = process.argv.slice(2);
 if (command === "manifest") {
   console.log(JSON.stringify({
-    name: "nomos-echo", language: "csharp", version: "0.0.0", schemaVersion: "1.0.0", paradigms: [],
+    name: "iris-echo", language: "csharp", version: "0.0.0", schemaVersion: "1.0.0", paradigms: [],
     capabilities: { semantic: false, supportedRules: [], sarif: false }, rules: [],
   }));
 } else if (command === "analyze") {

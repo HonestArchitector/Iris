@@ -1,4 +1,4 @@
-// nomos-disable ALG001
+// iris-disable ALG001
 namespace Sup.Whole;
 
 public class Quiet

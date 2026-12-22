@@ -1,8 +1,8 @@
-# Архитектура Iris (Nomos)
+# Архитектура Iris
 
 [English](ARCHITECTURE.md) · **Русский**
 
-**Iris** *(ранее Nomos, часть экосистемы [All In Eye / AINE](https://github.com/HonestArchitector/All-In-Eye); мягкий ребрендинг D-079)* состоит из независимых **анализаторов** (по одному на язык), общих **контрактов**, платформонезависимого **CLI/SDK** (`sdk/`), headless **CI-раннера** (`ci/`) и **расширения VS Code** (`extension/`), которое только отображает результат. Единого ядра, разбирающего все языки, нет (D-020).
+**Iris** *(часть экосистемы [All In Eye / AINE](https://github.com/HonestArchitector/All-In-Eye); D-081)* состоит из независимых **анализаторов** (по одному на язык), общих **контрактов**, платформонезависимого **CLI/SDK** (`sdk/`), headless **CI-раннера** (`ci/`) и **расширения VS Code** (`extension/`), которое только отображает результат. Единого ядра, разбирающего все языки, нет (D-020).
 
 Платформа даёт статистику и наблюдения для последующего анализа разработчиком. Порогов приёмки, оценок «пройдено/не пройдено» и вердиктов нет (D-021); находки — эвристики с уровнем уверенности и объяснением.
 
@@ -14,9 +14,9 @@ flowchart LR
   spec["<b>spec/</b><br/>правила, формулы, парадигмы"] -. данные .-> analyzers
   contracts["<b>contracts/</b><br/>JSON Schema, профиль SARIF"] -. форма вывода .-> analyzers
   conformance["<b>conformance/</b><br/>эталонные случаи"] -. проверяет .-> analyzers
-  analyzers["<b>analyzers/&lt;язык&gt;</b><br/>C# · Go · TypeScript и JavaScript<br/>Python · Java · Kotlin · Ruby"]
+  analyzers["<b>analyzers/&lt;язык&gt;</b><br/>C# · Go · TypeScript и JavaScript<br/>Python · Java · Kotlin · Ruby · Rust"]
   analyzers -- "facts + SARIF" --> extension["<b>extension/</b><br/>ядро VS Code: Инспектор, Вид архитектуры,<br/>граф/DSM/UML, Structural Metrics, ИИ и MCP"]
-  analyzers -- "facts + SARIF" --> ci["<b>ci/</b><br/>iris-ci / iris-ci: отчёты и дельты PR"]
+  analyzers -- "facts + SARIF" --> ci["<b>ci/</b><br/>iris-ci: отчёты и дельты PR"]
   analyzers -- "facts" --> sdk["<b>sdk/</b><br/>iris / iris-cli (Zero-SDK)<br/>facts.json 1.0.0 → All In Eye (AINE)"]
 
   classDef law fill:#2d6a4f22,stroke:#2d6a4f
@@ -35,13 +35,14 @@ flowchart LR
 
 | Язык | Папка | Разбор | Запуск | Решение |
 |---|---|---|---|---|
-| C# | `analyzers/csharp` | Roslyn | `src/Nomos.Analyzer.CSharp` (`iris-csharp`) на .NET 10 | D-031 |
+| C# | `analyzers/csharp` | Roslyn | `src/Iris.Analyzer.CSharp` (`iris-csharp`) на .NET 10 | D-031 |
 | Go | `analyzers/go` | `go/parser`, `go/types` | `cmd/iris-go`, бинарник под платформу | D-038 |
 | TypeScript, JavaScript | `analyzers/typescript` | TypeScript Compiler API | `src/main.ts` на Node самого VS Code; язык — `--language javascript` | D-055 |
 | Python | `analyzers/python` | `ast`, `tokenize` | `main.py` интерпретатором пользователя, `python -I`, 3.10+ | D-057 |
 | Java | `analyzers/java` | javac Tree API (`jdk.compiler`) | `run.mjs` на JDK 17+ пользователя | D-058 |
 | Kotlin | `analyzers/kotlin` | PSI из `kotlin-compiler-embeddable` | `run.mjs` на Java 17+; компилятор закреплён в `deps.json`, загрузка — `run.mjs --fetch` | D-059 |
 | Ruby | `analyzers/ruby` | Prism из стандартной библиотеки | `main.rb` интерпретатором пользователя, Ruby 3.3+ | D-061 |
+| Rust | `analyzers/rust` | `syn` v2 | `iris-rust`, нативный бинарник под платформу | D-080 |
 
 Зависимостей вне стандартных средств языка нет, кроме компилятора `typescript` и компилятора Kotlin.
 
@@ -56,7 +57,7 @@ flowchart LR
 | Результаты проверок | SARIF 2.1.0 + `sarif-profile.md` | анализатор, `analyze --sarif` | расширение (Diagnostics, дерево), CI, GitHub Code Scanning |
 | Правило | `rule.schema.json` | авторы правил | harness, генератор документации |
 | Практика | `practice.schema.json` (`spec/practices.yaml`) | авторы правил | анализаторы, расширение (через `npm run spec-json`), harness |
-| Рабочая область | `nomos.schema.json` | пользователь; расширение пишет `practices` по команде и свой файл без `iris.json` | анализаторы, расширение, CI-запуск |
+| Рабочая область | `iris.schema.json` | пользователь; расширение пишет `practices` по команде и свой файл без `iris.json` | анализаторы, расширение, CI-запуск |
 | Случай conformance | `conformance-case.schema.json` | авторы случаев | harness |
 
 Правила изменения:
@@ -92,7 +93,7 @@ Facts — измерения и наблюдения, без вердиктов:
 
 `--cache <папка>` и `--changed <список>` (формат списка тот же, что у `--files`) — опциональный инкрементальный режим (контракт `manifest 1.3.0`, `capabilities.incremental = true`, D-071). Клиент передаёт их только анализаторам, объявившим `incremental: true`; остальные автоматически запускаются полностью. Анализатор с кэшем переразбирает только изменённые и затронутые модули, но всегда возвращает полные `facts` и `SARIF`, побайтово равные чистому запуску, и сам откатывается к полному разбору при смене конфигурации или повреждении кэша.
 
-Дополнительные опции, общие для всех: `--config <iris.json>` (файл рабочей области, `contracts/nomos.schema.json`), `--rules <список id через запятую>`. Поведение при отсутствии опций определяется manifest и значениями по умолчанию из `spec/rules`. Без `--config` анализатор обязан работать: так его запускает расширение в папке без `iris.json`.
+Дополнительные опции, общие для всех: `--config <iris.json>` (файл рабочей области, `contracts/iris.schema.json`), `--rules <список id через запятую>`. Поведение при отсутствии опций определяется manifest и значениями по умолчанию из `spec/rules`. Без `--config` анализатор обязан работать: так его запускает расширение в папке без `iris.json`.
 
 Вывод детерминирован: в нём нет времени, абсолютных путей, случайных идентификаторов; массивы упорядочены по Ordinal. Два запуска на одних данных побайтово равны.
 
@@ -110,13 +111,13 @@ Facts — измерения и наблюдения, без вердиктов:
 
 ## Как расширение находит анализаторы
 
-`iris.json` в корне рабочей области (`contracts/nomos.schema.json`):
+`iris.json` в корне рабочей области (`contracts/iris.schema.json`):
 
 ```json
 {
   "schemaVersion": "1.0.0",
   "analyzers": [
-    { "language": "csharp", "command": ["dotnet", "run", "--project", "analyzers/csharp/src/Nomos.Analyzer.CSharp", "-v", "q", "--"] }
+    { "language": "csharp", "command": ["dotnet", "run", "--project", "analyzers/csharp/src/Iris.Analyzer.CSharp", "-v", "q", "--"] }
   ]
 }
 ```
@@ -163,16 +164,16 @@ Facts — измерения и наблюдения, без вердиктов:
 
 Вне VS Code те же нативные анализаторы запускаются через две точки входа:
 
-1. **`ci/` (`iris-ci` / `iris-ci` и `action.yml`, D-074; см. [ci/README.ru.md](../ci/README.ru.md))** — работает с `iris.json` или без него, пишет `<язык>.facts.json`, `<язык>.sarif`, `report.md`, `report.html` и комментарии PR-дельты в `.iris/`. Как и расширение, он не знает языков: только контракты.
+1. **`ci/` (`iris-ci` и `action.yml`, D-074; см. [ci/README.ru.md](../ci/README.ru.md))** — работает с `iris.json` или без него, пишет `<язык>.facts.json`, `<язык>.sarif`, `report.md`, `report.html` и комментарии PR-дельты в `.iris/`. Как и расширение, он не знает языков: только контракты.
 
 ```powershell
-node ci/src/cli.ts --workspace iris.json --out .nomos --write-baseline baseline.json   # снимок
-node ci/src/cli.ts --workspace iris.json --out .nomos --baseline baseline.json         # сравнение
+node ci/src/cli.ts --workspace iris.json --out .iris --write-baseline baseline.json   # снимок
+node ci/src/cli.ts --workspace iris.json --out .iris --baseline baseline.json         # сравнение
 ```
 
-Сравнение идёт по `partialFingerprints["nomos/v1"]`, результат — `diff.json` и раздел отчёта: новые, исчезнувшие, неизменные. Код возврата: 0 — отчёты полные, в том числе при частичном результате анализатора; 1 — анализатор не завершился, отчёт это показывает; 2 — ошибка использования; 3 — нет файла рабочей области. Число находок и появление новых находок на код не влияют (D-021).
+Сравнение идёт по `partialFingerprints["iris/v1"]`, результат — `diff.json` и раздел отчёта: новые, исчезнувшие, неизменные. Код возврата: 0 — отчёты полные, в том числе при частичном результате анализатора; 1 — анализатор не завершился, отчёт это показывает; 2 — ошибка использования; 3 — нет файла рабочей области. Число находок и появление новых находок на код не влияют (D-021).
 
-2. **`sdk/` (`iris` / `iris-cli` / `iris-cli` и опциональный `@aine/iris-sdk`, D-078; см. [sdk/README.ru.md](../sdk/README.ru.md))** — Zero-SDK standalone CLI и опциональная TypeScript-библиотека: экспортирует строго фактический `facts.json` (`nomos-facts.schema.json`, `schemaVersion: "1.0.0"`, без Score) с модулями, слоями, связями, типами и `resourceBindings`, а также публикует снапшоты в **All In Eye (AINE)** (`POST /api/services/{serviceId}/snapshot`, конфиг `iris.aine.json` / `iris.aine.json` или переменные `AINE_URL` / `AINE_TOKEN`).
+2. **`sdk/` (`iris` / `iris-cli` и опциональный `@aine/iris-sdk`, D-078; см. [sdk/README.ru.md](../sdk/README.ru.md))** — Zero-SDK standalone CLI и опциональная TypeScript-библиотека: экспортирует строго фактический `facts.json` (`iris-facts.schema.json`, `schemaVersion: "1.0.0"`, без Score) с модулями, слоями, связями, типами и `resourceBindings`, а также публикует снапшоты в **All In Eye (AINE)** (`POST /api/services/{serviceId}/snapshot`, конфиг `iris.aine.json` или переменные `AINE_URL` / `AINE_TOKEN`).
 
 ## Расширение VS Code
 
@@ -204,5 +205,5 @@ node ci/src/cli.ts --workspace iris.json --out .nomos --baseline baseline.json  
 | `Reporting` | удалён: json заменили facts, SARIF — `SarifProfileWriter`, md/html — `ci/` (D-039) |
 | `Graph` | расчёт метрик на уровне facts (Ca, Ce, Тарьян, blast radius) |
 | `Languages.TreeSitter` | удалён: общего мультиязычного разбора нет (D-017 отменён D-020) |
-| `Cli` | удалён; его заменил `Nomos.Analyzer.CSharp` |
+| `Cli` | удалён; его заменил `Iris.Analyzer.CSharp` |
 

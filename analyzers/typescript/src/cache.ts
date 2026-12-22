@@ -1,4 +1,4 @@
-// Incremental file/module cache for nomos-typescript (Stage 23.3, D-071).
+// Incremental file/module cache for iris-typescript (Stage 23.3, D-071).
 // Guarantees byte-identical facts and SARIF compared to a clean run, with transparent fallback on any doubt.
 import { createHash } from "node:crypto";
 import fs from "node:fs";

@@ -1,4 +1,4 @@
-"""Byte-identical incremental cache verification for nomos-python (Stage 23.3, D-071)."""
+"""Byte-identical incremental cache verification for iris-python (Stage 23.3, D-071)."""
 import os
 import re
 import shutil
@@ -8,10 +8,10 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from nomos_python.cache import analyze_with_cache, parse_changed_list  # noqa: E402
-from nomos_python.config import Config  # noqa: E402
-from nomos_python.facts import analyze, manifest  # noqa: E402
-from nomos_python.project import Project  # noqa: E402
+from iris_python.cache import analyze_with_cache, parse_changed_list  # noqa: E402
+from iris_python.config import Config  # noqa: E402
+from iris_python.facts import analyze, manifest  # noqa: E402
+from iris_python.project import Project  # noqa: E402
 
 
 def _write_files(root: str, files: dict) -> None:
@@ -23,7 +23,7 @@ def _write_files(root: str, files: dict) -> None:
 
 
 def _clean_run(root: str, config=None, selected=None) -> tuple:
-    fd, sarif = tempfile.mkstemp(prefix="nomos-py-clean-", suffix=".sarif")
+    fd, sarif = tempfile.mkstemp(prefix="iris-py-clean-", suffix=".sarif")
     os.close(fd)
     try:
         cfg = config or Config({})
@@ -40,7 +40,7 @@ def _clean_run(root: str, config=None, selected=None) -> tuple:
 
 
 def _cached_run(root: str, cache_dir: str, changed=(), config=None, selected=None) -> tuple:
-    fd, sarif = tempfile.mkstemp(prefix="nomos-py-cached-", suffix=".sarif")
+    fd, sarif = tempfile.mkstemp(prefix="iris-py-cached-", suffix=".sarif")
     os.close(fd)
     try:
         cfg = config or Config({})
@@ -69,7 +69,7 @@ class IncrementalCacheTest(unittest.TestCase):
         self.assertIs(m["capabilities"]["incremental"], True)
 
     def test_parse_changed_list_supports_inline_and_at_file(self) -> None:
-        tmp = tempfile.mkdtemp(prefix="nomos-py-list-")
+        tmp = tempfile.mkdtemp(prefix="iris-py-list-")
         try:
             self.assertEqual(sorted(parse_changed_list("a.py, ./pkg\\b.py ")), ["a.py", "pkg/b.py"])
             list_file = os.path.join(tmp, "changed.txt")
@@ -80,7 +80,7 @@ class IncrementalCacheTest(unittest.TestCase):
             shutil.rmtree(tmp, ignore_errors=True)
 
     def test_incremental_matches_clean_across_edits_dependencies_protocols_clones_and_fallbacks(self) -> None:
-        tmp = tempfile.mkdtemp(prefix="nomos-py-inc-")
+        tmp = tempfile.mkdtemp(prefix="iris-py-inc-")
         root = os.path.join(tmp, "proj")
         cache_dir = os.path.join(tmp, "cache")
         try:

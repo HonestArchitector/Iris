@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { NomosFacts } from "../domain/nomosFacts.ts";
+import type { IrisFacts } from "../domain/irisFacts.ts";
 import type {
   AdapterFailure,
   AdapterOptions,
@@ -61,10 +61,10 @@ export function loadKnownPacks(): KnownPack[] {
 export function defaultCacheDir(): string {
   if (process.platform === "win32") {
     const base = process.env.LOCALAPPDATA ?? path.join(os.homedir(), "AppData", "Local");
-    return path.join(base, "nomos", "packs");
+    return path.join(base, "iris", "packs");
   }
   const base = process.env.XDG_CACHE_HOME ?? path.join(os.homedir(), ".cache");
-  return path.join(base, "nomos", "packs");
+  return path.join(base, "iris", "packs");
 }
 
 export function currentTarget(platform: string = process.platform, arch: string = process.arch): string {
@@ -318,11 +318,11 @@ function readWorkspaceAnalyzers(configPath: string): BundledAnalyzer[] {
 }
 
 /**
- * Runs Nomos native language analyzers (Go, C#, TS/JS, Python, Java, Kotlin, Ruby)
+ * Runs Iris native language analyzers (Go, C#, TS/JS, Python, Java, Kotlin, Ruby)
  * in headless facts-only mode (no SARIF, no Score).
  */
-export class NativeNomosAdapter implements LanguageAdapter {
-  readonly name = "nomos-native";
+export class NativeIrisAdapter implements LanguageAdapter {
+  readonly name = "iris-native";
 
   async analyze(options: AdapterOptions): Promise<AdapterResult> {
     const resolvedRoot = path.resolve(options.root);
@@ -368,7 +368,7 @@ export class NativeNomosAdapter implements LanguageAdapter {
       }
 
       try {
-        const facts = JSON.parse(result.stdout) as NomosFacts;
+        const facts = JSON.parse(result.stdout) as IrisFacts;
         runs.push({ language: entry.language, facts, partial: result.status === 4 });
       } catch (err) {
         failures.push({

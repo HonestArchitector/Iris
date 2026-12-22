@@ -1,9 +1,9 @@
 {
-  "name": "nomos-conformance-runner",
+  "name": "iris-conformance-runner",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Conformance harness for Nomos analyzers (ROADMAP stage 1).",
+  "description": "Conformance harness for Iris analyzers (ROADMAP stage 1).",
   "engines": {
     "node": ">=22.18"
   },
@@ -11,10 +11,10 @@
     "validate": "node src/cli.ts validate",
     "run": "node src/cli.ts run",
     "test": "node --test \"src/**/*.test.ts\"",
-    "csharp": "node src/cli.ts run --analyzer \"csharp=dotnet analyzers/csharp/src/Nomos.Analyzer.CSharp/bin/Debug/net10.0/nomos-csharp.dll\"",
-    "go": "go build -C ../../analyzers/go -o bin/nomos-go.exe ./cmd/nomos-go && node src/cli.ts run --analyzer \"go=analyzers/go/bin/nomos-go.exe\"",
+    "csharp": "node src/cli.ts run --analyzer \"csharp=dotnet analyzers/csharp/src/Iris.Analyzer.CSharp/bin/Debug/net10.0/iris-csharp.dll\"",
+    "go": "go build -C ../../analyzers/go -o bin/iris-go.exe ./cmd/iris-go && node src/cli.ts run --analyzer \"go=analyzers/go/bin/iris-go.exe\"",
     "typescript": "node src/cli.ts run --analyzer \"typescript=node analyzers/typescript/src/main.ts\" --analyzer \"javascript=node analyzers/typescript/src/main.ts --language javascript\"",
-    "all": "dotnet build ../../analyzers/csharp/Nomos.slnx -v q && go build -C ../../analyzers/go -o bin/nomos-go.exe ./cmd/nomos-go && cargo build --manifest-path ../../analyzers/rust/Cargo.toml --release && node src/cli.ts run --analyzer \"csharp=dotnet analyzers/csharp/src/Nomos.Analyzer.CSharp/bin/Debug/net10.0/nomos-csharp.dll\" --analyzer \"go=analyzers/go/bin/nomos-go.exe\" --analyzer \"typescript=node analyzers/typescript/src/main.ts\" --analyzer \"javascript=node analyzers/typescript/src/main.ts --language javascript\" --analyzer \"python=node analyzers/python/run.mjs\" --analyzer \"java=node analyzers/java/run.mjs\" --analyzer \"kotlin=node analyzers/kotlin/run.mjs\" --analyzer \"ruby=node analyzers/ruby/run.mjs\" --analyzer \"rust=node analyzers/rust/run.mjs\"",
+    "all": "dotnet build ../../analyzers/csharp/Iris.slnx -v q && go build -C ../../analyzers/go -o bin/iris-go.exe ./cmd/iris-go && cargo build --manifest-path ../../analyzers/rust/Cargo.toml --release && node src/cli.ts run --analyzer \"csharp=dotnet analyzers/csharp/src/Iris.Analyzer.CSharp/bin/Debug/net10.0/iris-csharp.dll\" --analyzer \"go=analyzers/go/bin/iris-go.exe\" --analyzer \"typescript=node analyzers/typescript/src/main.ts\" --analyzer \"javascript=node analyzers/typescript/src/main.ts --language javascript\" --analyzer \"python=node analyzers/python/run.mjs\" --analyzer \"java=node analyzers/java/run.mjs\" --analyzer \"kotlin=node analyzers/kotlin/run.mjs\" --analyzer \"ruby=node analyzers/ruby/run.mjs\" --analyzer \"rust=node analyzers/rust/run.mjs\"",
     "go-rules": "node src/write-go-rules.ts",
     "spec-json": "node src/write-go-rules.ts",
     "fetch-sarif-schema": "node src/fetch-sarif-schema.ts",

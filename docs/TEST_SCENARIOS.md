@@ -1,7 +1,7 @@
 # Iris (All In Eye) — Сценарий испытаний и приёмки (QA & Acceptance Test Scenarios)
 
-Этот документ содержит воспроизводимые сценарии приёмочных испытаний для всех компонентов **Iris** *(ранее Nomos)*:
-- VS Code-расширения (`extension/` — `Iris (All In Eye)` + 7 языковых пакетов на 8 языков)
+Этот документ содержит воспроизводимые сценарии приёмочных испытаний для всех компонентов **Iris** *(ранее Iris)*:
+- VS Code-расширения (`extension/` — `Iris (All In Eye)` + 8 языковых пакетов на 9 языков)
 - Встроенного MCP-сервера и чат-участников (`@iris-review`, `@iris-perf`, `@iris-arch`)
 - Платформонезависимого Zero-SDK CLI и опционального SDK (`sdk/` — `iris`, `iris-cli`, `iris-cli`, `@aine/iris-sdk`)
 - Сквозной интеграции `Iris CLI ↔ All In Eye (AINE)`
@@ -82,7 +82,7 @@ npm.cmd test
 - **Предусловие:** Проект содержит `.gitignore`, `node_modules/` (или `vendor/`, `packages/`, `bin/`, `obj/`) и минифицированный файл `assets/bundle.min.js` (одна длинная строка).
 - **Шаги:**
   1. Запустить анализ рабочей области.
-  2. Вызвать команду `Nomos: Управление исключениями` (`iris.manageExcludes`).
+  2. Вызвать команду `Iris: Управление исключениями` (`iris.manageExcludes`).
   3. Добавить/снять пользовательское исключение и перезапустить анализ.
 - **Ожидаемый результат:**
   - Сторонние пакеты и минифицированные ассеты не попадают в список проблем и не засоряют граф.
@@ -91,10 +91,10 @@ npm.cmd test
 ### TS-05. Встроенный MCP-сервер и ИИ-интеграция
 - **Предусловие:** Выполнен анализ проекта в VS Code (или прогнан `iris-ci` с созданием папки `.iris`).
 - **Шаги:**
-  1. Проверить в Палитре команд VS Code → `MCP: List Servers`, что сервер `nomos.mcp` зарегистрирован.
+  1. Проверить в Палитре команд VS Code → `MCP: List Servers`, что сервер `iris.mcp` зарегистрирован.
   2. Запустить внешний MCP-сервер вручную через stdio:
      ```powershell
-     node extension/out/mcp/server.js --snapshot .nomos --root . --locale ru
+     node extension/out/mcp/server.js --snapshot .iris --root . --locale ru
      ```
      и отправить JSON-RPC запрос `tools/list`.
   3. Проверить настройку `iris.ai.uiButtons` (автоскрытие кнопок «Контекст для ИИ» / «В чат», если ИИ-провайдер не подключён).
@@ -106,7 +106,7 @@ npm.cmd test
 
 ## 3. Сценарии испытаний `iris-cli` и `@aine/iris-sdk` (`sdk/`)
 
-### TS-06. Zero-SDK сканирование (`scan`) и валидация `nomos-facts.schema.json` (`1.0.0`)
+### TS-06. Zero-SDK сканирование (`scan`) и валидация `iris-facts.schema.json` (`1.0.0`)
 - **Предусловие:** Собран пакет `sdk/` (`npm run build`), локально доступны анализаторы (`extension/bundle` или `--analyzers-dir` / `--download-packs`).
 - **Шаги:**
   1. Выполнить сканирование на Go-проекте:
@@ -181,7 +181,7 @@ npm.cmd test
 ### TS-10. Запуск `iris-ci` без `iris.json` и генерация PR-дельты
 - **Предусловие:** Собрана папка `ci/` (`npm run build`).
 - **Шаги:**
-  1. Запустить `node ci/dist/cli.js --root analyzers/go --analyzers-dir extension/bundle --out .nomos-test --write-baseline base.json --locale ru`.
+  1. Запустить `node ci/dist/cli.js --root analyzers/go --analyzers-dir extension/bundle --out .iris-test --write-baseline base.json --locale ru`.
   2. Повторно запустить с `--baseline base.json --pr-comment pr.md`.
 - **Ожидаемый результат:**
   - Созданы `report.md`, `report.html`, `pr-comment.md`, `summary.json`, `diff.json`, `base.json`.
@@ -206,7 +206,7 @@ npm.cmd test
 ## 7. Чек-лист приёмки релиза (`Go / No-Go`)
 
 Перед публикацией новой версии (`extension/`, `sdk/`, `ci/`):
-- [ ] `conformance/runner`: `npm run all` проходит на всех 8 языках.
+- [ ] `conformance/runner`: `npm run all` проходит на всех 9 языках.
 - [ ] `extension/`: `npm test`, `npm run check-boundary`, `npm run check-l10n` — без ошибок.
 - [ ] `sdk/`: `npm run typecheck`, `npm run build`, `npm test` — без ошибок.
 - [ ] `ci/`: `npm run typecheck`, `npm run build`, `npm test` — без ошибок.

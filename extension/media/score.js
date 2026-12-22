@@ -123,8 +123,8 @@
   }
   /** Neutral structural metric color (no traffic-light red/green verdict). */
   function scoreColor(value) {
-    if (value === null || value === undefined) return token("--iris-muted") || "#8a9ab5";
-    return token("--iris-accent") || "#06b6d4";
+    if (value === null || value === undefined) return token("--iris-muted") || "#969696";
+    return token("--iris-accent") || "#3fb395";
   }
   const classColor = { core: "--series-2", shared: "--series-1", control: "--series-3", periphery: "--iris-muted" };
 
@@ -163,12 +163,21 @@
     for (let v = 0; v <= max + 1e-9; v += step) ticks.push(Number(v.toFixed(10)));
     return ticks;
   }
-  /** Square-root scale for counts with long tails: zero stays at the origin. */
+  /** Square-root scale for counts with long tails: zero stays at the origin, dense ticks are thinned by pixel gap. */
   function sqrtScale(max, length) {
     const top = Math.max(1, max);
     const f = (v) => (Math.sqrt(Math.max(0, v)) / Math.sqrt(top)) * length;
-    const ticks = [0, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000].filter((v) => v <= top);
-    return { f, ticks: ticks.length > 6 ? ticks.filter((_, i) => i % 2 === 0 || i === ticks.length - 1) : ticks, max: top };
+    const raw = [0, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000].filter((v) => v <= top);
+    const ticks = [];
+    let lastPos = -Infinity;
+    for (const v of raw) {
+      const pos = f(v);
+      if (pos - lastPos >= 22) {
+        ticks.push(v);
+        lastPos = pos;
+      }
+    }
+    return { f, ticks, max: top };
   }
   function axes(g, xs, ys, xFormat, yFormat) {
     for (const v of ys.ticks) {
@@ -476,15 +485,14 @@
       const kindLabel = S.arch.kinds?.[v.kind] ?? v.kind;
       const route = el("span", { class: "loc-label" }, li, `${v.fromName} → ${v.toName}`);
       if (v.file) {
-        route.title = `${v.file}:${v.line}\n${S.tips.openCode}`;
+        li.title = `${v.file}:${v.line}\n${S.tips.openCode}`;
         const openV = () => openCode(v.file, v.line);
-        route.addEventListener("click", openV);
-        makeKeyboardClickable(route, openV);
+        li.addEventListener("click", openV);
+        makeKeyboardClickable(li, openV);
       }
       el("span", { class: "loc-meta" }, li, `${kindLabel} (${roleLabel(v.fromRole)} → ${roleLabel(v.toRole)}, ${v.count})`);
       if (v.file) {
-        const f = el("span", { class: "loc-file" }, li, shortPath(v.file, v.line));
-        f.addEventListener("click", () => openCode(v.file, v.line));
+        el("span", { class: "loc-file" }, li, shortPath(v.file, v.line));
       }
       const g = el("button", { class: "action-link", type: "button", title: S.tips.revealInGraph }, li, S.onGraph);
       g.addEventListener("click", (ev) => { ev.stopPropagation(); revealInGraph(v.from); });
@@ -655,7 +663,19 @@
     const tiles = el("div", { class: "tiles" }, app);
     tile(tiles, S.scores.overall.name, data.overall, S.scores.overall.about, null, data.delta?.overall);
     for (const s of data.scores) tile(tiles, S.scores[s.key].name, s.value, S.scores[s.key].about, null, data.delta?.scores?.[s.key]);
-    tile(tiles, S.scores.scalability.name, data.scalability.value, S.scores.scalability.about, scalabilityParts(data.scalability, data.units), data.delta?.scalability);
+    tile(tiles, S.scores.scalability.name, data.scalability.value, S.scores.scalability.about, null, data.delta?.scalability);
+    const scaleParts = scalabilityParts(data.scalability, data.units);
+    if (scaleParts.length) {
+      const strip = el("div", { class: "scalability-strip" }, app);
+      for (const p of scaleParts) {
+        const part = el("div", { class: "part" }, strip);
+        const row = el("div", { class: "row" }, part);
+        el("span", {}, row, p.name);
+        el("span", {}, row, show(p.value));
+        meter(part, p.value);
+        if (p.detail) el("div", { class: "detail" }, part, p.detail);
+      }
+    }
     const tabsBar = el("div", { class: "tabs", role: "tablist" }, app);
     const grid = el("div", { class: "grid" }, app);
     const renderTab = () => {

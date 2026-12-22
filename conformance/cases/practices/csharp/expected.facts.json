@@ -17,7 +17,7 @@
   "skippedRules": [
     { "ruleId": "CC003", "reason": "disabled-by-config", "message": "outside the selected practice security" },
     { "ruleId": "DSN001", "reason": "disabled-by-config", "message": "outside the selected practice security" },
-    { "ruleId": "SEC001", "reason": "disabled-by-config", "message": "switched off by rules in nomos.json" }
+    { "ruleId": "SEC001", "reason": "disabled-by-config", "message": "switched off by rules in iris.json" }
   ],
   "diagnostics": []
 }

@@ -10,7 +10,7 @@ inputs:
     required: false
     default: "."
   workspace:
-    description: Optional path to a iris.json file (if omitted, Iris auto-discovers languages).
+    description: Optional path to an iris.json file (if omitted, Iris auto-discovers languages).
     required: false
     default: ""
   out:
@@ -34,7 +34,7 @@ inputs:
     required: false
     default: ""
   release:
-    description: GitHub release tag to download language packs from (e.g. "v0.2.0" or "latest").
+    description: GitHub release tag to download language packs from (e.g. "v0.1.0" or "latest").
     required: false
     default: "latest"
   token:

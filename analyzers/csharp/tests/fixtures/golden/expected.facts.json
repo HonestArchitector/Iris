@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.3.0",
   "analyzer": {
-    "name": "nomos-csharp",
+    "name": "iris-csharp",
     "version": "0.1.0",
     "language": "csharp",
     "semantic": true
@@ -1151,7 +1151,7 @@
     {
       "ruleId": "CON001",
       "reason": "disabled-by-config",
-      "message": "Rule needs paradigm concurrency, which is off for this language; 'paradigms' in nomos.json selects them"
+      "message": "Rule needs paradigm concurrency, which is off for this language; 'paradigms' in iris.json selects them"
     },
     {
       "ruleId": "CON001",
@@ -1174,7 +1174,7 @@
     {
       "ruleId": "CON002",
       "reason": "disabled-by-config",
-      "message": "Rule needs paradigm concurrency, which is off for this language; 'paradigms' in nomos.json selects them"
+      "message": "Rule needs paradigm concurrency, which is off for this language; 'paradigms' in iris.json selects them"
     },
     {
       "ruleId": "CON002",
@@ -1197,7 +1197,7 @@
     {
       "ruleId": "CON003",
       "reason": "disabled-by-config",
-      "message": "Rule needs paradigm concurrency, which is off for this language; 'paradigms' in nomos.json selects them"
+      "message": "Rule needs paradigm concurrency, which is off for this language; 'paradigms' in iris.json selects them"
     },
     {
       "ruleId": "CON003",
@@ -1220,7 +1220,7 @@
     {
       "ruleId": "CON004",
       "reason": "disabled-by-config",
-      "message": "Rule needs paradigm concurrency, which is off for this language; 'paradigms' in nomos.json selects them"
+      "message": "Rule needs paradigm concurrency, which is off for this language; 'paradigms' in iris.json selects them"
     },
     {
       "ruleId": "CON004",
@@ -1243,7 +1243,7 @@
     {
       "ruleId": "CON005",
       "reason": "disabled-by-config",
-      "message": "Rule needs paradigm concurrency, which is off for this language; 'paradigms' in nomos.json selects them"
+      "message": "Rule needs paradigm concurrency, which is off for this language; 'paradigms' in iris.json selects them"
     },
     {
       "ruleId": "CON005",
@@ -1266,7 +1266,7 @@
     {
       "ruleId": "CON006",
       "reason": "disabled-by-config",
-      "message": "Rule needs paradigm concurrency, which is off for this language; 'paradigms' in nomos.json selects them"
+      "message": "Rule needs paradigm concurrency, which is off for this language; 'paradigms' in iris.json selects them"
     },
     {
       "ruleId": "CON006",
@@ -1289,7 +1289,7 @@
     {
       "ruleId": "FUN001",
       "reason": "disabled-by-config",
-      "message": "Rule needs paradigm functional, which is off for this language; 'paradigms' in nomos.json selects them"
+      "message": "Rule needs paradigm functional, which is off for this language; 'paradigms' in iris.json selects them"
     },
     {
       "ruleId": "FUN001",
@@ -1300,7 +1300,7 @@
     {
       "ruleId": "FUN002",
       "reason": "disabled-by-config",
-      "message": "Rule needs paradigm functional, which is off for this language; 'paradigms' in nomos.json selects them"
+      "message": "Rule needs paradigm functional, which is off for this language; 'paradigms' in iris.json selects them"
     },
     {
       "ruleId": "FUN002",
@@ -1311,7 +1311,7 @@
     {
       "ruleId": "FUN003",
       "reason": "disabled-by-config",
-      "message": "Rule needs paradigm functional, which is off for this language; 'paradigms' in nomos.json selects them"
+      "message": "Rule needs paradigm functional, which is off for this language; 'paradigms' in iris.json selects them"
     },
     {
       "ruleId": "FUN003",
@@ -1322,7 +1322,7 @@
     {
       "ruleId": "FUN004",
       "reason": "disabled-by-config",
-      "message": "Rule needs paradigm functional, which is off for this language; 'paradigms' in nomos.json selects them"
+      "message": "Rule needs paradigm functional, which is off for this language; 'paradigms' in iris.json selects them"
     },
     {
       "ruleId": "FUN004",
@@ -1333,7 +1333,7 @@
     {
       "ruleId": "FUN005",
       "reason": "disabled-by-config",
-      "message": "Rule needs paradigm functional, which is off for this language; 'paradigms' in nomos.json selects them"
+      "message": "Rule needs paradigm functional, which is off for this language; 'paradigms' in iris.json selects them"
     },
     {
       "ruleId": "FUN005",

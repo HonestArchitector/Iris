@@ -7,7 +7,7 @@
         "dotnet",
         "run",
         "--project",
-        "analyzers/csharp/src/Nomos.Analyzer.CSharp",
+        "analyzers/csharp/src/Iris.Analyzer.CSharp",
         "-v",
         "q",
         "--"
@@ -23,7 +23,7 @@
       "command": [
         "go",
         "run",
-        "nomos/analyzers/go/cmd/nomos-go"
+        "iris/analyzers/go/cmd/iris-go"
       ],
       "exclude": [
         "conformance/**",
@@ -129,17 +129,17 @@
     {
       "name": "Contracts",
       "patterns": [
-        "Nomos.Abstractions*"
+        "Iris.Abstractions*"
       ],
       "mayDependOn": []
     },
     {
       "name": "Platform",
       "patterns": [
-        "Nomos.Core*",
-        "Nomos.Graph*",
-        "Nomos.Facts*",
-        "Nomos.Reporting*"
+        "Iris.Core*",
+        "Iris.Graph*",
+        "Iris.Facts*",
+        "Iris.Reporting*"
       ],
       "mayDependOn": [
         "Contracts"
@@ -148,8 +148,8 @@
     {
       "name": "Detectors",
       "patterns": [
-        "Nomos.Analyzers*",
-        "Nomos.Languages*"
+        "Iris.Analyzers*",
+        "Iris.Languages*"
       ],
       "mayDependOn": [
         "Contracts",
@@ -159,7 +159,7 @@
     {
       "name": "Host",
       "patterns": [
-        "Nomos.Analyzer.CSharp*"
+        "Iris.Analyzer.CSharp*"
       ],
       "mayDependOn": [
         "Contracts",

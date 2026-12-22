@@ -237,25 +237,25 @@ export function tutorialPage(
 <title>${escape(strings.pageTitle)}</title>
 ${tokensLink}<style nonce="${nonce}">
   :root {
-    --bg: var(--iris-bg, var(--vscode-editor-background, #090d16));
-    --surface: var(--iris-surface, var(--vscode-sideBar-background, #0f1624));
-    --surface-alt: var(--iris-surface-alt, var(--vscode-list-hoverBackground, #162033));
-    --border: var(--iris-border, var(--vscode-panel-border, rgba(148, 163, 184, 0.15)));
-    --text: var(--iris-text, var(--vscode-foreground, #edf2ff));
-    --muted: var(--iris-muted, var(--vscode-descriptionForeground, #8a9ab5));
-    --accent: var(--iris-accent, var(--vscode-textLink-foreground, #06b6d4));
-    --focus: var(--iris-focus, var(--vscode-focusBorder, #3b82f6));
-    --danger: var(--iris-danger, var(--vscode-errorForeground, #f87171));
-    --btn-bg: var(--vscode-button-background, var(--accent));
-    --btn-fg: var(--vscode-button-foreground, #ffffff);
-    --btn-hover: var(--vscode-button-hoverBackground, var(--focus));
+    --bg: var(--iris-bg, var(--vscode-editor-background, #1f1f1f));
+    --surface: var(--iris-surface, var(--vscode-sideBar-background, #181818));
+    --surface-alt: var(--iris-surface-alt, var(--vscode-list-hoverBackground, #252526));
+    --border: var(--iris-border, var(--vscode-panel-border, #2e2e2e));
+    --text: var(--iris-text, var(--vscode-foreground, #d4d4d4));
+    --muted: var(--iris-muted, var(--vscode-descriptionForeground, #969696));
+    --accent: var(--iris-accent, #3fb395);
+    --focus: var(--iris-focus, var(--vscode-focusBorder, var(--accent)));
+    --danger: var(--iris-danger, var(--vscode-errorForeground, #d96b6b));
+    --btn-bg: var(--iris-btn-bg, var(--vscode-button-background, #1d7a63));
+    --btn-fg: var(--iris-btn-fg, var(--vscode-button-foreground, #ffffff));
+    --btn-hover: var(--iris-btn-hover, var(--vscode-button-hoverBackground, #238f74));
     --font-sans: var(--iris-font-sans, var(--vscode-font-family, sans-serif));
     --font-mono: var(--iris-font-mono, var(--vscode-editor-font-family, monospace));
-    --r-xs: var(--iris-radius-xs, 4px);
-    --r-sm: var(--iris-radius-sm, 6px);
-    --r-md: var(--iris-radius-md, 8px);
-    --r-lg: var(--iris-radius-lg, 10px);
-    --dot: var(--iris-dot-grid, rgba(148, 163, 184, 0.16));
+    --r-xs: var(--iris-radius-xs, 3px);
+    --r-sm: var(--iris-radius-sm, 4px);
+    --r-md: var(--iris-radius-md, 6px);
+    --r-lg: var(--iris-radius-lg, 8px);
+    --dot: var(--iris-dot-grid, rgba(255, 255, 255, 0.065));
   }
   * { box-sizing: border-box; }
   html, body {

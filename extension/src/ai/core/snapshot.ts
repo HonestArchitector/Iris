@@ -79,10 +79,10 @@ function readRunsFrom(folder: string): LanguageRun[] {
 
 /** Reads a snapshot folder; `root` overrides the root written in snapshot.json. */
 export function readSnapshot(folder: string, root?: string): Snapshot {
-  if (!fs.existsSync(folder)) throw new SnapshotError(`no analysis result in ${folder}: run the Nomos analysis first (VS Code, or iris-ci --out ${folder})`);
+  if (!fs.existsSync(folder)) throw new SnapshotError(`no analysis result in ${folder}: run the Iris analysis first (VS Code, or iris-ci --out ${folder})`);
   const names = fs.readdirSync(folder).sort();
   const runs = readRunsFrom(folder);
-  if (!runs.length) throw new SnapshotError(`no *${FactsSuffix} in ${folder}: run the Nomos analysis first`);
+  if (!runs.length) throw new SnapshotError(`no *${FactsSuffix} in ${folder}: run the Iris analysis first`);
   const info = names.includes(SnapshotFileName) ? readJson(path.join(folder, SnapshotFileName)) : {};
   const previousRuns = readRunsFrom(path.join(folder, PreviousFolderName));
   const optional = <T>(file: string): T[] => (names.includes(file) ? readJson(path.join(folder, file)) : []);

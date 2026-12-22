@@ -15,7 +15,7 @@ const AllowedCommands = new Set([
 
 let panel: vscode.WebviewPanel | undefined;
 
-/** Opens (or focuses) the interactive Nomos Quick Tour webview panel. */
+/** Opens (or focuses) the interactive Iris Quick Tour webview panel. */
 export function showTutorial(context: vscode.ExtensionContext): void {
   if (panel) {
     panel.reveal(vscode.ViewColumn.Active);
@@ -48,7 +48,7 @@ export function showTutorial(context: vscode.ExtensionContext): void {
 }
 
 /**
- * On the very first activation of Nomos, gently asks whether the user wants to open the Quick Tour.
+ * On the very first activation of Iris, gently asks whether the user wants to open the Quick Tour.
  * Never opens a tab without explicit user consent and never asks twice.
  */
 export function maybeOfferTutorial(context: vscode.ExtensionContext): void {

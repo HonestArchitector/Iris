@@ -108,12 +108,12 @@ function checkIncremental(analyzer: Analyzer, caseIds: string[]): Check {
     const srcDir = path.join(casesDir, id, analyzer.language, "src");
     if (!fs.existsSync(srcDir)) continue;
     pickedCase = id;
-    pickedConfig = spec.config ? path.join(casesDir, id, analyzer.language, "nomos.json") : undefined;
+    pickedConfig = spec.config ? path.join(casesDir, id, analyzer.language, "iris.json") : undefined;
     break;
   }
   if (!pickedCase) return { name: `${analyzer.language}: incremental`, errors };
 
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), `nomos-conf-inc-${analyzer.language}-`));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), `iris-conf-inc-${analyzer.language}-`));
   const copyRoot = path.join(tmp, "src");
   const cacheDir = path.join(tmp, "cache");
   const sarifRelative = path.posix.join("conformance", "runner", ".out", `${analyzer.language}-incremental.sarif`);
@@ -193,7 +193,7 @@ export function runConformance(analyzers: Analyzer[], only?: string): Check[] {
       const sarifFile = path.join(repoRoot, sarifRelative);
       fs.mkdirSync(path.dirname(sarifFile), { recursive: true });
       fs.rmSync(sarifFile, { force: true });
-      const configFile = spec.config ? path.join(casesDir, id, analyzer.language, "nomos.json") : undefined;
+      const configFile = spec.config ? path.join(casesDir, id, analyzer.language, "iris.json") : undefined;
       const first = analyze(analyzer, root, sarifRelative, configFile);
       errors.push(...first.errors);
       if (first.facts) {

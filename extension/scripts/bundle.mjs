@@ -31,7 +31,7 @@ await build({
   keepNames: true,
 });
 
-// Ensure executable bit on POSIX for bin/nomos-mcp.
+// Ensure executable bit on POSIX for bin/iris-mcp.
 try {
   fs.chmodSync(mcpOut, 0o755);
 } catch {

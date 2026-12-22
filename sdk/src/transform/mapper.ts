@@ -1,15 +1,15 @@
 import {
-  ATLAS_FACTS_SCHEMA_VERSION,
-  type AtlasEdge,
-  type AtlasFacts,
-  type AtlasModule,
-  type AtlasResourceBinding,
-  type AtlasType,
-  type AtlasTypeEdge,
-  type AtlasTypeKind,
-} from "../domain/atlasFacts.ts";
+  AINE_FACTS_SCHEMA_VERSION,
+  type AineEdge,
+  type AineFacts,
+  type AineModule,
+  type AineResourceBinding,
+  type AineType,
+  type AineTypeEdge,
+  type AineTypeKind,
+} from "../domain/aineFacts.ts";
 import type { LayerRules } from "../domain/config.ts";
-import type { NomosFacts } from "../domain/nomosFacts.ts";
+import type { IrisFacts } from "../domain/irisFacts.ts";
 import { classifyModuleLayer } from "./layers.ts";
 import { extractResourceBindings } from "./resourceBindings.ts";
 
@@ -23,15 +23,15 @@ export interface MapFactsOptions {
   /** Explicit module-to-layer mapping rules. */
   layerRules?: LayerRules;
   /** Explicit resource bindings to merge into `resourceBindings`. */
-  explicitBindings?: readonly AtlasResourceBinding[];
+  explicitBindings?: readonly AineResourceBinding[];
 }
 
 function compareStrings(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-/** Normalizes open-set Nomos type kinds into the closed enum of `nomos-facts.schema.json` (1.0.0). */
-export function normalizeAtlasTypeKind(rawKind: string): AtlasTypeKind {
+/** Normalizes open-set Iris type kinds into the closed enum of `iris-facts.schema.json` (1.0.0). */
+export function normalizeAineTypeKind(rawKind: string): AineTypeKind {
   switch (rawKind.toLowerCase()) {
     case "struct":
       return "struct";
@@ -52,18 +52,18 @@ export function normalizeAtlasTypeKind(rawKind: string): AtlasTypeKind {
 }
 
 /**
- * Pure, deterministic transformation from Nomos analyzer output (`facts.schema.json` 1.3.0)
- * to the platform-independent All In Eye (AINE) contract (`nomos-facts.schema.json` 1.0.0).
+ * Pure, deterministic transformation from Iris analyzer output (`facts.schema.json` 1.3.0)
+ * to the platform-independent All In Eye (AINE) contract (`iris-facts.schema.json` 1.0.0).
  */
-export function mapNomosToAtlasFacts(
-  rawFacts: NomosFacts,
+export function mapIrisToAineFacts(
+  rawFacts: IrisFacts,
   options: MapFactsOptions = {},
-): AtlasFacts {
+): AineFacts {
   const includeTypes = options.includeTypes ?? true;
   const layerRules = options.layerRules ?? {};
 
   const moduleIds = new Set<string>();
-  const modules: AtlasModule[] = rawFacts.modules
+  const modules: AineModule[] = rawFacts.modules
     .map((m) => {
       moduleIds.add(m.id);
       const layer = classifyModuleLayer(m, layerRules);
@@ -77,7 +77,7 @@ export function mapNomosToAtlasFacts(
     .sort((a, b) => compareStrings(a.id, b.id));
 
   const typeIds = new Set<string>();
-  const types: AtlasType[] = includeTypes
+  const types: AineType[] = includeTypes
     ? rawFacts.types
         .filter((t) => moduleIds.has(t.module))
         .map((t) => {
@@ -85,7 +85,7 @@ export function mapNomosToAtlasFacts(
           return {
             id: t.id,
             name: t.name,
-            kind: normalizeAtlasTypeKind(t.kind),
+            kind: normalizeAineTypeKind(t.kind),
             moduleId: t.module,
           };
         })
@@ -93,9 +93,9 @@ export function mapNomosToAtlasFacts(
     : [];
 
   const edgeKeys = new Set<string>();
-  const edges: AtlasEdge[] = [];
+  const edges: AineEdge[] = [];
   const typeEdgeKeys = new Set<string>();
-  const typeEdges: AtlasTypeEdge[] = [];
+  const typeEdges: AineTypeEdge[] = [];
 
   for (const dep of rawFacts.dependencies) {
     if (dep.external || dep.stdlib) continue;
@@ -137,7 +137,7 @@ export function mapNomosToAtlasFacts(
   });
 
   return {
-    schemaVersion: ATLAS_FACTS_SCHEMA_VERSION,
+    schemaVersion: AINE_FACTS_SCHEMA_VERSION,
     ...(rawFacts.analyzer?.language ? { language: rawFacts.analyzer.language } : {}),
     modules,
     ...(edges.length > 0 ? { edges } : {}),

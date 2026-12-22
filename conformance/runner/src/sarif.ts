@@ -110,7 +110,7 @@ export function checkSarif(text: string, context: SarifContext): string[] {
     errors.push(...checkTemplate(where, "properties.explanationMessage", properties.explanationMessage, properties.explanation, rules[result.ruleIndex]));
     if (!CONFIDENCES.has(properties.confidence)) errors.push(`${where}: properties.confidence ${JSON.stringify(properties.confidence)} must be low, medium or high`);
     if (typeof properties.explanation !== "string" || properties.explanation.trim() === "") errors.push(`${where}: properties.explanation is empty (every result is a heuristic and must explain itself)`);
-    if (!result.partialFingerprints?.["nomos/v1"]) errors.push(`${where}: partialFingerprints["nomos/v1"] is missing`);
+    if (!result.partialFingerprints?.["iris/v1"]) errors.push(`${where}: partialFingerprints["iris/v1"] is missing`);
     if (properties.entity !== undefined && !context.entities.has(properties.entity)) errors.push(`${where}: properties.entity ${JSON.stringify(properties.entity)} is not an entity of the facts`);
     const physical = result.locations?.[0]?.physicalLocation;
     const uri: string = physical?.artifactLocation?.uri ?? "";

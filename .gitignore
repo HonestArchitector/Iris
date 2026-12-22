@@ -16,8 +16,8 @@ __pycache__/
 node_modules/
 *.tsbuildinfo
 
-# Nomos output
-nomos-report/
+# Iris output
+iris-report/
 
 # AI assistant context and local agent settings: kept on the developer's machine only
 .claude/
@@ -44,7 +44,7 @@ Thumbs.db
 .DS_Store
 
 # Extension working files
-.nomos/
+.iris/
 
 analyzers/go/bin/
 ci/node_modules/

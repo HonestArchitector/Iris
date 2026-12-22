@@ -1,8 +1,8 @@
-# `iris-ci` (`iris-ci`) & GitHub Action — Headless CI Runner
+# `iris-ci` & GitHub Action — Headless CI Runner
 
 **English** · [Русский](README.ru.md)
 
-`ci/` is the headless CI runner for **Iris** *(by All In Eye, formerly Nomos; D-074)* and the engine behind the composite GitHub Action [`action.yml`](../action.yml). It runs the exact same native language analyzers outside VS Code, generates facts, SARIF 2.1.0, Markdown/HTML reports, baselines, and architectural delta PR comments — **without an IDE and without blocking builds on verdicts** (D-021).
+`ci/` is the headless CI runner for **Iris** *(by All In Eye, formerly Iris; D-074)* and the engine behind the composite GitHub Action [`action.yml`](../action.yml). It runs the exact same native language analyzers outside VS Code, generates facts, SARIF 2.1.0, Markdown/HTML reports, baselines, and architectural delta PR comments — **without an IDE and without blocking builds on verdicts** (D-021).
 
 > **Facts, not gates:** Exit codes never depend on finding counts, cycles, or structural metrics. Code `0` means the reports are complete; non-zero codes signal only an analyzer crash, invalid CLI usage, or a missing explicit workspace file.
 
@@ -34,41 +34,41 @@ jobs:
           locale: en # or "ru"
 ```
 
-### 2. Local / Generic CI CLI (`iris-ci` / `iris-ci`)
+### 2. Local / Generic CI CLI (`iris-ci`)
 
-Both `iris-ci` and `iris-ci` point to the same binary (`dist/cli.js`):
+`iris-ci` is the headless CI binary (`dist/cli.js`):
 
 ```bash
 # Auto-discover languages and download packs if needed
-iris-ci --root . --out .nomos --download-packs
+iris-ci --root . --out .iris --download-packs
 
 # With local unpacked packs or .vsix files (Air-Gapped / offline)
-iris-ci --root . --analyzers-dir /opt/iris/packs --out .nomos
+iris-ci --root . --analyzers-dir /opt/iris/packs --out .iris
 
 # With an explicit iris.json workspace config
-iris-ci --workspace iris.json --out .nomos --locale en
+iris-ci --workspace iris.json --out .iris --locale en
 ```
 
 ### 3. Baseline & Diff Comparison
 
 ```bash
 # Save a baseline snapshot (e.g. on main)
-iris-ci --root . --out .nomos --write-baseline baseline.json --download-packs
+iris-ci --root . --out .iris --write-baseline baseline.json --download-packs
 
 # Compare current branch against baseline and render PR comment Markdown
-iris-ci --root . --out .nomos --baseline baseline.json --pr-comment .iris/pr-comment.md --download-packs
+iris-ci --root . --out .iris --baseline baseline.json --pr-comment .iris/pr-comment.md --download-packs
 ```
 
-Findings are matched stably by `partialFingerprints["nomos/v1"]`.
+Findings are matched stably by `partialFingerprints["iris/v1"]`.
 
 ---
 
-## CLI Options (`iris-ci` / `iris-ci`)
+## CLI Options (`iris-ci`)
 
 | Option | Default | Description |
 |---|---|---|
 | `--root <dir>` | `.` | Project root directory to inspect (used when auto-discovering languages or resolving default `iris.json`). |
-| `--workspace <file>` | `<root>/iris.json` (if present) | Explicit path to `iris.json` (`contracts/nomos.schema.json`). If passed explicitly and missing, exits with code `3`. |
+| `--workspace <file>` | `<root>/iris.json` (if present) | Explicit path to `iris.json` (`contracts/iris.schema.json`). If passed explicitly and missing, exits with code `3`. |
 | `--out <dir>` | `.iris` | Output directory for facts, SARIF, HTML/Markdown reports, summary, and diff. |
 | `--baseline <file>` | — | Path to a previous baseline JSON file to compute `diff.json` and delta sections. |
 | `--write-baseline <file>` | — | Write a baseline snapshot JSON file from the current run. |
@@ -119,7 +119,7 @@ Findings are matched stably by `partialFingerprints["nomos/v1"]`.
 | `diff.json` | Finding & structural delta against `--baseline` (when provided). |
 | `pr-comment.md` | Compact PR comment rendered for GitHub / GitLab (when `--pr-comment` is set). |
 
-> **Tip:** You can point an external MCP client to `out/mcp/server.js --snapshot .nomos` to query CI results from any AI coding agent.
+> **Tip:** You can point an external MCP client to `out/mcp/server.js --snapshot .iris` to query CI results from any AI coding agent.
 
 ---
 
@@ -137,7 +137,7 @@ Findings are matched stably by `partialFingerprints["nomos/v1"]`.
 ## Air-Gapped / Offline Environments
 
 1. Download the required language pack `.vsix` files once and store them in an internal runner volume (e.g. `/opt/iris/packs`).
-2. Run `iris-ci --root . --analyzers-dir /opt/iris/packs --out .nomos` **without** `--download-packs`.
+2. Run `iris-ci --root . --analyzers-dir /opt/iris/packs --out .iris` **without** `--download-packs`.
 3. In GitHub Actions, set `analyzers-dir: /opt/iris/packs`.
 
 ## Related Docs

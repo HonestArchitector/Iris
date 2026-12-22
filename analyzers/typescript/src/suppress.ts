@@ -7,7 +7,7 @@ export class Directives {
 
   /** Reads a comment spanning lines start to end. */
   add(comment: string, start: number, end: number): void {
-    const match = /(?:iris|nomos)-disable(-next-line|-line)?([ \t,\w.*]*)/.exec(comment);
+    const match = /iris-disable(-next-line|-line)?([ \t,\w.*]*)/.exec(comment);
     if (!match) return;
     let ids = match[2].split(/[ \t,]+/).filter((id) => id !== "");
     if (ids.length === 0) ids = ["*"];

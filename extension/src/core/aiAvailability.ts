@@ -1,6 +1,6 @@
 /**
  * Pure logic deciding whether AI action buttons ("AI context" and "Ask AI")
- * should be shown in Nomos UI surfaces and Quick Fixes.
+ * should be shown in Iris UI surfaces and Quick Fixes.
  */
 
 export type AiButtonsMode = "auto" | "always" | "never";

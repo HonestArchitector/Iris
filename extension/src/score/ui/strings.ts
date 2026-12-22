@@ -66,7 +66,7 @@ export function scoreStrings(t: Translate) {
       architectureAbout: t.template("Structural lens over module dependencies (D-076). Does not alter the numeric scores above."),
       noArchViolations: t.template("No pattern deviations detected."),
       martin: t.template("Abstractness and instability (main sequence)"),
-      martinAbout: t.template("A stable module should be abstract, an unstable one concrete: modules near the line of the main sequence balance the two (R. Martin). Bottom left — the zone of pain, top right — the zone of uselessness. Size — lines, color — overall score."),
+      martinAbout: t.template("A stable module should be abstract, an unstable one concrete: modules near the line of the main sequence balance the two (R. Martin). Bottom left — the zone of pain, top right — the zone of uselessness. Size — lines."),
       coupling: t.template("Coupling of modules"),
       couplingAbout: t.template("Afferent against efferent coupling: right — many depend on it, up — it depends on many."),
       visibility: t.template("Core and periphery"),

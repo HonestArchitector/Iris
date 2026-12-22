@@ -10,7 +10,7 @@ sys.dont_write_bytecode = True  # no __pycache__ inside the installed extension 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.setrecursionlimit(10000)
 
-from nomos_python.cli import main  # noqa: E402
+from iris_python.cli import main  # noqa: E402
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))

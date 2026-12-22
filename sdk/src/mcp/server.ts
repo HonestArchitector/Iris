@@ -1,5 +1,5 @@
 import { createInterface } from "node:readline";
-import type { AtlasFacts } from "../domain/atlasFacts.ts";
+import type { AineFacts } from "../domain/aineFacts.ts";
 import { computeModuleDependencies, findModuleCycles, summarizeOverview } from "./graph.ts";
 
 export const MCP_PROTOCOL_VERSION = "2025-06-18";
@@ -24,7 +24,7 @@ export interface JsonRpcResponse {
   error?: { code: number; message: string };
 }
 
-export type FactsLoader = () => Promise<AtlasFacts>;
+export type FactsLoader = () => Promise<AineFacts>;
 
 const TOOLS: readonly McpToolDefinition[] = [
   {
@@ -94,11 +94,11 @@ const TOOLS: readonly McpToolDefinition[] = [
 
 /**
  * Zero-dependency MCP server exposing strictly factual architectural data
- * from `nomos-facts.schema.json` (1.0.0) over stdio JSON-RPC 2.0.
+ * from `iris-facts.schema.json` (1.0.0) over stdio JSON-RPC 2.0.
  */
-export class NomosMcpServer {
+export class IrisMcpServer {
   private readonly loadFacts: FactsLoader;
-  private cached: AtlasFacts | undefined;
+  private cached: AineFacts | undefined;
   private readonly serverInfo: { name: string; version: string };
 
   constructor(loadFacts: FactsLoader, version: string = "0.1.0") {
@@ -106,7 +106,7 @@ export class NomosMcpServer {
     this.serverInfo = { name: "iris-sdk", version };
   }
 
-  private async getFacts(forceRefresh: boolean = false): Promise<AtlasFacts> {
+  private async getFacts(forceRefresh: boolean = false): Promise<AineFacts> {
     if (!this.cached || forceRefresh) {
       this.cached = await this.loadFacts();
     }
@@ -280,6 +280,6 @@ export class NomosMcpServer {
   }
 }
 
-export function createMcpServer(loadFacts: FactsLoader, version?: string): NomosMcpServer {
-  return new NomosMcpServer(loadFacts, version);
+export function createMcpServer(loadFacts: FactsLoader, version?: string): IrisMcpServer {
+  return new IrisMcpServer(loadFacts, version);
 }

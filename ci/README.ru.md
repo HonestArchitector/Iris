@@ -1,8 +1,8 @@
-# `iris-ci` (`iris-ci`) и GitHub Action — Headless CI-раннер
+# `iris-ci` и GitHub Action — Headless CI-раннер
 
 [English](README.md) · **Русский**
 
-`ci/` — автономный headless CI-раннер для **Iris** *(экосистема All In Eye, ранее Nomos; D-074)* и движок композитного GitHub Action [`action.yml`](../action.yml). Он запускает те же нативные анализаторы языков без VS Code и формирует `facts`, `SARIF 2.1.0`, отчёты Markdown/HTML, базовые снимки (`baseline`) и комментарии в Pull Request с архитектурной дельтой — **без IDE и без блокирующих вердиктов** (D-021).
+`ci/` — автономный headless CI-раннер для **Iris** *(экосистема All In Eye, ранее Iris; D-074)* и движок композитного GitHub Action [`action.yml`](../action.yml). Он запускает те же нативные анализаторы языков без VS Code и формирует `facts`, `SARIF 2.1.0`, отчёты Markdown/HTML, базовые снимки (`baseline`) и комментарии в Pull Request с архитектурной дельтой — **без IDE и без блокирующих вердиктов** (D-021).
 
 > **Факты, а не ворота качества:** код возврата никогда не зависит от числа находок, циклов или структурных показателей. Код `0` означает, что отчёты полностью собраны; ненулевой код возникает только при сбое анализатора, ошибке аргументов CLI или отсутствии явно указанного файла конфигурации.
 
@@ -34,41 +34,41 @@ jobs:
           locale: ru # или "en"
 ```
 
-### 2. Локальный запуск и любой CI (`iris-ci` / `iris-ci`)
+### 2. Локальный запуск и любой CI (`iris-ci`)
 
-Команды `iris-ci` и `iris-ci` указывают на один и тот же исполняемый файл (`dist/cli.js`):
+`iris-ci` — автономный бинарник CI (`dist/cli.js`):
 
 ```bash
 # Автоопределение языков и автоматическая загрузка пакетов
-iris-ci --root . --out .nomos --download-packs --locale ru
+iris-ci --root . --out .iris --download-packs --locale ru
 
 # С локальными распакованными пакетами или .vsix (закрытый контур / offline)
-iris-ci --root . --analyzers-dir /opt/iris/packs --out .nomos --locale ru
+iris-ci --root . --analyzers-dir /opt/iris/packs --out .iris --locale ru
 
 # С явным файлом рабочей области iris.json
-iris-ci --workspace iris.json --out .nomos --locale ru
+iris-ci --workspace iris.json --out .iris --locale ru
 ```
 
 ### 3. Снимки (`baseline`) и сравнение «до / после»
 
 ```bash
 # Сохранить базовый снимок (например, на ветке main)
-iris-ci --root . --out .nomos --write-baseline baseline.json --download-packs
+iris-ci --root . --out .iris --write-baseline baseline.json --download-packs
 
 # Сравнить текущую ветку с базовым снимком и сформировать PR-комментарий
-iris-ci --root . --out .nomos --baseline baseline.json --pr-comment .iris/pr-comment.md --download-packs --locale ru
+iris-ci --root . --out .iris --baseline baseline.json --pr-comment .iris/pr-comment.md --download-packs --locale ru
 ```
 
-Находки сопоставляются стабильно по `partialFingerprints["nomos/v1"]`.
+Находки сопоставляются стабильно по `partialFingerprints["iris/v1"]`.
 
 ---
 
-## Параметры CLI (`iris-ci` / `iris-ci`)
+## Параметры CLI (`iris-ci`)
 
 | Флаг | По умолчанию | Описание |
 |---|---|---|
 | `--root <папка>` | `.` | Корень анализируемого проекта (для автоопределения языков или поиска `iris.json`). |
-| `--workspace <файл>` | `<root>/iris.json` (если есть) | Явный путь к `iris.json` (`contracts/nomos.schema.json`). Если указан явно и не найден — выход с кодом `3`. |
+| `--workspace <файл>` | `<root>/iris.json` (если есть) | Явный путь к `iris.json` (`contracts/iris.schema.json`). Если указан явно и не найден — выход с кодом `3`. |
 | `--out <папка>` | `.iris` | Выходная папка для `facts`, `SARIF`, отчётов HTML/Markdown, сводки и `diff`. |
 | `--baseline <файл>` | — | Путь к предыдущему `baseline.json` для расчёта `diff.json` и разделов дельты. |
 | `--write-baseline <файл>` | — | Записать базовый снимок JSON из текущего прогона. |
@@ -119,7 +119,7 @@ iris-ci --root . --out .nomos --baseline baseline.json --pr-comment .iris/pr-com
 | `diff.json` | Дельта находок и структуры относительно `--baseline` (если передан). |
 | `pr-comment.md` | Компактный PR-комментарий для GitHub / GitLab (если задан `--pr-comment`). |
 
-> **Совет:** вы можете подключить внешний MCP-клиент к `out/mcp/server.js --snapshot .nomos`, чтобы запрашивать результаты CI из любого ИИ-агента.
+> **Совет:** вы можете подключить внешний MCP-клиент к `out/mcp/server.js --snapshot .iris`, чтобы запрашивать результаты CI из любого ИИ-агента.
 
 ---
 
@@ -137,7 +137,7 @@ iris-ci --root . --out .nomos --baseline baseline.json --pr-comment .iris/pr-com
 ## Работа в закрытом контуре (Air-Gapped)
 
 1. Один раз скачайте нужные `.vsix` языковых пакетов и разместите их на томе CI-раннера (например, `/opt/iris/packs`).
-2. Запускайте `iris-ci --root . --analyzers-dir /opt/iris/packs --out .nomos` **без** `--download-packs`.
+2. Запускайте `iris-ci --root . --analyzers-dir /opt/iris/packs --out .iris` **без** `--download-packs`.
 3. В GitHub Actions укажите `analyzers-dir: /opt/iris/packs`.
 
 ## Связанные документы

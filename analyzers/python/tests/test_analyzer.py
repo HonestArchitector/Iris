@@ -11,7 +11,7 @@ here = os.path.dirname(os.path.abspath(__file__))
 main = os.path.join(here, "..", "main.py")
 sys.path.insert(0, os.path.join(here, ".."))
 
-from nomos_python.project import scan  # noqa: E402
+from iris_python.project import scan  # noqa: E402
 
 
 def run(files: dict, *args):
@@ -149,7 +149,7 @@ class AnalyzerTest(unittest.TestCase):
 
     def test_practices_switch_rules_off_with_the_shared_message(self):
         with tempfile.TemporaryDirectory() as folder:
-            config = os.path.join(folder, "nomos.json")
+            config = os.path.join(folder, "iris.json")
             with open(config, "w", encoding="utf-8") as f:
                 json.dump({"schemaVersion": "1.1.0", "analyzers": [{"language": "python", "command": ["x"]}], "practices": ["security"]}, f)
             _, facts, _ = run({"m.py": "def f():\n    return 1\n"}, "--config", config)
@@ -164,7 +164,7 @@ class AnalyzerTest(unittest.TestCase):
         code, _, stderr = run({"ok.py": "x = 1\n"}, "--rules", "NOPE001")
         self.assertEqual(code, 2)
         with tempfile.TemporaryDirectory() as folder:
-            config = os.path.join(folder, "nomos.json")
+            config = os.path.join(folder, "iris.json")
             with open(config, "w", encoding="utf-8") as f:
                 json.dump({"schemaVersion": "1.1.0", "analyzers": [], "practices": ["no-such-practice"]}, f)
             code, _, stderr = run({"ok.py": "x = 1\n"}, "--config", config)

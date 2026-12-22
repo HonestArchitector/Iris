@@ -1,4 +1,4 @@
-// Built-in AI assistants and MCP server (D-063, D-073): chat participants (@nomos-review, @nomos-perf, @nomos-arch),
+// Built-in AI assistants and MCP server (D-063, D-073): chat participants (@iris-review, @iris-perf, @iris-arch),
 // command-based Markdown reports via vscode.lm (no external SDK or API keys), and the zero-dependency MCP server.
 import { createHash } from "node:crypto";
 import fs from "node:fs";

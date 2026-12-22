@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:nomos:contracts:1.1.0:practice",
+  "$id": "urn:iris:contracts:1.1.0:practice",
   "title": "Practice catalog",
-  "description": "Schema of spec/practices.yaml (validated after YAML-to-JSON conversion): named sets of rules that `practices` in nomos.json selects. Contract version 1.1.0: l10n is optional (D-052).",
+  "description": "Schema of spec/practices.yaml (validated after YAML-to-JSON conversion): named sets of rules that `practices` in iris.json selects. Contract version 1.1.0: l10n is optional (D-052).",
   "x-contractVersion": "1.1.0",
   "type": "object",
   "required": ["schemaVersion", "practices"],

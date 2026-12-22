@@ -45,7 +45,7 @@ export function knownPacks(): KnownPack[] {
   return fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, "utf8")) as KnownPack[]) : [];
 }
 
-/** Platform target string matching VS Code / Nomos package release assets. */
+/** Platform target string matching VS Code / Iris package release assets. */
 export function currentTarget(platform: string = process.platform, arch: string = process.arch): string {
   if (platform === "linux" && arch === "x64" && fs.existsSync("/etc/alpine-release")) return "alpine-x64";
   return `${platform}-${arch}`;
@@ -244,7 +244,7 @@ export interface DownloadOptions {
 
 /** Downloads and extracts missing language packs (.vsix) from GitHub Releases into cacheDir. */
 export async function downloadPacks(packNames: string[], options: DownloadOptions = {}): Promise<string> {
-  const repo = options.repo || process.env.IRIS_RELEASE_REPO || DefaultRepo;
+  const repo = options.repo || process.env.IRIS_RELEASES_REPO || process.env.IRIS_RELEASE_REPO || DefaultRepo;
   const release = options.release || "latest";
   const cacheDir = options.cacheDir || process.env.IRIS_CACHE_DIR || path.join(os.homedir(), ".iris", "packs", release);
   fs.mkdirSync(cacheDir, { recursive: true });
@@ -273,7 +273,11 @@ export async function downloadPacks(packNames: string[], options: DownloadOption
   for (const packName of missing) {
     const asset =
       assets.find((a) => a.name.startsWith(`${packName}-${target}-`) && a.name.endsWith(".vsix")) ??
-      assets.find((a) => a.name.startsWith(`${packName}-`) && a.name.endsWith(".vsix"));
+      assets.find((a) => {
+        if (!a.name.startsWith(`${packName}-`) || !a.name.endsWith(".vsix")) return false;
+        const suffix = a.name.slice(`${packName}-`.length);
+        return !/^(win32|linux|darwin|alpine)-/.test(suffix);
+      });
     if (!asset) continue;
     const vsixPath = path.join(cacheDir, asset.name);
     const dl = await fetch(asset.browser_download_url, { headers: token ? { Authorization: `Bearer ${token}`, "User-Agent": "iris-ci" } : { "User-Agent": "iris-ci" } });
@@ -317,7 +321,7 @@ export async function discoverAnalyzers(options: DiscoverOptions): Promise<Disco
   if (process.env.IRIS_ANALYZERS_DIR && fs.existsSync(process.env.IRIS_ANALYZERS_DIR)) {
     searchDirs.push(path.resolve(process.env.IRIS_ANALYZERS_DIR));
   }
-  // Dev fallback: sibling extension/bundle or extension/dist when running from the Nomos repo itself.
+  // Dev fallback: sibling extension/bundle or extension/dist when running from the Iris repo itself.
   for (const sibling of [path.resolve(packageRoot, "../extension/bundle"), path.resolve(packageRoot, "../extension/packs")]) {
     if (fs.existsSync(sibling)) searchDirs.push(sibling);
   }

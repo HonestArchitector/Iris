@@ -5,7 +5,7 @@
     {
       "tool": {
         "driver": {
-          "name": "nomos-csharp",
+          "name": "iris-csharp",
           "version": "0.1.0",
           "semanticVersion": "0.1.0",
           "rules": [
@@ -2060,7 +2060,7 @@
             }
           ],
           "partialFingerprints": {
-            "nomos/v1": "4b8a788d3964a189"
+            "iris/v1": "4b8a788d3964a189"
           },
           "properties": {
             "severity": "major",
@@ -2103,7 +2103,7 @@
             }
           ],
           "partialFingerprints": {
-            "nomos/v1": "b658374eac986320"
+            "iris/v1": "b658374eac986320"
           },
           "properties": {
             "severity": "minor",
@@ -2155,7 +2155,7 @@
             }
           ],
           "partialFingerprints": {
-            "nomos/v1": "88d008b1f7ab9a3c"
+            "iris/v1": "88d008b1f7ab9a3c"
           },
           "properties": {
             "severity": "major",
@@ -2205,7 +2205,7 @@
             }
           ],
           "partialFingerprints": {
-            "nomos/v1": "d1db33802df94b35"
+            "iris/v1": "d1db33802df94b35"
           },
           "properties": {
             "severity": "major",
@@ -2250,7 +2250,7 @@
             }
           ],
           "partialFingerprints": {
-            "nomos/v1": "7e90e3294a57deec"
+            "iris/v1": "7e90e3294a57deec"
           },
           "properties": {
             "severity": "minor",
@@ -2295,7 +2295,7 @@
             }
           ],
           "partialFingerprints": {
-            "nomos/v1": "acf117929a8e674d"
+            "iris/v1": "acf117929a8e674d"
           },
           "properties": {
             "severity": "minor",
@@ -2340,7 +2340,7 @@
             }
           ],
           "partialFingerprints": {
-            "nomos/v1": "145a4e4da7bcdfa7"
+            "iris/v1": "145a4e4da7bcdfa7"
           },
           "properties": {
             "severity": "minor",
@@ -2385,7 +2385,7 @@
             }
           ],
           "partialFingerprints": {
-            "nomos/v1": "e5d8e44a4db97691"
+            "iris/v1": "e5d8e44a4db97691"
           },
           "properties": {
             "severity": "minor",
@@ -2430,7 +2430,7 @@
             }
           ],
           "partialFingerprints": {
-            "nomos/v1": "13f0e5434d8b3d87"
+            "iris/v1": "13f0e5434d8b3d87"
           },
           "properties": {
             "severity": "minor",
@@ -2475,7 +2475,7 @@
             }
           ],
           "partialFingerprints": {
-            "nomos/v1": "5a53108e8121e54e"
+            "iris/v1": "5a53108e8121e54e"
           },
           "properties": {
             "severity": "minor",
@@ -2520,7 +2520,7 @@
             }
           ],
           "partialFingerprints": {
-            "nomos/v1": "4bd0e0b0cdde521b"
+            "iris/v1": "4bd0e0b0cdde521b"
           },
           "properties": {
             "severity": "minor",
@@ -2569,7 +2569,7 @@
             }
           ],
           "partialFingerprints": {
-            "nomos/v1": "1dd23068bee767fd"
+            "iris/v1": "1dd23068bee767fd"
           },
           "properties": {
             "severity": "major",
@@ -2614,7 +2614,7 @@
             }
           ],
           "partialFingerprints": {
-            "nomos/v1": "cb90949cecf01334"
+            "iris/v1": "cb90949cecf01334"
           },
           "properties": {
             "severity": "minor",
@@ -2664,7 +2664,7 @@
             }
           ],
           "partialFingerprints": {
-            "nomos/v1": "f0db41176d287ba3"
+            "iris/v1": "f0db41176d287ba3"
           },
           "properties": {
             "severity": "minor",
@@ -2713,7 +2713,7 @@
             }
           ],
           "partialFingerprints": {
-            "nomos/v1": "999aeea86155da1d"
+            "iris/v1": "999aeea86155da1d"
           },
           "properties": {
             "severity": "minor",
@@ -2757,7 +2757,7 @@
             }
           ],
           "partialFingerprints": {
-            "nomos/v1": "0e0cc8dd78186e88"
+            "iris/v1": "0e0cc8dd78186e88"
           },
           "properties": {
             "severity": "minor",

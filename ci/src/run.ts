@@ -40,7 +40,7 @@ export function readWorkspaceConfig(workspaceFile: string): { root: string; excl
   const workspacePath = path.resolve(workspaceFile);
   const folder = path.dirname(workspacePath);
   const workspace = JSON.parse(fs.readFileSync(workspacePath, "utf8"));
-  const problem = validator("nomos")(workspace);
+  const problem = validator("iris")(workspace);
   if (problem) throw new Error(`${workspaceFile}: ${problem}`);
   return {
     root: path.resolve(folder, workspace.root ?? "."),

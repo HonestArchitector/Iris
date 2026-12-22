@@ -5,13 +5,13 @@ import type {
   LanguageAdapter,
   SkippedLanguage,
 } from "./adapters/types.ts";
-import { validateAtlasFacts, type AtlasFacts, type AtlasResourceBinding } from "./domain/atlasFacts.ts";
+import { validateAineFacts, type AineFacts, type AineResourceBinding } from "./domain/aineFacts.ts";
 import type { LayerRules } from "./domain/config.ts";
-import type { NomosFacts } from "./domain/nomosFacts.ts";
-import { mapNomosToAtlasFacts } from "./transform/mapper.ts";
+import type { IrisFacts } from "./domain/irisFacts.ts";
+import { mapIrisToAineFacts } from "./transform/mapper.ts";
 
 export { AdapterRegistry, selectPrimaryRun } from "./adapters/registry.ts";
-export { NativeNomosAdapter } from "./adapters/nativeAdapter.ts";
+export { NativeIrisAdapter } from "./adapters/nativeAdapter.ts";
 export type {
   AdapterFailure,
   AdapterOptions,
@@ -22,41 +22,39 @@ export type {
 } from "./adapters/types.ts";
 
 export {
-  ATLAS_FACTS_SCHEMA_VERSION,
-  validateAtlasFacts,
-  type AtlasEdge,
-  type AtlasFacts,
-  type AtlasModule,
-  type AtlasResourceBinding,
-  type AtlasSnapshotEnvelope,
-  type AtlasType,
-  type AtlasTypeEdge,
-  type AtlasTypeKind,
-} from "./domain/atlasFacts.ts";
+  AINE_FACTS_SCHEMA_VERSION,
+  validateAineFacts,
+  type AineEdge,
+  type AineFacts,
+  type AineModule,
+  type AineResourceBinding,
+  type AineSnapshotEnvelope,
+  type AineType,
+  type AineTypeEdge,
+  type AineTypeKind,
+} from "./domain/aineFacts.ts";
 
 export {
   loadAineConfig,
-  loadAtlasConfig,
   resolveServiceTargets,
   type LayerRules,
-  type NomosAineConfig,
-  type NomosAtlasConfig,
+  type IrisAineConfig,
   type ResolvedServiceTarget,
   type ServiceConfig,
 } from "./domain/config.ts";
 
 export type {
-  NomosDependencyFact,
-  NomosFacts,
-  NomosFileFact,
-  NomosFunctionFact,
-  NomosLocation,
-  NomosModuleFact,
-  NomosTypeFact,
-} from "./domain/nomosFacts.ts";
+  IrisDependencyFact,
+  IrisFacts,
+  IrisFileFact,
+  IrisFunctionFact,
+  IrisLocation,
+  IrisModuleFact,
+  IrisTypeFact,
+} from "./domain/irisFacts.ts";
 
 export { classifyModuleLayer, type StandardLayer } from "./transform/layers.ts";
-export { mapNomosToAtlasFacts, normalizeAtlasTypeKind, type MapFactsOptions } from "./transform/mapper.ts";
+export { mapIrisToAineFacts, normalizeAineTypeKind, type MapFactsOptions } from "./transform/mapper.ts";
 export {
   extractResourceBindings,
   normalizeRedisKeyPrefix,
@@ -72,7 +70,7 @@ export {
   type AtlasClientOptions,
   type CreateReleaseSnapshotResponse,
   type PublishSnapshotResponse,
-} from "./atlas/client.ts";
+} from "./aine/client.ts";
 
 export {
   buildAineDeepLinks,
@@ -83,7 +81,7 @@ export {
   type AtlasDeepLinks,
   type FocusLinkOptions,
   type ServiceArchitectureLinkOptions,
-} from "./atlas/deeplinks.ts";
+} from "./aine/deeplinks.ts";
 
 export {
   computeModuleDependencies,
@@ -96,7 +94,7 @@ export {
 export {
   createMcpServer,
   MCP_PROTOCOL_VERSION,
-  NomosMcpServer,
+  IrisMcpServer,
   type FactsLoader,
   type JsonRpcRequest,
   type JsonRpcResponse,
@@ -107,13 +105,13 @@ export interface AnalyzeServiceOptions extends AdapterOptions {
   includeTypes?: boolean;
   scanBindings?: boolean;
   layerRules?: LayerRules;
-  explicitBindings?: readonly AtlasResourceBinding[];
+  explicitBindings?: readonly AineResourceBinding[];
   adapters?: LanguageAdapter[];
 }
 
 export interface AnalyzeServiceResult {
-  facts: AtlasFacts;
-  rawFacts: NomosFacts;
+  facts: AineFacts;
+  rawFacts: IrisFacts;
   language: string;
   partial: boolean;
   skipped: SkippedLanguage[];
@@ -122,7 +120,7 @@ export interface AnalyzeServiceResult {
 
 /**
  * High-level SDK entry point: discovers and runs language analyzers on `root`,
- * maps the primary language output to `nomos-facts.schema.json` (1.0.0),
+ * maps the primary language output to `iris-facts.schema.json` (1.0.0),
  * extracts layers and `resourceBindings`, and validates the result.
  */
 export async function analyzeService(options: AnalyzeServiceOptions): Promise<AnalyzeServiceResult> {
@@ -142,7 +140,7 @@ export async function analyzeService(options: AnalyzeServiceOptions): Promise<An
     );
   }
 
-  const facts = mapNomosToAtlasFacts(primary.facts, {
+  const facts = mapIrisToAineFacts(primary.facts, {
     root: options.root,
     includeTypes: options.includeTypes,
     scanBindings: options.scanBindings,
@@ -150,7 +148,7 @@ export async function analyzeService(options: AnalyzeServiceOptions): Promise<An
     explicitBindings: options.explicitBindings,
   });
 
-  const invalid = validateAtlasFacts(facts);
+  const invalid = validateAineFacts(facts);
   if (invalid) {
     throw new Error(`generated facts failed schema validation: ${invalid}`);
   }

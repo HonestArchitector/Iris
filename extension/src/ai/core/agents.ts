@@ -1,4 +1,4 @@
-// Builds what an agent sends to the model: its instructions and a context made of Nomos data and source code.
+// Builds what an agent sends to the model: its instructions and a context made of Iris data and source code.
 // The same requests serve the VS Code agents and the prompts of the MCP server, so any MCP client gets the same agents.
 import fs from "node:fs";
 import path from "node:path";
@@ -78,7 +78,7 @@ function codeBlock(selected: Selected, sources: Sources, changed?: Map<string, L
   const header = `### ${fn.id} (${fn.kind ?? "function"}, ${language}) — ${fn.location.file}:${fn.location.startLine}-${end}`;
   const lines = sources.lines(fn.location.file);
   const parts = [header, `Metrics: ${metricsLine(fn)}`];
-  if (findings.length) parts.push("Nomos findings:", ...findings.map(findingLine));
+  if (findings.length) parts.push("Iris findings:", ...findings.map(findingLine));
   if (!lines) {
     parts.push("(source file not readable from the analyzed root)");
     return parts.join("\n");
@@ -106,7 +106,7 @@ function projectSection(snapshot: Snapshot): string {
 }
 
 function paradigmSection(snapshot: Snapshot, modules: Set<string> | undefined): string {
-  const lines = ["## Paradigms of the modules", "Active paradigms and the evidence Nomos found (kind × count)."];
+  const lines = ["## Paradigms of the modules", "Active paradigms and the evidence Iris found (kind × count)."];
   let shown = 0;
   let hidden = 0;
   for (const run of snapshot.runs) {
@@ -130,7 +130,7 @@ function paradigmSection(snapshot: Snapshot, modules: Set<string> | undefined): 
       if (!skipped.has(key)) skipped.set(key, `- ${s.ruleId} skipped (${s.reason})${s.module ? ` in ${s.module}` : ""}: ${s.message}`);
     }
   }
-  if (skipped.size) lines.push("", "Rules Nomos did not apply here:", ...[...skipped.keys()].sort(ordinal).slice(0, 100).map((k) => skipped.get(k)!));
+  if (skipped.size) lines.push("", "Rules Iris did not apply here:", ...[...skipped.keys()].sort(ordinal).slice(0, 100).map((k) => skipped.get(k)!));
   return lines.join("\n");
 }
 

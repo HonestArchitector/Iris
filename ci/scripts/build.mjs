@@ -1,4 +1,4 @@
-// Copies the JSON schemas needed by nomos-ci and compiles TypeScript sources into dist/ for npm packaging / npx.
+// Copies the JSON schemas needed by iris-ci and compiles TypeScript sources into dist/ for npm packaging / npx.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -9,7 +9,7 @@ const repoContracts = path.resolve(ciDir, "../contracts");
 const localContracts = path.join(ciDir, "contracts");
 
 fs.mkdirSync(localContracts, { recursive: true });
-for (const file of ["nomos.schema.json", "facts.schema.json"]) {
+for (const file of ["iris.schema.json", "facts.schema.json"]) {
   fs.copyFileSync(path.join(repoContracts, file), path.join(localContracts, file));
 }
 

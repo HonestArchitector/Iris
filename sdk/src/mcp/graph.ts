@@ -1,4 +1,4 @@
-import type { AtlasEdge, AtlasFacts, AtlasModule } from "../domain/atlasFacts.ts";
+import type { AineEdge, AineFacts, AineModule } from "../domain/aineFacts.ts";
 
 function compareStrings(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
@@ -8,7 +8,7 @@ function compareStrings(a: string, b: string): number {
  * Finds all module dependency cycles (Strongly Connected Components with >1 member)
  * using Tarjan's algorithm. Deterministic Ordinal ordering.
  */
-export function findModuleCycles(facts: AtlasFacts): string[][] {
+export function findModuleCycles(facts: AineFacts): string[][] {
   const adj = new Map<string, string[]>();
   for (const m of facts.modules) adj.set(m.id, []);
   for (const e of facts.edges ?? []) {
@@ -65,19 +65,19 @@ export function findModuleCycles(facts: AtlasFacts): string[][] {
 }
 
 export interface ModuleDependencyReport {
-  module: AtlasModule;
-  outgoing: AtlasEdge[];
-  incoming: AtlasEdge[];
+  module: AineModule;
+  outgoing: AineEdge[];
+  incoming: AineEdge[];
   blastRadiusCount: number;
   blastRadiusModules: string[];
 }
 
 /**
  * Computes direct incoming/outgoing edges and transitive reverse-dependency blast radius
- * for a single module in `AtlasFacts`.
+ * for a single module in `AineFacts`.
  */
 export function computeModuleDependencies(
-  facts: AtlasFacts,
+  facts: AineFacts,
   moduleId: string,
 ): ModuleDependencyReport | undefined {
   const mod = facts.modules.find((m) => m.id === moduleId);
@@ -133,7 +133,7 @@ export interface OverviewSummary {
 }
 
 /** Builds a compact, strictly factual overview of the service architecture. */
-export function summarizeOverview(facts: AtlasFacts): OverviewSummary {
+export function summarizeOverview(facts: AineFacts): OverviewSummary {
   const layers: Record<string, number> = {};
   for (const m of facts.modules) {
     const key = m.layer ?? "unassigned";

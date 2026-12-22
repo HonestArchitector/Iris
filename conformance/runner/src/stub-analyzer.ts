@@ -3,12 +3,12 @@
 const [command] = process.argv.slice(2);
 if (command === "manifest") {
   console.log(JSON.stringify({
-    name: "nomos-stub", language: "csharp", version: "0.0.0", schemaVersion: "1.0.0", paradigms: [],
+    name: "iris-stub", language: "csharp", version: "0.0.0", schemaVersion: "1.0.0", paradigms: [],
     capabilities: { semantic: false, supportedRules: [] }, rules: [],
   }));
 } else if (command === "analyze") {
   console.log(JSON.stringify({
-    schemaVersion: "1.0.0", analyzer: { name: "nomos-stub", version: "0.0.0", language: "csharp" },
+    schemaVersion: "1.0.0", analyzer: { name: "iris-stub", version: "0.0.0", language: "csharp" },
     files: [], modules: [], types: [], functions: [], dependencies: [], skippedRules: [], diagnostics: [],
   }));
 } else {

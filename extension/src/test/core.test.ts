@@ -156,7 +156,7 @@ test("findModuleTarget resolves by module id, type id or active file with its fo
 });
 
 test("snapshots round-trip through globalStorage and diffRuns computes pure deltas", () => {
-  const tmp = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "nomos-cache-"));
+  const tmp = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "iris-cache-"));
   try {
     const file = snapshotPath(tmp, ["/ws/b", "/ws/a"]);
     assert.equal(file, snapshotPath(tmp, ["/ws/a", "/ws/b"]));
@@ -353,7 +353,7 @@ function fakeAnalyzer(folder: string, exitCode: number): string[] {
 }
 
 function workspaceWith(exitCode: number) {
-  const folder = fs.mkdtempSync(path.join(fs.realpathSync(process.env.TEMP ?? process.env.TMPDIR ?? "/tmp"), "nomos-"));
+  const folder = fs.mkdtempSync(path.join(fs.realpathSync(process.env.TEMP ?? process.env.TMPDIR ?? "/tmp"), "iris-"));
   const config = { language: "toy", command: fakeAnalyzer(folder, exitCode) };
   fs.writeFileSync(path.join(folder, "iris.json"), JSON.stringify({ schemaVersion: "1.0.0", analyzers: [config] }));
   return { folder, config, workspace: readWorkspace(folder) };
@@ -387,13 +387,13 @@ test("a failure names the error lines of stdout when stderr only summarizes", as
 
 test("a command that cannot start is a readable error", async () => {
   const { folder, workspace } = workspaceWith(0);
-  await assert.rejects(readManifest({ language: "toy", command: ["no-such-program-nomos"] }, folder), /cannot start/);
+  await assert.rejects(readManifest({ language: "toy", command: ["no-such-program-iris"] }, folder), /cannot start/);
   await assert.rejects(readManifest({ language: "toy", command: [process.execPath], cwd: "missing" }, folder), /working directory .*missing does not exist/);
   assert.equal(workspace.analyzers.length, 1);
 });
 
 function temporaryFolder(): string {
-  return fs.mkdtempSync(path.join(fs.realpathSync(process.env.TEMP ?? process.env.TMPDIR ?? "/tmp"), "nomos-"));
+  return fs.mkdtempSync(path.join(fs.realpathSync(process.env.TEMP ?? process.env.TMPDIR ?? "/tmp"), "iris-"));
 }
 
 /** An optional runtime as a registry would describe it; the names are placeholders, the extension knows no language. */
@@ -502,7 +502,7 @@ test("without iris.json the bundled analyzers whose files exist run on their def
   assert.deepEqual(selected.map((a) => a.language), ["toy"]);
 
   // VS Code hands out the storage path without creating the folder.
-  const storage = path.join(temporaryFolder(), "globalStorage", "iris.nomos");
+  const storage = path.join(temporaryFolder(), "globalStorage", "iris.iris");
   assert.throws(() => launchConfig(selected[0], bundle, storage), /Toy runtime is required/);
   const config = launchConfig(selected[0], bundle, storage, process.execPath);
   assert.deepEqual(config.command, [process.execPath, `${bundle}/toy.js`]);
@@ -560,7 +560,7 @@ test("without iris.json the chosen practices reach the analyzer through a worksp
   const workspace = implicitWorkspace(config, ["security"]);
   const file = writeWorkspaceFile(workspace, storage, "folder-toy");
   assert.equal(path.dirname(path.dirname(file)), storage);
-  checkContract("nomos", JSON.parse(fs.readFileSync(file, "utf8")), "generated workspace file");
+  checkContract("iris", JSON.parse(fs.readFileSync(file, "utf8")), "generated workspace file");
 
   const project = temporaryFolder();
   await analyze(config, project, workspace, undefined, file);
@@ -602,8 +602,8 @@ test("Russian templates pick word forms and finding texts come from rules.json (
 
   const bundle = readBundle(path.join(__dirname, "..", "..", "l10n", "bundle.l10n.ru.json"));
   const t = translator(bundle, "ru");
-  assert.equal(t("{0} rules", 3), "3 правила");
-  assert.equal(translator(bundle, "en")("{0} rules", 3), "3 rules");
+  assert.equal(t("Show {0} more", 3), "Показать ещё 3");
+  assert.equal(translator(bundle, "en")("Show {0} more", 3), "Show 3 more");
   const skip = { ruleId: "CC001", module: "A", reason: "disabled-by-config", message: "Rule belongs to practice clean-code, which is not selected" };
   assert.equal(describeSkip(skip, rules, translator(bundle, "en"), ["Clean Code"]), skip.message);
   assert.equal(describeSkip(skip, rules, t, ["Чистый код (Clean Code)"]), "Правило входит в невыбранные практики: Чистый код (Clean Code)");
@@ -710,7 +710,7 @@ test("aiContext builders produce compact structured markdown for findings, score
   assert.match(snippet.code, /3: l3/);
 
   const findingMd = buildFindingContext(sampleRun, sampleFinding, snippet, "en");
-  assert.match(findingMd, /# Nomos finding: DES001/);
+  assert.match(findingMd, /# Iris finding: DES001/);
   assert.match(findingMd, /a\.toy:3/);
   assert.match(findingMd, /iris-disable-next-line DES001/);
 
@@ -724,12 +724,12 @@ test("aiContext builders produce compact structured markdown for findings, score
     inputs: { unitsInCycles: 2 },
     locations: [{ label: "X", detail: "in cycle", file: "a.toy", line: 2 }],
   }, snippet, "ru");
-  assert.match(scoreMd, /# Nomos Score problem: acyclic/);
+  assert.match(scoreMd, /# Iris Structural Metrics problem: acyclic/);
   assert.match(scoreMd, /a\.toy:2/);
   assert.match(scoreMd, /рефакторинга/);
 
   const graphMd = buildGraphNodeContext(sampleRun, { id: "A.X", role: "type", language: "toy" }, "en");
-  assert.match(graphMd, /# Nomos dependency type: A\.X/);
+  assert.match(graphMd, /# Iris dependency type: A\.X/);
   assert.match(graphMd, /WMC=2/);
   assert.match(graphMd, /B\.Y \(call\)/);
 });

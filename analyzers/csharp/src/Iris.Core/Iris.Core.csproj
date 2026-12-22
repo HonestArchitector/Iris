@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Iris.Abstractions\Iris.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

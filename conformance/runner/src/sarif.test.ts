@@ -13,7 +13,7 @@ function log(measured: unknown): string {
       results: [{
         ruleId: "CC001", ruleIndex: 0, level: "warning", message: { text: "long" },
         locations: [{ physicalLocation: { artifactLocation: { uri: "a.cs" }, region: { startLine: 3 } } }],
-        partialFingerprints: { "nomos/v1": "abc" },
+        partialFingerprints: { "iris/v1": "abc" },
         properties: { severity: "minor", confidence: "high", explanation: "because", entity: "A.F", measured },
       }],
     }],

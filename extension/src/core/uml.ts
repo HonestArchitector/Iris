@@ -265,7 +265,7 @@ const quote = (text: string) => `"${text.replace(/"/g, "'")}"`;
 /** Text for PlantUML: classes by id with short aliases, members in order, then the relations. */
 export function toPlantUml(diagram: ClassDiagram): string {
   const alias = new Map(diagram.classes.map((c, i) => [c.id, `C${i + 1}`]));
-  // ASCII only where Nomos chooses the text: Java reads the file in the system charset unless told otherwise.
+  // ASCII only where Iris chooses the text: Java reads the file in the system charset unless told otherwise.
   const lines = ["@startuml", `title ${diagram.title.replace(/↔/g, "<->")}`, "hide empty members", ""];
   for (const c of diagram.classes) {
     const keyword = c.isInterface ? "interface" : c.isEnum ? "enum" : c.isAbstract ? "abstract class" : "class";

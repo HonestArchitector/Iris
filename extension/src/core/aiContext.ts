@@ -1,6 +1,6 @@
 /**
  * Compact structured Markdown context builders for external AI agents and VS Code Chat (Stage 26).
- * Pure data transformations over Nomos facts, findings, and Score problems — no VS Code API dependency.
+ * Pure data transformations over Iris facts, findings, and Score problems — no VS Code API dependency.
  */
 import type { ArchitectureReport, ArchitectureViolation } from "./architecture";
 import type { AnalysisRun, Finding } from "./model";
@@ -80,7 +80,7 @@ function isInCycle(run: AnalysisRun, id: string): boolean {
   return (run.facts.cycles ?? []).some((c) => c.members.includes(id));
 }
 
-/** Compact Markdown context for a single Nomos finding. */
+/** Compact Markdown context for a single Iris finding. */
 export function buildFindingContext(
   run: AnalysisRun,
   finding: Finding,
@@ -88,7 +88,7 @@ export function buildFindingContext(
   locale: Locale = "en",
 ): string {
   const lines: string[] = [];
-  lines.push(`# Nomos finding: ${finding.ruleId} — ${finding.ruleTitle}`);
+  lines.push(`# Iris finding: ${finding.ruleId} — ${finding.ruleTitle}`);
   lines.push("");
   lines.push(`- **File:** \`${finding.file}:${finding.startLine}${finding.endLine > finding.startLine ? `-${finding.endLine}` : ""}\``);
   if (finding.module) lines.push(`- **Module:** \`${finding.module}\`${isInCycle(run, finding.module) ? " (in cycle)" : ""}`);
@@ -116,7 +116,7 @@ export function buildFindingContext(
   return lines.join("\n");
 }
 
-/** Compact Markdown context for a Nomos Score key problem. */
+/** Compact Markdown context for a Iris Score key problem. */
 export function buildScoreProblemContext(
   run: AnalysisRun,
   problem: ScoreProblemInput,
@@ -124,7 +124,7 @@ export function buildScoreProblemContext(
   locale: Locale = "en",
 ): string {
   const lines: string[] = [];
-  lines.push(`# Nomos Score problem: ${problem.component} (−${problem.lost.toFixed(1)} pts)`);
+  lines.push(`# Iris Structural Metrics problem: ${problem.component} (−${problem.lost.toFixed(1)} pts)`);
   lines.push("");
   lines.push(`- **Module:** \`${problem.name}\` (\`${problem.module}\`)${isInCycle(run, problem.module) ? " — in cycle" : ""}`);
   lines.push(`- **Language:** ${run.language}`);
@@ -175,7 +175,7 @@ export function buildGraphNodeContext(
 ): string {
   const lines: string[] = [];
   const role = node.role ?? "node";
-  lines.push(`# Nomos dependency ${role}: ${node.id}`);
+  lines.push(`# Iris dependency ${role}: ${node.id}`);
   lines.push("");
   lines.push(`- **Language:** ${run.language}`);
   const inCycle = isInCycle(run, node.id);
@@ -237,7 +237,7 @@ export function buildArchitectureContext(
 ): string {
   const lines: string[] = [];
   if (violation) {
-    lines.push(`# Nomos Architecture Deviation (${violation.ruleId}): ${violation.fromName} → ${violation.toName}`);
+    lines.push(`# Iris Architecture Deviation (${violation.ruleId}): ${violation.fromName} → ${violation.toName}`);
     lines.push("");
     lines.push(`- **Pattern:** ${report.pattern} (${report.mode}, fit=${report.fitScore}%, compliance=${report.compliance}%)`);
     lines.push(`- **Deviation kind:** \`${violation.kind}\` (${violation.fromRole} → ${violation.toRole})`);
@@ -258,7 +258,7 @@ export function buildArchitectureContext(
     return lines.join("\n");
   }
 
-  lines.push(`# Nomos Architecture Overview: ${report.pattern}`);
+  lines.push(`# Iris Architecture Overview: ${report.pattern}`);
   lines.push("");
   lines.push(`- **Mode:** ${report.mode} (confidence: ${report.confidence})`);
   lines.push(`- **Fit score:** ${report.fitScore}% | **Coverage:** ${report.coverage}% (${report.classifiedModules}/${report.totalModules} modules) | **Compliance:** ${report.compliance}%`);

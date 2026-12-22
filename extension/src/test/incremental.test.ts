@@ -8,14 +8,14 @@ import { analyzerCacheDir, analyzerMatchesFile, changedArgument, globMatches, me
 import type { AnalysisRun, Facts } from "../core/model";
 import { analyze } from "../core/runner";
 
-function tempDir(prefix = "nomos-inc-"): string {
+function tempDir(prefix = "iris-inc-"): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 }
 
 function fakeRun(language: string, root: string, files: string[], loc = 10, findings = 0): AnalysisRun {
   const facts: Facts = {
     schemaVersion: "1.3.0",
-    analyzer: { name: `nomos-${language}`, version: "0.1.0", language },
+    analyzer: { name: `iris-${language}`, version: "0.1.0", language },
     files: files.map((p) => ({ path: p, lines: loc, loc, module: "m", parsed: true })),
     modules: [{ id: "m", name: "m", files, loc, metrics: { ca: 0, ce: 0, instability: null, abstractness: null, distance: null }, activeParadigms: [], paradigmEvidence: [] }],
     types: [],

@@ -28,7 +28,7 @@ import { manageExcludesFlow, readFolderScopeRules } from "./ui/excludeManager";
 import { interfaceTranslator } from "./ui/translate";
 import { SidebarViewProvider } from "./ui/sidebarView";
 import type { SidebarFindingItem } from "./ui/sidebarView";
-import { NomosCodeActionProvider } from "./ui/codeActions";
+import { IrisCodeActionProvider } from "./ui/codeActions";
 import { askAiAboutFinding, copyFindingAiContext } from "./ui/aiBridge";
 import { initAiAvailability } from "./ui/aiAvailability";
 import { ScorePanel } from "./score/panel";
@@ -41,7 +41,7 @@ import type { ModuleRef, TreeTexts } from "./ui/trees";
 const DeclinedPacksKey = "iris.declinedPacks";
 
 /** What the end-to-end test and the agents/score extensions read (D-063, D-065); the extension has no other public surface. */
-export interface NomosApi { runs(): AnalysisRun[]; previousRuns?(): AnalysisRun[]; isStale?(): boolean; errors(): string[]; registry(): Registry; onDidAnalyze: vscode.Event<void> }
+export interface IrisApi { runs(): AnalysisRun[]; previousRuns?(): AnalysisRun[]; isStale?(): boolean; errors(): string[]; registry(): Registry; onDidAnalyze: vscode.Event<void> }
 
 const severities: Record<Finding["level"], vscode.DiagnosticSeverity> = {
   error: vscode.DiagnosticSeverity.Error,
@@ -141,7 +141,7 @@ class MetricLens implements vscode.CodeLensProvider {
   }
 }
 
-export function activate(context: vscode.ExtensionContext): NomosApi {
+export function activate(context: vscode.ExtensionContext): IrisApi {
   let rawRuns: AnalysisRun[] = [];
   let runs: AnalysisRun[] = [];
   let previousRuns: AnalysisRun[] = [];
@@ -529,7 +529,7 @@ export function activate(context: vscode.ExtensionContext): NomosApi {
       // "0 findings" here would read as a clean result although nothing ran.
       status.command = "iris.analyze";
       status.text = `$(telescope) ${t("Iris: nothing to analyze")}`;
-      status.tooltip = [t("No folder has a iris.json or files that an installed analyzer reads. Click to analyze again."),
+      status.tooltip = [t("No folder has an iris.json or files that an installed analyzer reads. Click to analyze again."),
         ...(missingIds.size ? [t("Language packs for the files found: {0}", [...missingIds].join(", "))] : [])].join("\n");
     } else {
       const affectedLanguages = stale ? [...new Set(pendingAffected().map((a) => a.language))] : [];
@@ -830,8 +830,8 @@ export function activate(context: vscode.ExtensionContext): NomosApi {
     vscode.languages.registerCodeLensProvider({ scheme: "file" }, lenses),
     vscode.languages.registerCodeActionsProvider(
       { scheme: "file" },
-      new NomosCodeActionProvider(() => runs, t),
-      { providedCodeActionKinds: NomosCodeActionProvider.providedCodeActionKinds },
+      new IrisCodeActionProvider(() => runs, t),
+      { providedCodeActionKinds: IrisCodeActionProvider.providedCodeActionKinds },
     ),
     vscode.window.onDidChangeActiveTextEditor(() => refreshCurrentFile()),
     vscode.commands.registerCommand("iris.askAiFinding", (arg?: { run: AnalysisRun; finding: Finding }) => {
@@ -955,7 +955,7 @@ export function activate(context: vscode.ExtensionContext): NomosApi {
     void refreshOnboarding();
   }
 
-  const api: NomosApi = { runs: () => runs, previousRuns: () => previousRuns, isStale: () => stale, errors: () => errors, registry, onDidAnalyze: analyzedEvent.event };
+  const api: IrisApi = { runs: () => runs, previousRuns: () => previousRuns, isStale: () => stale, errors: () => errors, registry, onDidAnalyze: analyzedEvent.event };
   registerAi(context, api);
   return api;
 }

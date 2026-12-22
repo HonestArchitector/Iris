@@ -12,7 +12,7 @@ import { flattenSarif, readSnapshot, writeSnapshot } from "../ai/core/snapshot";
 import { handle } from "../ai/mcp/server";
 
 function temp(): string {
-  return fs.mkdtempSync(path.join(os.tmpdir(), "nomos-agents-"));
+  return fs.mkdtempSync(path.join(os.tmpdir(), "iris-agents-"));
 }
 
 const metrics = (m: Record<string, number>) => ({ cyclomatic: 1, lines: 3, timeDegree: 0, timeLogFactor: 0, timeExponential: 0, spaceDegree: 0, allocationDepth: 0, ...m });
@@ -179,12 +179,12 @@ test("the MCP server answers initialize, lists tools and prompts, and reports a 
   const prompts = handle({ jsonrpc: "2.0", id: 3, method: "prompts/list" }, options) as any;
   assert.deepEqual(prompts.result.prompts.map((p: any) => p.name), ["review", "performance", "architecture"]);
   const resources = handle({ jsonrpc: "2.0", id: 6, method: "resources/list" }, options) as any;
-  assert.deepEqual(resources.result.resources.map((r: any) => r.uri), ["nomos://overview", "nomos://findings", "nomos://cycles", "nomos://diff", "nomos://score"]);
+  assert.deepEqual(resources.result.resources.map((r: any) => r.uri), ["iris://overview", "iris://findings", "iris://cycles", "iris://diff", "iris://score"]);
   const pkgVersion = (JSON.parse(fs.readFileSync(path.resolve(__dirname, "..", "..", "package.json"), "utf8")) as { version: string }).version;
   assert.equal(init.result.serverInfo.version, pkgVersion);
   const call = handle({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "iris_overview", arguments: {} } }, options) as any;
   assert.equal(call.result.isError, true);
-  assert.match(call.result.content[0].text, /run the Nomos analysis first/);
+  assert.match(call.result.content[0].text, /run the Iris analysis first/);
   const unknown = handle({ jsonrpc: "2.0", id: 5, method: "nope" }, options) as any;
   assert.equal(unknown.error.code, -32601);
 });
@@ -218,7 +218,7 @@ test("the MCP server over stdio serves tools and the performance prompt from a s
   assert.equal(hotspots.total, 2);
   assert.equal(hotspots.functions[0].name, "third");
   assert.equal(answers[2].result.isError, true);
-  assert.match(answers[3].result.messages[0].content.text, /Nomos Performance/);
+  assert.match(answers[3].result.messages[0].content.text, /Iris Performance/);
   assert.match(answers[3].result.messages[0].content.text, /src\/a\.third/);
 });
 
@@ -273,13 +273,13 @@ test("MCP architecture tools, diff, resources and architecture prompt work deter
   const filtered = JSON.parse((handle({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "iris_findings", arguments: { module: "src/a", category: "Algorithms", confidence: "low" } } }, options) as any).result.content[0].text);
   assert.equal(filtered.total, 1);
 
-  const res = handle({ jsonrpc: "2.0", id: 6, method: "resources/read", params: { uri: "nomos://cycles" } }, options) as any;
-  assert.equal(res.result.contents[0].uri, "nomos://cycles");
+  const res = handle({ jsonrpc: "2.0", id: 6, method: "resources/read", params: { uri: "iris://cycles" } }, options) as any;
+  assert.equal(res.result.contents[0].uri, "iris://cycles");
   assert.equal(JSON.parse(res.result.contents[0].text).total, 1);
 
   const prompt = handle({ jsonrpc: "2.0", id: 7, method: "prompts/get", params: { name: "architecture", arguments: { scope: "all" } } }, options) as any;
   const text: string = prompt.result.messages[0].content.text;
-  assert.match(text, /Nomos Architecture/);
+  assert.match(text, /Iris Architecture/);
   assert.match(text, /src\/a -> src\/b/);
   assert.match(text, /src\/a\.Hub/);
 
@@ -295,7 +295,7 @@ test("MCP architecture tools, diff, resources and architecture prompt work deter
   assert.equal(scoreMod.languages[0].modules[0].id, "src/a");
   assert.ok(Array.isArray(scoreMod.languages[0].modules[0].scores));
 
-  const scoreRes = handle({ jsonrpc: "2.0", id: 10, method: "resources/read", params: { uri: "nomos://score" } }, options) as any;
-  assert.equal(scoreRes.result.contents[0].uri, "nomos://score");
+  const scoreRes = handle({ jsonrpc: "2.0", id: 10, method: "resources/read", params: { uri: "iris://score" } }, options) as any;
+  assert.equal(scoreRes.result.contents[0].uri, "iris://score");
   assert.equal(JSON.parse(scoreRes.result.contents[0].text).languages[0].language, "fake");
 });

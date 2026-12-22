@@ -50,7 +50,7 @@ function codeMeaning(code: number | null, t: Translate): string {
 
 export function readWorkspace(folder: string): Workspace {
   const file = path.join(folder, WorkspaceFileName);
-  return checkContract<Workspace>("nomos", parseJson(fs.readFileSync(file, "utf8"), WorkspaceFileName), WorkspaceFileName);
+  return checkContract<Workspace>("iris", parseJson(fs.readFileSync(file, "utf8"), WorkspaceFileName), WorkspaceFileName);
 }
 
 /**

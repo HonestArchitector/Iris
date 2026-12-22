@@ -1,0 +1,26 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Iris.Abstractions/Iris.Abstractions.csproj" />
+    <Project Path="src/Iris.Analyzer.CSharp/Iris.Analyzer.CSharp.csproj" />
+    <Project Path="src/Iris.Analyzers.Algorithms/Iris.Analyzers.Algorithms.csproj" />
+    <Project Path="src/Iris.Analyzers.CleanCode/Iris.Analyzers.CleanCode.csproj" />
+    <Project Path="src/Iris.Analyzers.Design/Iris.Analyzers.Design.csproj" />
+    <Project Path="src/Iris.Analyzers.Maintainability/Iris.Analyzers.Maintainability.csproj" />
+    <Project Path="src/Iris.Analyzers.Paradigms/Iris.Analyzers.Paradigms.csproj" />
+    <Project Path="src/Iris.Analyzers.Patterns/Iris.Analyzers.Patterns.csproj" />
+    <Project Path="src/Iris.Analyzers.Principles/Iris.Analyzers.Principles.csproj" />
+    <Project Path="src/Iris.Analyzers.Security/Iris.Analyzers.Security.csproj" />
+    <Project Path="src/Iris.Core/Iris.Core.csproj" />
+    <Project Path="src/Iris.Facts/Iris.Facts.csproj" />
+    <Project Path="src/Iris.Graph/Iris.Graph.csproj" />
+    <Project Path="src/Iris.Languages.CSharp/Iris.Languages.CSharp.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Iris.Analyzers.Tests/Iris.Analyzers.Tests.csproj" />
+    <Project Path="tests/Iris.Analyzer.Tests/Iris.Analyzer.Tests.csproj" />
+    <Project Path="tests/Iris.Core.Tests/Iris.Core.Tests.csproj" />
+    <Project Path="tests/Iris.Facts.Tests/Iris.Facts.Tests.csproj" />
+    <Project Path="tests/Iris.Graph.Tests/Iris.Graph.Tests.csproj" />
+    <Project Path="tests/Iris.Languages.Tests/Iris.Languages.Tests.csproj" />
+  </Folder>
+</Solution>

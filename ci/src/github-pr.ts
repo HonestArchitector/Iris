@@ -1,4 +1,4 @@
-// Entry point for the Nomos GitHub Action (action.yml, D-074):
+// Entry point for the Iris GitHub Action (action.yml, D-074):
 // 1) Optionally builds a base-ref baseline in a temporary git worktree for PR architectural delta.
 // 2) Runs iris-ci on the current checkout.
 // 3) Posts or updates a single PR comment marked with <!-- iris-pr-comment --> via GitHub REST API (no extra deps).
@@ -20,7 +20,7 @@ export interface UpsertCommentOptions {
   fetchImpl?: typeof fetch;
 }
 
-/** Finds an existing Nomos PR comment by marker and updates it, or creates a new one. */
+/** Finds an existing Iris PR comment by marker and updates it, or creates a new one. */
 export async function upsertPrComment(options: UpsertCommentOptions): Promise<"created" | "updated"> {
   const apiUrl = (options.apiUrl || process.env.GITHUB_API_URL || "https://api.github.com").replace(/\/+$/, "");
   const doFetch = options.fetchImpl ?? fetch;
@@ -86,7 +86,7 @@ function buildBaseBaseline(root: string, baseRef: string, commonArgs: string[], 
       }
     }
 
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nomos-base-"));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "iris-base-"));
     const worktreeDir = path.join(tmp, "wt");
     const baseOutDir = path.join(tmp, "out");
     const added = git(["worktree", "add", "--detach", worktreeDir, resolvedRef], root);
@@ -126,7 +126,7 @@ async function runAction(): Promise<number> {
   }
 
   let baselineFile: string | undefined;
-  const tmpBaselineDir = baseRef ? fs.mkdtempSync(path.join(os.tmpdir(), "nomos-baseline-")) : undefined;
+  const tmpBaselineDir = baseRef ? fs.mkdtempSync(path.join(os.tmpdir(), "iris-baseline-")) : undefined;
   if (baseRef && tmpBaselineDir) {
     const candidate = path.join(tmpBaselineDir, "base.json");
     const ok = await buildBaseBaseline(targetPath, baseRef, commonArgs, candidate);
@@ -155,7 +155,7 @@ async function runAction(): Promise<number> {
   if (postComment && prNumber && repository && token && commentBody) {
     try {
       const action = await upsertPrComment({ repository, prNumber, body: commentBody, token });
-      console.log(`Nomos PR comment ${action} on ${repository}#${prNumber}`);
+      console.log(`Iris PR comment ${action} on ${repository}#${prNumber}`);
     } catch (err) {
       console.error(`warning: could not post PR comment: ${err instanceof Error ? err.message : String(err)}`);
     }
