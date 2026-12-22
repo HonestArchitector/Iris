@@ -1,0 +1,6 @@
+{
+  "schemaVersion": "1.1.0",
+  "analyzers": [{ "language": "rust", "command": ["iris-rust"] }],
+  "practices": ["security"],
+  "rules": { "SEC001": { "enabled": false } }
+}

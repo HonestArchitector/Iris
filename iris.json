@@ -109,6 +109,20 @@
         "extension/bundle/**",
         "extension/packs/**"
       ]
+    },
+    {
+      "language": "rust",
+      "command": [
+        "node",
+        "analyzers/rust/run.mjs"
+      ],
+      "exclude": [
+        "conformance/**",
+        "**/target/**",
+        "**/node_modules/**",
+        "extension/bundle/**",
+        "extension/packs/**"
+      ]
     }
   ],
   "layers": [

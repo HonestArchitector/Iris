@@ -21,6 +21,9 @@ export const kotlinPracticesPath = path.join(repoRoot, "analyzers", "kotlin", "s
 /** The Ruby analyzer reads them with json from the standard library (D-061). */
 export const rubyRulesPath = path.join(repoRoot, "analyzers", "ruby", "lib", "nomos_ruby", "rules.json");
 export const rubyPracticesPath = path.join(repoRoot, "analyzers", "ruby", "lib", "nomos_ruby", "practices.json");
+/** The Rust analyzer embeds them with include_str! (D-080). */
+export const rustRulesPath = path.join(repoRoot, "analyzers", "rust", "src", "rules.json");
+export const rustPracticesPath = path.join(repoRoot, "analyzers", "rust", "src", "practices.json");
 /** The extension lists the practices to choose from; it reads them as data (D-051). */
 export const extensionPracticesPath = path.join(repoRoot, "extension", "practices.json");
 /** The extension and ci show rule texts and finding templates in the interface language (spec/l10n.md, D-052). */
@@ -53,6 +56,7 @@ export function generatedFiles(): { file: string; content: string }[] {
     { file: javaRulesPath, content: rules },
     { file: kotlinRulesPath, content: rules },
     { file: rubyRulesPath, content: rules },
+    { file: rustRulesPath, content: rules },
     { file: goPracticesPath, content: practices },
     { file: extensionPracticesPath, content: practices },
     { file: typescriptPracticesPath, content: practices },
@@ -60,6 +64,7 @@ export function generatedFiles(): { file: string; content: string }[] {
     { file: javaPracticesPath, content: practices },
     { file: kotlinPracticesPath, content: practices },
     { file: rubyPracticesPath, content: practices },
+    { file: rustPracticesPath, content: practices },
   ];
 }
 

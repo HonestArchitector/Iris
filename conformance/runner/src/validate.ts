@@ -122,10 +122,13 @@ export function validateRepository(): string[] {
   }
 
   // 4. The workspace file of this repository and the generated rule catalog.
-  const workspace = path.join(repoRoot, "nomos.json");
+  const workspace = fs.existsSync(path.join(repoRoot, "iris.json"))
+    ? path.join(repoRoot, "iris.json")
+    : path.join(repoRoot, "nomos.json");
+  const workspaceName = path.basename(workspace);
   const validateWorkspace = validators.get("nomos")!;
   if (!validateWorkspace(readJson(workspace))) {
-    for (const message of formatErrors(validateWorkspace)) errors.push(`nomos.json: ${message}`);
+    for (const message of formatErrors(validateWorkspace)) errors.push(`${workspaceName}: ${message}`);
   }
   for (const { file, content } of renderRulesDocs()) {
     const documented = fs.existsSync(file) ? fs.readFileSync(file, "utf8").replaceAll("\r\n", "\n") : "";

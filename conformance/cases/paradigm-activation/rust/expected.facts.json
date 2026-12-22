@@ -1,0 +1,32 @@
+{
+  "schemaVersion": "1.3.0",
+  "analyzer": { "name": "hand-computed", "version": "0.0.0", "language": "rust" },
+  "files": [
+    { "path": "pure_str.rs", "lines": 7, "loc": 7 }
+  ],
+  "modules": [
+    {
+      "id": "pure_str",
+      "name": "pure_str",
+      "files": ["pure_str.rs"],
+      "loc": 7,
+      "metrics": { "ca": 0, "ce": 0, "instability": null, "abstractness": null, "distance": null },
+      "paradigmEvidence": [
+        { "paradigm": "functional", "kind": "fp.pure-functions", "count": 1, "description": "pure functions" },
+        { "paradigm": "structural", "kind": "str.free-functions", "count": 1, "description": "free functions" },
+        { "paradigm": "structural", "kind": "str.control-flow", "count": 1, "description": "functions with control flow" }
+      ],
+      "activeParadigms": ["functional", "structural"]
+    }
+  ],
+  "types": [],
+  "functions": [
+    { "id": "pure_str::calc", "name": "calc", "module": "pure_str", "kind": "function", "visibility": "public", "location": { "file": "pure_str.rs", "startLine": 1 }, "metrics": { "cyclomatic": 2, "maxNesting": 1, "parameterCount": 1, "lines": 7 } }
+  ],
+  "dependencies": [],
+  "cycles": [],
+  "skippedRules": [
+    { "ruleId": "OOP001", "module": "pure_str", "reason": "paradigm-not-detected", "message": "oop rule not applicable: no oop evidence in module pure_str" }
+  ],
+  "diagnostics": []
+}

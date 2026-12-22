@@ -1,0 +1,9 @@
+pub struct C1 { pub v: i32 }
+pub struct C2 { pub prev: C1 }
+pub struct C3 { pub prev: C2 }
+pub struct C4 { pub prev: C3 }
+pub struct C5 { pub prev: C4 }
+pub struct C6 { pub prev: C5 }
+pub struct C7 { pub prev: C6 }
+pub struct C8 { pub prev: C7 }
+pub struct C9 { pub prev: C8 }

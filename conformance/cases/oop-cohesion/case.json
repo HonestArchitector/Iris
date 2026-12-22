@@ -18,7 +18,8 @@
     "python",
     "java",
     "kotlin",
-    "ruby"
+    "ruby",
+    "rust"
   ],
   "parity": [
     {
@@ -32,7 +33,8 @@
         "python": "cohesion.Mixed",
         "java": "oc.Mixed",
         "kotlin": "oc.Mixed",
-        "ruby": "Cohesion::Mixed"
+        "ruby": "Cohesion::Mixed",
+        "rust": "oc::Mixed"
       }
     },
     {
@@ -46,7 +48,8 @@
         "python": "cohesion.Mixed",
         "java": "oc.Mixed",
         "kotlin": "oc.Mixed",
-        "ruby": "Cohesion::Mixed"
+        "ruby": "Cohesion::Mixed",
+        "rust": "oc::Mixed"
       }
     },
     {
@@ -60,7 +63,8 @@
         "python": "cohesion.Mixed",
         "java": "oc.Mixed",
         "kotlin": "oc.Mixed",
-        "ruby": "Cohesion::Mixed"
+        "ruby": "Cohesion::Mixed",
+        "rust": "oc::Mixed"
       }
     },
     {
@@ -74,7 +78,8 @@
         "python": "cohesion.Mixed",
         "java": "oc.Mixed",
         "kotlin": "oc.Mixed",
-        "ruby": "Cohesion::Mixed"
+        "ruby": "Cohesion::Mixed",
+        "rust": "oc::Mixed"
       }
     },
     {
@@ -88,7 +93,8 @@
         "python": "cohesion.Mixed",
         "java": "oc.Mixed",
         "kotlin": "oc.Mixed",
-        "ruby": "Cohesion::Mixed"
+        "ruby": "Cohesion::Mixed",
+        "rust": "oc::Mixed"
       }
     },
     {
@@ -102,7 +108,8 @@
         "python": "cohesion.Mixed",
         "java": "oc.Mixed",
         "kotlin": "oc.Mixed",
-        "ruby": "Cohesion::Mixed"
+        "ruby": "Cohesion::Mixed",
+        "rust": "oc::Mixed"
       }
     }
   ]

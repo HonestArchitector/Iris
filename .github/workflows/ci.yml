@@ -77,6 +77,11 @@ jobs:
       - name: Analyzer Ruby
         working-directory: analyzers/ruby
         run: node run.mjs --test
+      - name: Analyzer Rust
+        working-directory: analyzers/rust
+        run: |
+          cargo test
+          cargo build --release
       - name: Conformance and parity
         working-directory: conformance/runner
         run: npm run all

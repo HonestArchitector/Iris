@@ -1,0 +1,6 @@
+{
+  "results": [
+    { "ruleId": "DSN002", "file": "ring.rs", "startLine": 1 },
+    { "ruleId": "DSN002", "file": "ring.rs", "startLine": 4 }
+  ]
+}

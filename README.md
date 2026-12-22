@@ -6,7 +6,7 @@
 
 **Architectural X-ray & structural context for developers and AI agents — 100% local, statistics and observations without verdicts.**
 
-Dependencies, metrics, algorithmic complexity, paradigms, concurrency (`CON001–CON006`), patterns, clean code and basic security for **C#, Go, TypeScript, JavaScript, Python, Java, Kotlin and Ruby**.
+Dependencies, metrics, algorithmic complexity, paradigms, concurrency (`CON001–CON006`), patterns, clean code and basic security for **C#, Go, TypeScript, JavaScript, Python, Java, Kotlin, Ruby and Rust**.
 
 Every result is a heuristic. Each finding states how confident it is and why it was raised. Iris gives statistics for a developer (or an AI coding agent via MCP / copied context) to read: there are no acceptance thresholds, no pass/fail grades and no exit codes that depend on the number of findings.
 
@@ -17,7 +17,7 @@ Every result is a heuristic. Each finding states how confident it is and why it 
 | Extension | What it does |
 |---|---|
 | [**Iris (All In Eye)**](https://marketplace.visualstudio.com/items?itemName=honestarchitector.iris) | The unified core: interactive Inspector with smart onboarding and Git/confidence filters, Quick Fixes (`iris-disable-next-line`), smart clickable CodeLens, **Architecture View** by default (6 patterns + `ARCH001` violation detection + one-click toolbar switcher) in the unified AINE/Iris Design System (Blueprint Dark & Daylight Light, 5-layer palette), colored **Type Architecture** zones (by role or by file, `← Modules` navigation), clean directed dependency graph & **DSM matrix** without multi-edges, automatic third-party exclusions (`.gitignore`, `.gitmodules`, `iris.exclude`, **Manage Exclusions**), UML class diagrams, built-in **Structural Metrics** dashboard, optional first-run **Quick Tour**, auto-hiding AI buttons (`iris.ai.uiButtons`), built-in chat participants (`@iris-review`, `@iris-perf`, `@iris-arch`) and embedded MCP server; works 100% offline without AI; English and Russian UI |
-| **Iris: C#**, **Go**, **TypeScript and JavaScript**, **Python**, **Java**, **Kotlin**, **Ruby** | Language packs, one native analyzer per language with built-in third-party folder skips, incremental caching, and concurrency heuristics (`CON001–CON006`). The Inspector detects your workspace languages and offers missing packs in one click |
+| **Iris: C#**, **Go**, **TypeScript and JavaScript**, **Python**, **Java**, **Kotlin**, **Ruby**, **Rust** | Language packs, one native analyzer per language with built-in third-party folder skips, incremental caching, and concurrency heuristics (`CON001–CON006`). The Inspector detects your workspace languages and offers missing packs in one click |
 
 <table>
 <tr>
@@ -32,15 +32,15 @@ Every result is a heuristic. Each finding states how confident it is and why it 
 
 ## Parts
 
-Nomos ships in three parts (D-056, D-062):
+Iris ships in three parts (D-056, D-062):
 
-- **The core**, the VS Code extension in `extension/`: the Inspector, dependency graph, UML class diagram, Score dashboards (D-072), built-in AI assistants and MCP server (D-073), findings, settings, localization. It knows no language.
+- **The core**, the VS Code extension in `extension/`: the Inspector, dependency graph, UML class diagram, Structural Metrics dashboards (D-072), built-in AI assistants and MCP server (D-073), findings, settings, localization. It knows no language.
 - **The rule catalog**, `rules.json` and `practices.json`, built from `spec/`. It ships inside the core.
-- **Language analyzers**, `analyzers/<language>/`, each built on the language's own tools. They ship as separate packs: `iris-csharp`, `iris-go`, `iris-typescript` (TypeScript and JavaScript), `iris-python`, `iris-java`, `iris-kotlin`, `iris-ruby`.
+- **Language analyzers**, `analyzers/<language>/`, each built on the language's own tools. They ship as separate packs: `iris-csharp`, `iris-go`, `iris-typescript` (TypeScript and JavaScript), `iris-python`, `iris-java`, `iris-kotlin`, `iris-ruby`, `iris-rust`.
 
 The shared `contracts/` (data formats), `spec/` (formulas, rules, paradigms) and `conformance/` (reference cases every analyzer passes) are one law for all languages.
 
-Next to them are `ci/` (`iris-ci` / `iris-ci` for pipelines) and `sdk/` (standalone Zero-SDK `iris` / `iris-cli` CLI and optional `@aine/iris-sdk` library for exporting `facts.json` (`1.0.0`) and publishing to All In Eye (AINE)).
+Next to them are `ci/` (`iris-ci` for pipelines) and `sdk/` (standalone Zero-SDK `iris` / `iris-cli` CLI and optional `@aine/iris-sdk` library for exporting `facts.json` (`1.0.0`) and publishing to All In Eye (AINE)).
 
 ### Documentation
 

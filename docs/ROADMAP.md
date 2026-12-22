@@ -274,6 +274,17 @@
 
 Готово, когда: все 6 паттернов, `layerRules`, автоопределение и порог публикации в Problems покрыты модульными тестами `architecture.test.ts`; архитектурный вид рендерит чистые схемы без спагетти и переключается выпадающим списком и из настроек; отклонения дублируются в Problems, Score и «Контекст для ИИ»; проверено скриншотами (светлая/тёмная темы, RU/EN), `npm test`, `check-boundary` и `check-l10n` проходят.
 
+## Этап 36. Нативный анализатор Rust (`analyzers/rust/`) — сделано (D-080)
+
+Цель: добавить полноценную поддержку языка Rust на родном синтаксическом парсере (`syn`) перед публикацией `0.1.0`, чтобы анализ Rust работал «из коробки» в VS Code (`iris-rust`), `iris-ci` и `iris-cli` (`sdk/`) без установки Rust у пользователя.
+
+- **Решение и спецификация:** зафиксировать `D-080`, дописать разделы Rust в `spec/paradigms.md`, `spec/metrics.md`, `spec/structure.md`, подключить генерацию `rules.json` и `practices.json` в `conformance/runner`.
+- **Анализатор `analyzers/rust/`:** реализовать протокол (`manifest`, `analyze`), расчёт всех метрик (`spec/metrics.md`), структуры типов (`struct`/`enum`/`trait`/`impl`), подавлений (`iris-disable`), профилей практик (`practices`), шаблонов сообщений EN/RU, парадигм (включая `concurrency`) и правил (`CC*`, `COU*`, `OOP*`, `STR*`, `DSN*`, `ALG*`, `SEC*`, `MNT*`, `FUN*`, `CON001–CON004`).
+- **Conformance:** добавить эталоны Rust во все применимые кейсы `conformance/cases/*` (и `exceptions` с причиной для неприменимых), дописать `parity`, подключить `rust` в `npm run all`.
+- **Упаковка, CI и SDK:** добавить языковой пакет `iris-rust` в `extension/scripts/package.mjs`, `knownPacks`, `.github/workflows/ci.yml` и `packages.yml` (матрица 7 платформ), а также поддержку в `ci/` и `sdk/`.
+
+Готово, когда: `cargo test` в `analyzers/rust/`, `npm run validate` и `npm run all` (с Rust) в `conformance/runner`, `check-boundary` и `check-l10n` в `extension/` проходят; пакет `iris-rust` собирается и работает без `iris.json`.
+
 ## Отложено
 
 Записано, чтобы не потерять; в этапы не входит, пока пользователь не решит иначе.

@@ -14,7 +14,8 @@
     "python",
     "java",
     "kotlin",
-    "ruby"
+    "ruby",
+    "rust"
   ],
   "expectSarif": true,
   "config": true,
@@ -30,7 +31,8 @@
         "python": "chain.C1",
         "java": "blast.chain.C1",
         "kotlin": "blast.chain.C1",
-        "ruby": "Blast::Chain::C1"
+        "ruby": "Blast::Chain::C1",
+        "rust": "chain::C1"
       }
     },
     {
@@ -44,7 +46,8 @@
         "python": "chain.C4",
         "java": "blast.chain.C4",
         "kotlin": "blast.chain.C4",
-        "ruby": "Blast::Chain::C4"
+        "ruby": "Blast::Chain::C4",
+        "rust": "chain::C4"
       }
     },
     {
@@ -58,7 +61,8 @@
         "python": "diamond.Bottom",
         "java": "blast.diamond.Bottom",
         "kotlin": "blast.diamond.Bottom",
-        "ruby": "Blast::Diamond::Bottom"
+        "ruby": "Blast::Diamond::Bottom",
+        "rust": "diamond::Bottom"
       }
     },
     {
@@ -72,7 +76,8 @@
         "python": "ring.R2",
         "java": "blast.ring.R2",
         "kotlin": "blast.ring.R2",
-        "ruby": "Blast::Ring::R2"
+        "ruby": "Blast::Ring::R2",
+        "rust": "ring::R2"
       }
     },
     {
@@ -86,7 +91,8 @@
         "python": "ring.Leaf",
         "java": "blast.ring.Leaf",
         "kotlin": "blast.ring.Leaf",
-        "ruby": "Blast::Ring::Leaf"
+        "ruby": "Blast::Ring::Leaf",
+        "rust": "ring::Leaf"
       }
     },
     {
@@ -100,7 +106,8 @@
         "python": "ring.Tail",
         "java": "blast.ring.Tail",
         "kotlin": "blast.ring.Tail",
-        "ruby": "Blast::Ring::Tail"
+        "ruby": "Blast::Ring::Tail",
+        "rust": "ring::Tail"
       }
     }
   ]

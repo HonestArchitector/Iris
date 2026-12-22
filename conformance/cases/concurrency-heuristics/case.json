@@ -18,7 +18,8 @@
     "python",
     "java",
     "kotlin",
-    "ruby"
+    "ruby",
+    "rust"
   ],
   "expectSarif": true
 }

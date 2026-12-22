@@ -4,7 +4,9 @@
     "analyzers": [
       {
         "language": "csharp",
-        "files": ["**/*.cs"]
+        "files": [
+          "**/*.cs"
+        ]
       }
     ]
   },
@@ -13,7 +15,9 @@
     "analyzers": [
       {
         "language": "go",
-        "files": ["**/*.go"]
+        "files": [
+          "**/*.go"
+        ]
       }
     ]
   },
@@ -22,11 +26,21 @@
     "analyzers": [
       {
         "language": "typescript",
-        "files": ["**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts"]
+        "files": [
+          "**/*.ts",
+          "**/*.tsx",
+          "**/*.mts",
+          "**/*.cts"
+        ]
       },
       {
         "language": "javascript",
-        "files": ["**/*.js", "**/*.jsx", "**/*.mjs", "**/*.cjs"]
+        "files": [
+          "**/*.js",
+          "**/*.jsx",
+          "**/*.mjs",
+          "**/*.cjs"
+        ]
       }
     ]
   },
@@ -35,7 +49,9 @@
     "analyzers": [
       {
         "language": "python",
-        "files": ["**/*.py"]
+        "files": [
+          "**/*.py"
+        ]
       }
     ]
   },
@@ -44,7 +60,9 @@
     "analyzers": [
       {
         "language": "java",
-        "files": ["**/*.java"]
+        "files": [
+          "**/*.java"
+        ]
       }
     ]
   },
@@ -53,7 +71,9 @@
     "analyzers": [
       {
         "language": "kotlin",
-        "files": ["**/*.kt"]
+        "files": [
+          "**/*.kt"
+        ]
       }
     ]
   },
@@ -62,7 +82,20 @@
     "analyzers": [
       {
         "language": "ruby",
-        "files": ["**/*.rb"]
+        "files": [
+          "**/*.rb"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "iris-rust",
+    "analyzers": [
+      {
+        "language": "rust",
+        "files": [
+          "**/*.rs"
+        ]
       }
     ]
   }

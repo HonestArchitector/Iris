@@ -117,7 +117,8 @@ jobs:
         working-directory: extension
         shell: bash
         run: |
-          find dist -name 'nomos-go-*.vsix' ! -name 'nomos-go-${{ matrix.target }}-*' -delete
+          find dist -name 'iris-go-*.vsix' ! -name 'iris-go-${{ matrix.target }}-*' -delete
+          find dist -name 'iris-rust-*.vsix' ! -name 'iris-rust-${{ matrix.target }}-*' -delete
           cp -r ../conformance/cases/metrics-basic "$RUNNER_TEMP/sample"
       - if: ${{ matrix.e2e && runner.os == 'Linux' }}
         name: e2e with the packs on ${{ matrix.target }}

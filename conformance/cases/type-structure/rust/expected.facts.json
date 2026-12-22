@@ -1,0 +1,134 @@
+{
+  "schemaVersion": "1.3.0",
+  "analyzer": { "name": "hand-computed", "version": "0.0.0", "language": "rust" },
+  "files": [
+    { "path": "drawing.rs", "lines": 38, "loc": 31 }
+  ],
+  "modules": [
+    { "id": "drawing", "name": "drawing", "files": ["drawing.rs"], "loc": 31, "metrics": { "ca": 0, "ce": 0, "instability": null, "abstractness": 0.25, "distance": null }, "paradigmEvidence": [] }
+  ],
+  "types": [
+    {
+      "id": "drawing::Canvas",
+      "name": "Canvas",
+      "module": "drawing",
+      "kind": "struct",
+      "isAbstract": false,
+      "location": { "file": "drawing.rs", "startLine": 16 },
+      "typeParameters": ["T"],
+      "members": [
+        { "name": "items", "kind": "field", "visibility": "public", "typeName": "Vec<Shape>", "type": "drawing::Shape", "isStatic": false, "isCollection": true },
+        { "name": "active", "kind": "field", "visibility": "public", "typeName": "Option<Shape>", "type": "drawing::Shape", "isStatic": false },
+        { "name": "tag", "kind": "field", "visibility": "public", "typeName": "T", "isStatic": false }
+      ],
+      "metrics": { "lines": 5, "memberCount": 3, "methodCount": 0 }
+    },
+    {
+      "id": "drawing::Color",
+      "name": "Color",
+      "module": "drawing",
+      "kind": "enum",
+      "isAbstract": false,
+      "location": { "file": "drawing.rs", "startLine": 5 },
+      "members": [
+        { "name": "Red", "kind": "literal", "visibility": "public", "isStatic": false },
+        { "name": "Green", "kind": "literal", "visibility": "public", "isStatic": false },
+        { "name": "Blue", "kind": "literal", "visibility": "public", "isStatic": false }
+      ],
+      "metrics": { "lines": 5, "memberCount": 3, "methodCount": 0 }
+    },
+    {
+      "id": "drawing::Drawable",
+      "name": "Drawable",
+      "module": "drawing",
+      "kind": "trait",
+      "isAbstract": true,
+      "location": { "file": "drawing.rs", "startLine": 1 },
+      "members": [],
+      "metrics": { "lines": 3, "memberCount": 1, "methodCount": 1 }
+    },
+    {
+      "id": "drawing::Shape",
+      "name": "Shape",
+      "module": "drawing",
+      "kind": "struct",
+      "isAbstract": false,
+      "location": { "file": "drawing.rs", "startLine": 11 },
+      "members": [
+        { "name": "color", "kind": "field", "visibility": "public", "typeName": "Color", "type": "drawing::Color", "isStatic": false },
+        { "name": "name", "kind": "field", "visibility": "private", "typeName": "String", "isStatic": false },
+        { "name": "MAX_SIZE", "kind": "constant", "visibility": "public", "typeName": "i32", "isStatic": false }
+      ],
+      "metrics": { "lines": 4, "memberCount": 6, "methodCount": 3 }
+    }
+  ],
+  "functions": [
+    {
+      "id": "drawing::Drawable::draw",
+      "name": "draw",
+      "module": "drawing",
+      "type": "drawing::Drawable",
+      "kind": "method",
+      "visibility": "public",
+      "location": { "file": "drawing.rs", "startLine": 2 },
+      "parameters": [{ "name": "scale", "typeName": "f64" }],
+      "returnTypeName": "String",
+      "isStatic": false,
+      "isAbstract": true,
+      "metrics": { "cyclomatic": 1, "maxNesting": 0, "parameterCount": 1, "lines": 1 }
+    },
+    {
+      "id": "drawing::Shape::draw",
+      "name": "draw",
+      "module": "drawing",
+      "type": "drawing::Shape",
+      "kind": "method",
+      "visibility": "public",
+      "location": { "file": "drawing.rs", "startLine": 35 },
+      "parameters": [{ "name": "scale", "typeName": "f64" }],
+      "returnTypeName": "String",
+      "isStatic": false,
+      "isAbstract": false,
+      "metrics": { "cyclomatic": 1, "maxNesting": 0, "parameterCount": 1, "lines": 3 }
+    },
+    {
+      "id": "drawing::Shape::label",
+      "name": "label",
+      "module": "drawing",
+      "type": "drawing::Shape",
+      "kind": "method",
+      "visibility": "public",
+      "location": { "file": "drawing.rs", "startLine": 29 },
+      "parameters": [],
+      "returnTypeName": "String",
+      "isStatic": false,
+      "isAbstract": false,
+      "metrics": { "cyclomatic": 1, "maxNesting": 0, "parameterCount": 0, "lines": 3 }
+    },
+    {
+      "id": "drawing::Shape::new",
+      "name": "new",
+      "module": "drawing",
+      "type": "drawing::Shape",
+      "kind": "method",
+      "visibility": "public",
+      "location": { "file": "drawing.rs", "startLine": 25 },
+      "parameters": [
+        { "name": "color", "typeName": "Color" },
+        { "name": "name", "typeName": "String" }
+      ],
+      "returnTypeName": "Shape",
+      "isStatic": true,
+      "isAbstract": false,
+      "metrics": { "cyclomatic": 1, "maxNesting": 0, "parameterCount": 2, "lines": 3 }
+    }
+  ],
+  "dependencies": [
+    { "from": "drawing::Canvas", "to": "drawing::Shape", "kind": "type-ref", "phase": "runtime" },
+    { "from": "drawing::Shape", "to": "drawing::Color", "kind": "type-ref", "phase": "runtime" },
+    { "from": "drawing::Shape", "to": "drawing::Drawable", "kind": "inheritance", "phase": "runtime" }
+  ],
+  "cycles": [],
+  "skippedRules": [],
+  "diagnostics": []
+}

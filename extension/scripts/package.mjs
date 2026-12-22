@@ -200,6 +200,40 @@ const analyzers = [];
   });
 }
 
+// Rust: a native binary compiled with cargo (D-080). No runtime needed on the user's machine.
+{
+  const rustTargets = {
+    "win32-x64": "x86_64-pc-windows-gnu", "win32-arm64": "aarch64-pc-windows-msvc",
+    "linux-x64": "x86_64-unknown-linux-gnu", "linux-arm64": "aarch64-unknown-linux-gnu",
+    "alpine-x64": "x86_64-unknown-linux-musl",
+    "darwin-x64": "x86_64-apple-darwin", "darwin-arm64": "aarch64-apple-darwin",
+  };
+  const cwd = path.join(repository, "analyzers", "rust");
+  const isWin = target.startsWith("win32-");
+  const binName = isWin ? "iris-rust.exe" : "iris-rust";
+  const hostTarget = `${process.platform}-${process.arch}`;
+  const explicitTriple = process.env.IRIS_RUST_TARGET;
+  const cargoArgs = ["build", "--release"];
+  let builtBin;
+  if (explicitTriple) {
+    cargoArgs.push("--target", explicitTriple);
+    builtBin = path.join(cwd, "target", explicitTriple, "release", binName);
+  } else if (target !== hostTarget) {
+    const triple = rustTargets[target];
+    cargoArgs.push("--target", triple);
+    builtBin = path.join(cwd, "target", triple, "release", binName);
+  } else {
+    builtBin = path.join(cwd, "target", "release", binName);
+  }
+  run("cargo", cargoArgs, { cwd, stdio: ["ignore", "inherit", "inherit"] });
+  const out = path.join(bundle, "rust");
+  fs.mkdirSync(out, { recursive: true });
+  fs.copyFileSync(builtBin, path.join(out, binName));
+  const manifestBin = target === hostTarget ? path.join(out, binName) : path.join(cwd, "target", "release", process.platform === "win32" ? "iris-rust.exe" : "iris-rust");
+  const { language, files } = manifest(manifestBin, []);
+  analyzers.push({ language, files, command: [`\${bundle}/rust/${binName}`] });
+}
+
 fs.writeFileSync(path.join(bundle, "analyzers.json"), JSON.stringify({ analyzers }, null, 2) + "\n");
 console.log(`bundle/analyzers.json: ${analyzers.map((a) => a.language).join(", ")}`);
 
@@ -214,6 +248,7 @@ const packInfo = {
   java: { title: "Java", needs: "a JDK 17 or newer", keywords: ["java", "jdk"] },
   kotlin: { title: "Kotlin", needs: "Java 17 or newer", keywords: ["kotlin", "jvm"] },
   ruby: { title: "Ruby", needs: "Ruby 3.3 or newer in PATH", keywords: ["ruby", "prism"] },
+  rust: { title: "Rust", native: true, needs: "nothing: the pack carries a binary for your platform", keywords: ["rust", "cargo", "syn"] },
 };
 const folderOf = (analyzer) => analyzer.command.find((part) => part.startsWith("${bundle}/")).split("/")[1];
 for (const analyzer of analyzers) if (!packInfo[folderOf(analyzer)]) throw new Error(`${analyzer.language}: no language pack for bundle/${folderOf(analyzer)}`);

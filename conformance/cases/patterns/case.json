@@ -48,6 +48,10 @@
     {
       "language": "ruby",
       "reason": "PAT rules are not written for Ruby; they are not in supportedRules of the Ruby analyzer and are recorded as not-supported (D-061)."
+    },
+    {
+      "language": "rust",
+      "reason": "PAT rules are not written for Rust; they are not in supportedRules of the Rust analyzer and are recorded as not-supported (D-080)."
     }
   ]
 }

@@ -1,0 +1,59 @@
+{
+  "schemaVersion": "1.3.0",
+  "analyzer": { "name": "hand-computed", "version": "0.0.0", "language": "rust" },
+  "files": [
+    { "path": "chain.rs", "lines": 9, "loc": 9 },
+    { "path": "diamond.rs", "lines": 4, "loc": 4 },
+    { "path": "ring.rs", "lines": 5, "loc": 5 }
+  ],
+  "modules": [
+    { "id": "chain", "name": "chain", "files": ["chain.rs"], "loc": 9, "metrics": { "ca": 0, "ce": 0, "instability": null, "abstractness": 0, "distance": null }, "paradigmEvidence": [] },
+    { "id": "diamond", "name": "diamond", "files": ["diamond.rs"], "loc": 4, "metrics": { "ca": 0, "ce": 0, "instability": null, "abstractness": 0, "distance": null }, "paradigmEvidence": [] },
+    { "id": "ring", "name": "ring", "files": ["ring.rs"], "loc": 5, "metrics": { "ca": 0, "ce": 0, "instability": null, "abstractness": 0, "distance": null }, "paradigmEvidence": [] }
+  ],
+  "types": [
+    { "id": "chain::C1", "name": "C1", "module": "chain", "kind": "struct", "isAbstract": false, "location": { "file": "chain.rs", "startLine": 1 }, "metrics": { "lines": 1, "memberCount": 1, "blastRadius": 8 } },
+    { "id": "chain::C2", "name": "C2", "module": "chain", "kind": "struct", "isAbstract": false, "location": { "file": "chain.rs", "startLine": 2 }, "metrics": { "lines": 1, "memberCount": 1, "blastRadius": 7 } },
+    { "id": "chain::C3", "name": "C3", "module": "chain", "kind": "struct", "isAbstract": false, "location": { "file": "chain.rs", "startLine": 3 }, "metrics": { "lines": 1, "memberCount": 1, "blastRadius": 6 } },
+    { "id": "chain::C4", "name": "C4", "module": "chain", "kind": "struct", "isAbstract": false, "location": { "file": "chain.rs", "startLine": 4 }, "metrics": { "lines": 1, "memberCount": 1, "blastRadius": 5 } },
+    { "id": "chain::C5", "name": "C5", "module": "chain", "kind": "struct", "isAbstract": false, "location": { "file": "chain.rs", "startLine": 5 }, "metrics": { "lines": 1, "memberCount": 1, "blastRadius": 4 } },
+    { "id": "chain::C6", "name": "C6", "module": "chain", "kind": "struct", "isAbstract": false, "location": { "file": "chain.rs", "startLine": 6 }, "metrics": { "lines": 1, "memberCount": 1, "blastRadius": 3 } },
+    { "id": "chain::C7", "name": "C7", "module": "chain", "kind": "struct", "isAbstract": false, "location": { "file": "chain.rs", "startLine": 7 }, "metrics": { "lines": 1, "memberCount": 1, "blastRadius": 2 } },
+    { "id": "chain::C8", "name": "C8", "module": "chain", "kind": "struct", "isAbstract": false, "location": { "file": "chain.rs", "startLine": 8 }, "metrics": { "lines": 1, "memberCount": 1, "blastRadius": 1 } },
+    { "id": "chain::C9", "name": "C9", "module": "chain", "kind": "struct", "isAbstract": false, "location": { "file": "chain.rs", "startLine": 9 }, "metrics": { "lines": 1, "memberCount": 1, "blastRadius": 0 } },
+    { "id": "diamond::Bottom", "name": "Bottom", "module": "diamond", "kind": "struct", "isAbstract": false, "location": { "file": "diamond.rs", "startLine": 1 }, "metrics": { "lines": 1, "memberCount": 1, "blastRadius": 3 } },
+    { "id": "diamond::Left", "name": "Left", "module": "diamond", "kind": "struct", "isAbstract": false, "location": { "file": "diamond.rs", "startLine": 2 }, "metrics": { "lines": 1, "memberCount": 1, "blastRadius": 1 } },
+    { "id": "diamond::Right", "name": "Right", "module": "diamond", "kind": "struct", "isAbstract": false, "location": { "file": "diamond.rs", "startLine": 3 }, "metrics": { "lines": 1, "memberCount": 1, "blastRadius": 1 } },
+    { "id": "diamond::Top", "name": "Top", "module": "diamond", "kind": "struct", "isAbstract": false, "location": { "file": "diamond.rs", "startLine": 4 }, "metrics": { "lines": 1, "memberCount": 2, "blastRadius": 0 } },
+    { "id": "ring::Leaf", "name": "Leaf", "module": "ring", "kind": "struct", "isAbstract": false, "location": { "file": "ring.rs", "startLine": 1 }, "metrics": { "lines": 1, "memberCount": 1, "blastRadius": 4 } },
+    { "id": "ring::R1", "name": "R1", "module": "ring", "kind": "struct", "isAbstract": false, "location": { "file": "ring.rs", "startLine": 2 }, "metrics": { "lines": 1, "memberCount": 2, "blastRadius": 3 } },
+    { "id": "ring::R2", "name": "R2", "module": "ring", "kind": "struct", "isAbstract": false, "location": { "file": "ring.rs", "startLine": 3 }, "metrics": { "lines": 1, "memberCount": 1, "blastRadius": 3 } },
+    { "id": "ring::R3", "name": "R3", "module": "ring", "kind": "struct", "isAbstract": false, "location": { "file": "ring.rs", "startLine": 4 }, "metrics": { "lines": 1, "memberCount": 1, "blastRadius": 3 } },
+    { "id": "ring::Tail", "name": "Tail", "module": "ring", "kind": "struct", "isAbstract": false, "location": { "file": "ring.rs", "startLine": 5 }, "metrics": { "lines": 1, "memberCount": 1, "blastRadius": 0 } }
+  ],
+  "functions": [],
+  "dependencies": [
+    { "from": "chain::C2", "to": "chain::C1", "kind": "type-ref", "phase": "runtime" },
+    { "from": "chain::C3", "to": "chain::C2", "kind": "type-ref", "phase": "runtime" },
+    { "from": "chain::C4", "to": "chain::C3", "kind": "type-ref", "phase": "runtime" },
+    { "from": "chain::C5", "to": "chain::C4", "kind": "type-ref", "phase": "runtime" },
+    { "from": "chain::C6", "to": "chain::C5", "kind": "type-ref", "phase": "runtime" },
+    { "from": "chain::C7", "to": "chain::C6", "kind": "type-ref", "phase": "runtime" },
+    { "from": "chain::C8", "to": "chain::C7", "kind": "type-ref", "phase": "runtime" },
+    { "from": "chain::C9", "to": "chain::C8", "kind": "type-ref", "phase": "runtime" },
+    { "from": "diamond::Left", "to": "diamond::Bottom", "kind": "type-ref", "phase": "runtime" },
+    { "from": "diamond::Right", "to": "diamond::Bottom", "kind": "type-ref", "phase": "runtime" },
+    { "from": "diamond::Top", "to": "diamond::Left", "kind": "type-ref", "phase": "runtime" },
+    { "from": "diamond::Top", "to": "diamond::Right", "kind": "type-ref", "phase": "runtime" },
+    { "from": "ring::R1", "to": "ring::Leaf", "kind": "type-ref", "phase": "runtime" },
+    { "from": "ring::R1", "to": "ring::R2", "kind": "type-ref", "phase": "runtime" },
+    { "from": "ring::R2", "to": "ring::R3", "kind": "type-ref", "phase": "runtime" },
+    { "from": "ring::R3", "to": "ring::R1", "kind": "type-ref", "phase": "runtime" },
+    { "from": "ring::Tail", "to": "ring::R1", "kind": "type-ref", "phase": "runtime" }
+  ],
+  "cycles": [
+    { "level": "type", "members": ["ring::R1", "ring::R2", "ring::R3"] }
+  ],
+  "skippedRules": [],
+  "diagnostics": []
+}

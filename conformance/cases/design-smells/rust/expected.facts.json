@@ -1,0 +1,29 @@
+{
+  "schemaVersion": "1.3.0",
+  "analyzer": { "name": "hand-computed", "version": "0.0.0", "language": "rust" },
+  "files": [
+    { "path": "report.rs", "lines": 46, "loc": 39 }
+  ],
+  "modules": [
+    { "id": "report", "name": "report", "files": ["report.rs"], "loc": 39, "metrics": { "ca": 0, "ce": 0, "instability": null, "abstractness": 0, "distance": null }, "paradigmEvidence": [] }
+  ],
+  "types": [
+    { "id": "report::Customer", "name": "Customer", "module": "report", "kind": "struct", "isAbstract": false, "location": { "file": "report.rs", "startLine": 1 }, "metrics": { "lines": 5, "memberCount": 3, "methodCount": 0 } },
+    { "id": "report::God", "name": "God", "module": "report", "kind": "struct", "isAbstract": false, "location": { "file": "report.rs", "startLine": 27 }, "metrics": { "lines": 4, "memberCount": 4, "methodCount": 2, "wmc": 8, "atfd": 3, "tcc": 0 } },
+    { "id": "report::Printer", "name": "Printer", "module": "report", "kind": "struct", "isAbstract": false, "location": { "file": "report.rs", "startLine": 7 }, "metrics": { "lines": 5, "memberCount": 6, "methodCount": 3 } }
+  ],
+  "functions": [
+    { "id": "report::God::part1", "name": "part1", "module": "report", "type": "report::God", "kind": "method", "visibility": "public", "location": { "file": "report.rs", "startLine": 33 }, "metrics": { "cyclomatic": 4, "maxNesting": 1, "parameterCount": 2, "lines": 6, "foreignMembers": 2, "ownMembers": 1 } },
+    { "id": "report::God::part2", "name": "part2", "module": "report", "type": "report::God", "kind": "method", "visibility": "public", "location": { "file": "report.rs", "startLine": 40 }, "metrics": { "cyclomatic": 4, "maxNesting": 1, "parameterCount": 2, "lines": 6, "foreignMembers": 1, "ownMembers": 1 } },
+    { "id": "report::Printer::balanced", "name": "balanced", "module": "report", "type": "report::Printer", "kind": "method", "visibility": "public", "location": { "file": "report.rs", "startLine": 18 }, "metrics": { "cyclomatic": 1, "maxNesting": 0, "parameterCount": 1, "lines": 3, "foreignMembers": 3, "ownMembers": 3 } },
+    { "id": "report::Printer::envy", "name": "envy", "module": "report", "type": "report::Printer", "kind": "method", "visibility": "public", "location": { "file": "report.rs", "startLine": 14 }, "metrics": { "cyclomatic": 1, "maxNesting": 0, "parameterCount": 1, "lines": 3, "foreignMembers": 3, "ownMembers": 0 } },
+    { "id": "report::Printer::few", "name": "few", "module": "report", "type": "report::Printer", "kind": "method", "visibility": "public", "location": { "file": "report.rs", "startLine": 22 }, "metrics": { "cyclomatic": 1, "maxNesting": 0, "parameterCount": 1, "lines": 3, "foreignMembers": 2, "ownMembers": 0 } }
+  ],
+  "dependencies": [
+    { "from": "report::God", "to": "report::Customer", "kind": "type-ref", "phase": "runtime" },
+    { "from": "report::Printer", "to": "report::Customer", "kind": "type-ref", "phase": "runtime" }
+  ],
+  "cycles": [],
+  "skippedRules": [],
+  "diagnostics": []
+}

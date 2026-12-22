@@ -19,7 +19,8 @@
     "python",
     "java",
     "kotlin",
-    "ruby"
+    "ruby",
+    "rust"
   ],
   "parity": [
     {
@@ -33,7 +34,8 @@
         "python": "domain",
         "java": "shop.domain",
         "kotlin": "shop.domain",
-        "ruby": "Shop::Domain"
+        "ruby": "Shop::Domain",
+        "rust": "domain"
       }
     },
     {
@@ -47,7 +49,8 @@
         "python": "domain",
         "java": "shop.domain",
         "kotlin": "shop.domain",
-        "ruby": "Shop::Domain"
+        "ruby": "Shop::Domain",
+        "rust": "domain"
       }
     },
     {
@@ -61,7 +64,8 @@
         "python": "domain",
         "java": "shop.domain",
         "kotlin": "shop.domain",
-        "ruby": "Shop::Domain"
+        "ruby": "Shop::Domain",
+        "rust": "domain"
       }
     },
     {
@@ -74,7 +78,8 @@
         "python": "domain",
         "java": "shop.domain",
         "kotlin": "shop.domain",
-        "ruby": "Shop::Domain"
+        "ruby": "Shop::Domain",
+        "rust": "domain"
       }
     },
     {
@@ -87,7 +92,8 @@
         "python": "domain",
         "java": "shop.domain",
         "kotlin": "shop.domain",
-        "ruby": "Shop::Domain"
+        "ruby": "Shop::Domain",
+        "rust": "domain"
       }
     },
     {
@@ -101,7 +107,8 @@
         "python": "infra",
         "java": "shop.infra",
         "kotlin": "shop.infra",
-        "ruby": "Shop::Infra"
+        "ruby": "Shop::Infra",
+        "rust": "infra"
       }
     },
     {
@@ -115,7 +122,8 @@
         "python": "infra",
         "java": "shop.infra",
         "kotlin": "shop.infra",
-        "ruby": "Shop::Infra"
+        "ruby": "Shop::Infra",
+        "rust": "infra"
       }
     },
     {
@@ -129,7 +137,8 @@
         "python": "infra",
         "java": "shop.infra",
         "kotlin": "shop.infra",
-        "ruby": "Shop::Infra"
+        "ruby": "Shop::Infra",
+        "rust": "infra"
       }
     },
     {
@@ -142,7 +151,8 @@
         "python": "infra",
         "java": "shop.infra",
         "kotlin": "shop.infra",
-        "ruby": "Shop::Infra"
+        "ruby": "Shop::Infra",
+        "rust": "infra"
       }
     },
     {
@@ -155,7 +165,8 @@
         "python": "infra",
         "java": "shop.infra",
         "kotlin": "shop.infra",
-        "ruby": "Shop::Infra"
+        "ruby": "Shop::Infra",
+        "rust": "infra"
       }
     },
     {
@@ -169,7 +180,8 @@
         "python": "services",
         "java": "shop.services",
         "kotlin": "shop.services",
-        "ruby": "Shop::Services"
+        "ruby": "Shop::Services",
+        "rust": "services"
       }
     },
     {
@@ -183,7 +195,8 @@
         "python": "services",
         "java": "shop.services",
         "kotlin": "shop.services",
-        "ruby": "Shop::Services"
+        "ruby": "Shop::Services",
+        "rust": "services"
       }
     },
     {
@@ -197,7 +210,8 @@
         "python": "services",
         "java": "shop.services",
         "kotlin": "shop.services",
-        "ruby": "Shop::Services"
+        "ruby": "Shop::Services",
+        "rust": "services"
       }
     },
     {
@@ -210,7 +224,8 @@
         "python": "services",
         "java": "shop.services",
         "kotlin": "shop.services",
-        "ruby": "Shop::Services"
+        "ruby": "Shop::Services",
+        "rust": "services"
       }
     },
     {
@@ -223,7 +238,8 @@
         "python": "services",
         "java": "shop.services",
         "kotlin": "shop.services",
-        "ruby": "Shop::Services"
+        "ruby": "Shop::Services",
+        "rust": "services"
       }
     },
     {
@@ -237,7 +253,8 @@
         "python": "app",
         "java": "shop.app",
         "kotlin": "shop.app",
-        "ruby": "Shop::App"
+        "ruby": "Shop::App",
+        "rust": "app"
       }
     },
     {
@@ -251,7 +268,8 @@
         "python": "app",
         "java": "shop.app",
         "kotlin": "shop.app",
-        "ruby": "Shop::App"
+        "ruby": "Shop::App",
+        "rust": "app"
       }
     },
     {
@@ -265,7 +283,8 @@
         "python": "app",
         "java": "shop.app",
         "kotlin": "shop.app",
-        "ruby": "Shop::App"
+        "ruby": "Shop::App",
+        "rust": "app"
       }
     },
     {
@@ -278,7 +297,8 @@
         "python": "app",
         "java": "shop.app",
         "kotlin": "shop.app",
-        "ruby": "Shop::App"
+        "ruby": "Shop::App",
+        "rust": "app"
       }
     },
     {
@@ -291,7 +311,8 @@
         "python": "app",
         "java": "shop.app",
         "kotlin": "shop.app",
-        "ruby": "Shop::App"
+        "ruby": "Shop::App",
+        "rust": "app"
       }
     }
   ]

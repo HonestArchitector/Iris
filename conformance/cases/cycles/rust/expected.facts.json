@@ -1,0 +1,29 @@
+{
+  "schemaVersion": "1.3.0",
+  "analyzer": { "name": "hand-computed", "version": "0.0.0", "language": "rust" },
+  "files": [
+    { "path": "alpha.rs", "lines": 5, "loc": 4 },
+    { "path": "beta.rs", "lines": 5, "loc": 4 }
+  ],
+  "modules": [
+    { "id": "alpha", "name": "alpha", "files": ["alpha.rs"], "loc": 4, "metrics": { "ca": 1, "ce": 1, "instability": 0.5, "abstractness": 0, "distance": 0.5 }, "paradigmEvidence": [] },
+    { "id": "beta", "name": "beta", "files": ["beta.rs"], "loc": 4, "metrics": { "ca": 1, "ce": 1, "instability": 0.5, "abstractness": 0, "distance": 0.5 }, "paradigmEvidence": [] }
+  ],
+  "types": [
+    { "id": "alpha::A", "name": "A", "module": "alpha", "kind": "struct", "isAbstract": false, "location": { "file": "alpha.rs", "startLine": 3 }, "metrics": { "lines": 3, "memberCount": 1 } },
+    { "id": "beta::B", "name": "B", "module": "beta", "kind": "struct", "isAbstract": false, "location": { "file": "beta.rs", "startLine": 3 }, "metrics": { "lines": 3, "memberCount": 1 } }
+  ],
+  "functions": [],
+  "dependencies": [
+    { "from": "alpha", "to": "beta", "kind": "import", "phase": "runtime" },
+    { "from": "alpha::A", "to": "beta::B", "kind": "type-ref", "phase": "runtime" },
+    { "from": "beta", "to": "alpha", "kind": "import", "phase": "runtime" },
+    { "from": "beta::B", "to": "alpha::A", "kind": "type-ref", "phase": "runtime" }
+  ],
+  "cycles": [
+    { "level": "module", "members": ["alpha", "beta"] },
+    { "level": "type", "members": ["alpha::A", "beta::B"] }
+  ],
+  "skippedRules": [],
+  "diagnostics": []
+}

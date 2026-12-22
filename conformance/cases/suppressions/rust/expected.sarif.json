@@ -1,0 +1,5 @@
+{
+  "results": [
+    { "ruleId": "ALG001", "file": "code.rs", "startLine": 12 }
+  ]
+}

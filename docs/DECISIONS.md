@@ -82,6 +82,7 @@
 - [D-076](decisions/D-076.md) Архитектурный вид, распознавание 6 паттернов и умное дублирование отклонений в Problems, Score и ИИ (этап 33)
 - [D-078](decisions/D-078.md) Zero-SDK CLI `nomos-cli` и опциональная библиотека `@nomos/sdk` для интеграции с All In Eye (AINE) (ранее Nomos Atlas)
 - [D-079](decisions/D-079.md) Мягкий ребрендинг Nomos → Iris (`v0.5.0`) и принятие дизайн-системы All In Eye (AINE)
+- [D-080](decisions/D-080.md) Этап 36: нативный анализатор Rust (`analyzers/rust/`)
 
 ## Отложено
 

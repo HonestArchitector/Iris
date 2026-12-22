@@ -19,7 +19,8 @@
     "python",
     "java",
     "kotlin",
-    "ruby"
+    "ruby",
+    "rust"
   ],
   "expectSarif": true,
   "config": true,
@@ -35,7 +36,8 @@
         "python": "report.printer.Printer.envy",
         "java": "smell.report.Printer.envy",
         "kotlin": "smell.report.Printer.envy",
-        "ruby": "Smell::Report::Printer#envy"
+        "ruby": "Smell::Report::Printer#envy",
+        "rust": "report::Printer::envy"
       }
     },
     {
@@ -49,7 +51,8 @@
         "python": "report.printer.Printer.envy",
         "java": "smell.report.Printer.envy",
         "kotlin": "smell.report.Printer.envy",
-        "ruby": "Smell::Report::Printer#envy"
+        "ruby": "Smell::Report::Printer#envy",
+        "rust": "report::Printer::envy"
       }
     },
     {
@@ -63,7 +66,8 @@
         "python": "report.printer.Printer.balanced",
         "java": "smell.report.Printer.balanced",
         "kotlin": "smell.report.Printer.balanced",
-        "ruby": "Smell::Report::Printer#balanced"
+        "ruby": "Smell::Report::Printer#balanced",
+        "rust": "report::Printer::balanced"
       }
     },
     {
@@ -77,7 +81,8 @@
         "python": "report.printer.Printer.balanced",
         "java": "smell.report.Printer.balanced",
         "kotlin": "smell.report.Printer.balanced",
-        "ruby": "Smell::Report::Printer#balanced"
+        "ruby": "Smell::Report::Printer#balanced",
+        "rust": "report::Printer::balanced"
       }
     },
     {
@@ -91,7 +96,8 @@
         "python": "report.printer.Printer.few",
         "java": "smell.report.Printer.few",
         "kotlin": "smell.report.Printer.few",
-        "ruby": "Smell::Report::Printer#few"
+        "ruby": "Smell::Report::Printer#few",
+        "rust": "report::Printer::few"
       }
     },
     {
@@ -105,7 +111,8 @@
         "python": "report.god.God",
         "java": "smell.report.God",
         "kotlin": "smell.report.God",
-        "ruby": "Smell::Report::God"
+        "ruby": "Smell::Report::God",
+        "rust": "report::God"
       }
     },
     {
@@ -119,7 +126,8 @@
         "python": "report.god.God",
         "java": "smell.report.God",
         "kotlin": "smell.report.God",
-        "ruby": "Smell::Report::God"
+        "ruby": "Smell::Report::God",
+        "rust": "report::God"
       }
     },
     {
@@ -133,7 +141,8 @@
         "python": "report.god.God",
         "java": "smell.report.God",
         "kotlin": "smell.report.God",
-        "ruby": "Smell::Report::God"
+        "ruby": "Smell::Report::God",
+        "rust": "report::God"
       }
     }
   ]

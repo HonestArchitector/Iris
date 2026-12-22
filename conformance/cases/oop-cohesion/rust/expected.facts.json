@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "1.3.0",
+  "analyzer": { "name": "hand-computed", "version": "0.0.0", "language": "rust" },
+  "files": [
+    { "path": "oc.rs", "lines": 28, "loc": 23 }
+  ],
+  "modules": [
+    { "id": "oc", "name": "oc", "files": ["oc.rs"], "loc": 23, "metrics": { "ca": 0, "ce": 0, "instability": null, "abstractness": 0, "distance": null }, "paradigmEvidence": [] }
+  ],
+  "types": [
+    { "id": "oc::Mixed", "name": "Mixed", "module": "oc", "kind": "struct", "isAbstract": false, "location": { "file": "oc.rs", "startLine": 6 }, "metrics": { "lines": 5, "memberCount": 7, "methodCount": 4, "dit": 0, "cbo": 1, "lcom4": 3, "wmc": 4, "atfd": 2, "tcc": 0.167 } },
+    { "id": "oc::Other", "name": "Other", "module": "oc", "kind": "struct", "isAbstract": false, "location": { "file": "oc.rs", "startLine": 1 }, "metrics": { "lines": 4, "memberCount": 2, "methodCount": 0, "dit": 0, "cbo": 0, "lcom4": null, "wmc": 0, "atfd": 0, "tcc": null } }
+  ],
+  "functions": [
+    { "id": "oc::Mixed::m1", "name": "m1", "module": "oc", "type": "oc::Mixed", "kind": "method", "visibility": "public", "location": { "file": "oc.rs", "startLine": 13 }, "metrics": { "cyclomatic": 1, "maxNesting": 0, "parameterCount": 0, "lines": 3 } },
+    { "id": "oc::Mixed::m2", "name": "m2", "module": "oc", "type": "oc::Mixed", "kind": "method", "visibility": "public", "location": { "file": "oc.rs", "startLine": 17 }, "metrics": { "cyclomatic": 1, "maxNesting": 0, "parameterCount": 0, "lines": 3 } },
+    { "id": "oc::Mixed::m3", "name": "m3", "module": "oc", "type": "oc::Mixed", "kind": "method", "visibility": "public", "location": { "file": "oc.rs", "startLine": 21 }, "metrics": { "cyclomatic": 1, "maxNesting": 0, "parameterCount": 1, "lines": 3 } },
+    { "id": "oc::Mixed::m4", "name": "m4", "module": "oc", "type": "oc::Mixed", "kind": "method", "visibility": "public", "location": { "file": "oc.rs", "startLine": 25 }, "metrics": { "cyclomatic": 1, "maxNesting": 0, "parameterCount": 1, "lines": 3 } }
+  ],
+  "dependencies": [
+    { "from": "oc::Mixed", "to": "oc::Other", "kind": "type-ref", "phase": "runtime" }
+  ],
+  "cycles": [],
+  "skippedRules": [],
+  "diagnostics": []
+}

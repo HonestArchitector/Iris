@@ -1,0 +1,6 @@
+{
+  "results": [
+    { "ruleId": "SEC001", "file": "sec.rs", "startLine": 2 },
+    { "ruleId": "SEC003", "file": "sec.rs", "startLine": 4 }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "results": [
+    { "ruleId": "ALG001", "file": "estimates.rs", "startLine": 1 },
+    { "ruleId": "ALG001", "file": "estimates.rs", "startLine": 38 },
+    { "ruleId": "ALG001", "file": "estimates.rs", "startLine": 46 },
+    { "ruleId": "ALG004", "file": "estimates.rs", "startLine": 46 },
+    { "ruleId": "ALG001", "file": "estimates.rs", "startLine": 56 },
+    { "ruleId": "ALG003", "file": "estimates.rs", "startLine": 60 }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "results": [
+    { "ruleId": "DSN006", "file": "chain.rs", "startLine": 1 },
+    { "ruleId": "DSN006", "file": "chain.rs", "startLine": 2 },
+    { "ruleId": "DSN006", "file": "chain.rs", "startLine": 3 },
+    { "ruleId": "DSN006", "file": "chain.rs", "startLine": 4 }
+  ]
+}
