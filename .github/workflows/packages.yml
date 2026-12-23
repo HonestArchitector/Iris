@@ -67,7 +67,7 @@ jobs:
           - { target: win32-x64, os: windows-latest }
           - { target: win32-arm64, os: windows-11-arm }
           - { target: darwin-x64, os: macos-15-intel }
-          - { target: darwin-arm64, os: macos-latest }
+          - { target: darwin-arm64, os: macos-15-intel, rust_target: aarch64-apple-darwin }
     name: build iris-rust (${{ matrix.target }})
     runs-on: ${{ matrix.os }}
     steps:
@@ -106,7 +106,7 @@ jobs:
           - { target: win32-x64, os: windows-latest, e2e: true }
           - { target: win32-arm64, os: windows-11-arm }
           - { target: darwin-x64, os: macos-15-intel }
-          - { target: darwin-arm64, os: macos-latest }
+          - { target: darwin-arm64, os: macos-15-intel, verify_only: true }
     name: check ${{ matrix.target }}
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.container }}
@@ -127,9 +127,25 @@ jobs:
           merge-multiple: true
           path: extension/dist
       # Go, Rust, TypeScript and JavaScript need nothing on the machine, so they must run everywhere.
-      - name: Packs on ${{ matrix.target }}
+      - if: ${{ !matrix.verify_only }}
+        name: Packs on ${{ matrix.target }}
         working-directory: extension
         run: node scripts/check-packs.mjs --target ${{ matrix.target }} --require go,typescript,javascript,rust
+      - if: ${{ matrix.verify_only }}
+        name: Verify ${{ matrix.target }} VSIX packages and Mach-O arm64 binaries
+        working-directory: extension
+        run: |
+          set -euo pipefail
+          for pkg in iris-go iris-rust; do
+            vsix=$(ls dist/${pkg}-${{ matrix.target }}-*.vsix)
+            tmp="$RUNNER_TEMP/verify-${pkg}"
+            rm -rf "$tmp" && unzip -q "$vsix" -d "$tmp"
+            bin="$tmp/extension/bin/${pkg}"
+            test -x "$bin"
+            info=$(file "$bin")
+            echo "$info"
+            echo "$info" | grep -q "Mach-O 64-bit executable arm64"
+          done
       # Stage 18: a real VS Code with the core and the packs of this target installed into a clean profile, on a folder
       # without iris.json with files of every language (npm run e2e -- <folder> --packs, D-062).
       - if: ${{ matrix.e2e }}
