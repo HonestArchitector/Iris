@@ -8,6 +8,10 @@
     "type": "git",
     "url": "https://github.com/HonestArchitector/Iris.git"
   },
+  "homepage": "https://github.com/HonestArchitector/Iris#readme",
+  "bugs": {
+    "url": "https://github.com/HonestArchitector/Iris/issues"
+  },
   "private": true,
   "license": "MIT",
   "icon": "media/icon-128-min.png",

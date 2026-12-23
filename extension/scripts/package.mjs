@@ -286,18 +286,21 @@ if (!bundleOnly) {
       publisher: core.publisher,
       ...(core.license ? { license: core.license } : {}),
       ...(core.repository ? { repository: core.repository } : {}),
+      ...(core.homepage ? { homepage: core.homepage } : {}),
+      ...(core.bugs ? { bugs: core.bugs } : {}),
       ...(core.private ? { private: true } : {}),
       engines: core.engines,
       ...(core.icon ? { icon: path.posix.basename(core.icon) } : {}),
       categories: ["Linters"],
       keywords: [...pack.keywords, "static analysis", "code metrics", "architecture", "dependency graph", "concurrency", "dsm", "mcp", "iris", "aine", "all-in-eye"],
       extensionDependencies: [`${core.publisher}.${core.name}`],
-      files: ["bundle/**", "README.md", "LICENSE", ...(core.icon ? [path.posix.basename(core.icon)] : [])],
+      files: ["bundle/**", "README.md", "CHANGELOG.md", "LICENSE", ...(core.icon ? [path.posix.basename(core.icon)] : [])],
       iris: { analyzers: pack.analyzers },
       ...(core.galleryBanner ? { galleryBanner: core.galleryBanner } : {}),
     };
     fs.writeFileSync(path.join(folder, "package.json"), JSON.stringify(manifestObj, null, 2) + "\n");
     const coreUrl = `https://marketplace.visualstudio.com/items?itemName=${core.publisher}.${core.name}`;
+    const openVsxUrl = `https://open-vsx.org/extension/${core.publisher}/${core.name}`;
     fs.writeFileSync(path.join(folder, "README.md"), [
       `# Iris: ${pack.title}`,
       "",
@@ -316,9 +319,10 @@ if (!bundleOnly) {
       "",
       "## Links",
       "",
-      `[Iris Core](${coreUrl}) · [Source code](https://github.com/HonestArchitector/Iris) · [Issues](https://github.com/HonestArchitector/Iris/issues) · MIT License`,
+      `[VS Code Marketplace](${coreUrl}) · [Open VSX](${openVsxUrl}) · [Changelog](https://github.com/HonestArchitector/Iris/blob/main/extension/CHANGELOG.md) · [Releases](https://github.com/HonestArchitector/Iris/releases) · [Source code](https://github.com/HonestArchitector/Iris) · [Issues](https://github.com/HonestArchitector/Iris/issues) · MIT License`,
       "",
     ].join("\n"));
+    fs.copyFileSync(path.join(extension, "CHANGELOG.md"), path.join(folder, "CHANGELOG.md"));
     fs.copyFileSync(path.join(extension, "..", "LICENSE"), path.join(folder, "LICENSE"));
     if (core.icon) fs.copyFileSync(path.join(extension, core.icon), path.join(folder, path.posix.basename(core.icon)));
     const file = `${pack.name}-${pack.native ? target + "-" : ""}${core.version}.vsix`;

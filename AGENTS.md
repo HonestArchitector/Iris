@@ -24,6 +24,7 @@
 - Текст находки — шаблон `messages` правила в spec с русским `ru` (D-052, `spec/l10n.md`); сначала spec, потом код. Строки интерфейса — `t("…")` с переводом в `l10n/bundle.l10n.ru.json` (`npm run check-l10n` в `extension/`).
 - После правки spec: `npm run spec-json` и `npm run rules-doc` в `conformance/runner`; общее изменение проверяется на всех языках: `npm run all`.
 - Новая зависимость — в решении с обоснованием.
+- При каждом обновлении версии обязательно обновлять `extension/CHANGELOG.md` (секция `## X.Y.Z` с понятным описанием изменений): из неё `extension/scripts/release-notes.mjs` формирует описание GitHub Release, а `extension/scripts/package.mjs` упаковывает `CHANGELOG.md` и `README.md` в ядро и все языковые пакеты для VS Code Marketplace и Open VSX.
 - CI — Ubuntu и Node 22.18, локально новее: скрипты проверять и на ней (D-035).
 
 ## Состояние
