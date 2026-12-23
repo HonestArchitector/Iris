@@ -9,6 +9,13 @@
     "url": "https://github.com/HonestArchitector/Iris.git",
     "directory": "sdk"
   },
+  "homepage": "https://github.com/HonestArchitector/Iris/tree/main/sdk#readme",
+  "bugs": {
+    "url": "https://github.com/HonestArchitector/Iris/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "keywords": [
     "iris",
     "iris-cli",
@@ -40,7 +47,7 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "node -e \"import('node:fs').then(fs=>fs.rmSync('dist',{recursive:true,force:true}))\" && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "node --test \"src/**/*.test.ts\"",
     "iris": "node src/cli/index.ts"

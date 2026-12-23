@@ -9,6 +9,13 @@
     "url": "https://github.com/HonestArchitector/Iris.git",
     "directory": "ci"
   },
+  "homepage": "https://github.com/HonestArchitector/Iris/tree/main/ci#readme",
+  "bugs": {
+    "url": "https://github.com/HonestArchitector/Iris/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "keywords": [
     "iris",
     "iris-ci",
