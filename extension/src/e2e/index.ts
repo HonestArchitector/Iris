@@ -7,7 +7,7 @@ import { interfaceTranslator } from "../ui/translate";
 
 /** Runs inside a real VS Code on the folder given by scripts/run-e2e.mjs. */
 export async function run(): Promise<void> {
-  const extension = vscode.extensions.getExtension<IrisApi>("honestarchitector.iris");
+  const extension = vscode.extensions.getExtension<IrisApi>("honestarchitector.aine-iris");
   assert.ok(extension, "the extension is not installed in the test host");
   const api = await extension.activate();
 

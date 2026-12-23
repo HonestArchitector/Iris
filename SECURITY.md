@@ -15,7 +15,7 @@ Supported versions: the latest published version of each package. Older versions
 
 Iris reads code and runs programs locally, so it is worth knowing which:
 
-- **The VS Code extension (`honestarchitector.iris`)** runs the native language analyzers. Without `iris.json`, they
+- **The VS Code extension (`honestarchitector.aine-iris`)** runs the native language analyzers. Without `iris.json`, they
   come from the installed language packs (`iris-*`); with it, the `command`, `cwd`, and `env` of each analyzer in
   `iris.json` are run as written. Runtimes (Python, Java, Ruby, .NET) are found through other extensions, settings,
   environment variables, and `PATH`.

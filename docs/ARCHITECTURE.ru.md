@@ -177,7 +177,7 @@ node ci/src/cli.ts --workspace iris.json --out .iris --baseline baseline.json   
 
 ## Расширение VS Code
 
-Папка `extension/`, TypeScript (`displayName: "Iris (All In Eye)"`, ID `honestarchitector.iris`). Логика чтения контрактов лежит в `src/core` и не зависит от `vscode`, интерфейс — в `src/ui`, оформлен по дизайн-системе All In Eye (**Technical Blueprint Dark** и **Crisp Daylight Light**, D-079). Получает данные только из контрактов:
+Папка `extension/`, TypeScript (`displayName: "Iris (All In Eye)"`, ID `honestarchitector.aine-iris`). Логика чтения контрактов лежит в `src/core` и не зависит от `vscode`, интерфейс — в `src/ui`, оформлен по дизайн-системе All In Eye (**Technical Blueprint Dark** и **Crisp Daylight Light**, D-079). Получает данные только из контрактов:
 
 | Функция | Источник |
 |---|---|

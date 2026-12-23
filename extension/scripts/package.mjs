@@ -1,5 +1,5 @@
 // Builds the core .vsix and a .vsix per language pack into dist/ (D-046, D-056, D-062).
-//   node scripts/package.mjs [--target win32-x64] [--only iris,iris-go] [--bundle-only]   (target: this machine)
+//   node scripts/package.mjs [--target win32-x64] [--only aine-iris,iris-go] [--bundle-only]   (target: this machine)
 // This is build tooling, not shipped code: it may name languages. The shipped core reads only the registry entries
 // of the packs and packs.json, both written here from each analyzer's own manifest.
 import { execFileSync } from "node:child_process";

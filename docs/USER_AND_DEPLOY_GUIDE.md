@@ -9,7 +9,7 @@
 ## 1. Быстрый старт в IDE (VS Code, Cursor, Windsurf) — 3 минуты
 
 ### Шаг 1. Установка
-1. Установите основное расширение **Iris (All In Eye)** (`honestarchitector.iris`) из **VS Code Marketplace** или **Open VSX**.
+1. Установите основное расширение **Iris (All In Eye)** (`honestarchitector.aine-iris`) из **VS Code Marketplace** или **Open VSX**.
 2. Откройте проект (в доверенной рабочей области) и откройте боковую панель **Iris (Инспектор)**.
 3. Инспектор автоматически определит языки проекта и предложит в один клик установить нужные языковые пакеты:
    - `Iris: C#` (`iris-csharp`)
@@ -40,7 +40,7 @@
       "iris": {
         "command": "node",
         "args": [
-          "/path/to/honestarchitector.iris-<version>/out/mcp/server.js",
+          "/path/to/honestarchitector.aine-iris-<version>/out/mcp/server.js",
           "--snapshot", ".iris",
           "--root", ".",
           "--locale", "ru"

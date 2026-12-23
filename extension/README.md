@@ -11,7 +11,7 @@ Everything runs 100% locally — no AI or API keys required (AI buttons stay hid
 
 ## Quick start
 
-1. Install **Iris (All In Eye)** (`honestarchitector.iris`) — the empty Inspector automatically detects languages in your workspace and offers a one-click **Install** button for any missing language pack.
+1. Install **Iris (All In Eye)** (`honestarchitector.aine-iris`) — the empty Inspector automatically detects languages in your workspace and offers a one-click **Install** button for any missing language pack.
 2. Open the **Iris** icon in the Activity Bar.
 3. Press **Analyze Workspace**. Nothing runs until you ask.
 
@@ -71,7 +71,7 @@ Iris ships a zero-dependency **MCP server** (stdio, JSON-RPC 2.0, MCP `2025-06-1
 
 ### Option 2 — External MCP clients (Claude Code, Cursor, Windsurf, Claude Desktop, Codex)
 
-Point your client to the bundled `out/mcp/server.js` inside the installed extension folder (`~/.vscode/extensions/honestarchitector.iris-<version>/out/mcp/server.js`) and a snapshot folder (default `.iris`, produced by `iris-ci`):
+Point your client to the bundled `out/mcp/server.js` inside the installed extension folder (`~/.vscode/extensions/honestarchitector.aine-iris-<version>/out/mcp/server.js`) and a snapshot folder (default `.iris`, produced by `iris-ci`):
 
 ```json
 {
@@ -79,7 +79,7 @@ Point your client to the bundled `out/mcp/server.js` inside the installed extens
     "iris": {
       "command": "node",
       "args": [
-        "/path/to/honestarchitector.iris-<version>/out/mcp/server.js",
+        "/path/to/honestarchitector.aine-iris-<version>/out/mcp/server.js",
         "--snapshot", ".iris",
         "--root", ".",
         "--locale", "en"

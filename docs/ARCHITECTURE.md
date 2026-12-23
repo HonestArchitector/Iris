@@ -179,7 +179,7 @@ The comparison goes by `partialFingerprints["iris/v1"]`; the result is `diff.jso
 
 ## The VS Code extension
 
-The `extension/` folder, TypeScript (`displayName: "Iris (All In Eye)"`, ID `honestarchitector.iris`). The logic that reads the contracts is in `src/core` and does not depend on `vscode`; the interface is in `src/ui`, styled to the All In Eye Design System (**Technical Blueprint Dark** & **Crisp Daylight Light**, D-079). It takes data only from the contracts:
+The `extension/` folder, TypeScript (`displayName: "Iris (All In Eye)"`, ID `honestarchitector.aine-iris`). The logic that reads the contracts is in `src/core` and does not depend on `vscode`; the interface is in `src/ui`, styled to the All In Eye Design System (**Technical Blueprint Dark** & **Crisp Daylight Light**, D-079). It takes data only from the contracts:
 
 | Feature | Source |
 |---|---|

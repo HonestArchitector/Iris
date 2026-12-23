@@ -53,7 +53,7 @@ if (bundled) {
   // The core goes first: the packs depend on it, and it is not in the Marketplace yet. The development copy of the core
   // then replaces the installed one, while the packs stay.
   const dist = path.join(extension, "dist");
-  const vsix = packs ? fs.readdirSync(dist).filter((f) => f.endsWith(".vsix")).sort((a, b) => Number(/^iris-\d/.test(b)) - Number(a.startsWith("iris-0")) || (a < b ? -1 : 1)).map((f) => path.join(dist, f)) : [];
+  const vsix = packs ? fs.readdirSync(dist).filter((f) => f.endsWith(".vsix")).sort((a, b) => Number(/^aine-iris-\d/.test(b)) - Number(/^aine-iris-\d/.test(a)) || (a < b ? -1 : 1)).map((f) => path.join(dist, f)) : [];
   if (packs && !vsix.length) throw new Error("dist/ has no .vsix; run: npm run package");
   // Only the Windows shell needs the quotes; without a shell they would become part of the argument.
   const quote = (text) => (process.platform === "win32" ? `"${text}"` : text);

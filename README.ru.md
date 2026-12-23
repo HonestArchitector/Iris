@@ -1,6 +1,6 @@
 # <img src="docs/brand/iris-logo.svg" width="28" height="28" alt="Логотип Iris" valign="middle"> Iris *(by All In Eye)*
 
-> *Часть экосистемы **[All In Eye (AINE)](https://github.com/HonestArchitector/All-In-Eye)** — нативное расширение VS Code (`honestarchitector.iris`, `iris.*`), автономный CI-раннер (`iris-ci`) и Zero-SDK CLI (`iris` / `iris-cli`).*
+> *Часть экосистемы **[All In Eye (AINE)](https://github.com/HonestArchitector/All-In-Eye)** — нативное расширение VS Code (`honestarchitector.aine-iris`, `iris.*`), автономный CI-раннер (`iris-ci`) и Zero-SDK CLI (`iris` / `iris-cli`).*
 
 [English](README.md) · **Русский**
 
@@ -16,7 +16,7 @@
 
 | Расширение | Что делает |
 |---|---|
-| [**Iris (All In Eye)**](https://marketplace.visualstudio.com/items?itemName=honestarchitector.iris) | Единое ядро: интерактивный Инспектор с умным онбордингом и фильтрами Git/уверенности, Quick Fix (`iris-disable-next-line`), умный кликабельный CodeLens, **Вид архитектуры** по умолчанию (6 паттернов, поиск нарушений `ARCH001` и выпадашка переключения вида) в нативном стиле VS Code **Swiss Telemetry + Graphite CAD** (Dark Modern, Light Modern, High Contrast), цветные зоны **Архитектуры типов** (по ролям или по файлам, навигация `← Модули`), чистый направленный граф зависимостей и **матрица DSM** без мультисвязей, умное исключение сторонних библиотек (`.gitignore`, `.gitmodules`, `iris.exclude`, **Управление исключениями**), UML-диаграммы классов, встроенная панель **Структурные метрики**, опциональное обучение **Quick Tour**, автоскрытие кнопок ИИ (`iris.ai.uiButtons`), встроенные чат-участники (`@iris-review`, `@iris-perf`, `@iris-arch`) и MCP-сервер; работает 100% локально без ИИ; русский и английский интерфейс |
+| [**Iris (All In Eye)**](https://marketplace.visualstudio.com/items?itemName=honestarchitector.aine-iris) | Единое ядро: интерактивный Инспектор с умным онбордингом и фильтрами Git/уверенности, Quick Fix (`iris-disable-next-line`), умный кликабельный CodeLens, **Вид архитектуры** по умолчанию (6 паттернов, поиск нарушений `ARCH001` и выпадашка переключения вида) в нативном стиле VS Code **Swiss Telemetry + Graphite CAD** (Dark Modern, Light Modern, High Contrast), цветные зоны **Архитектуры типов** (по ролям или по файлам, навигация `← Модули`), чистый направленный граф зависимостей и **матрица DSM** без мультисвязей, умное исключение сторонних библиотек (`.gitignore`, `.gitmodules`, `iris.exclude`, **Управление исключениями**), UML-диаграммы классов, встроенная панель **Структурные метрики**, опциональное обучение **Quick Tour**, автоскрытие кнопок ИИ (`iris.ai.uiButtons`), встроенные чат-участники (`@iris-review`, `@iris-perf`, `@iris-arch`) и MCP-сервер; работает 100% локально без ИИ; русский и английский интерфейс |
 | **Iris: C#**, **Go**, **TypeScript and JavaScript**, **Python**, **Java**, **Kotlin**, **Ruby**, **Rust** | Языковые пакеты: по родному анализатору на язык со встроенным отсечением сторонних папок, инкрементальным кэшем и эвристиками конкурентности (`CON001–CON006`). Инспектор сам находит языки проекта и предлагает недостающие пакеты в один клик |
 
 <table>
@@ -102,7 +102,7 @@ npm run all
 
 ### Внешние MCP-клиенты (Claude Code, Cursor, Windsurf, Claude Desktop, Codex)
 
-Укажите бандл `out/mcp/server.js` из папки установленного расширения (`~/.vscode/extensions/honestarchitector.iris-<version>/out/mcp/server.js`) и папку снапшота (`.iris`, которую создаёт `iris-ci`):
+Укажите бандл `out/mcp/server.js` из папки установленного расширения (`~/.vscode/extensions/honestarchitector.aine-iris-<version>/out/mcp/server.js`) и папку снапшота (`.iris`, которую создаёт `iris-ci`):
 
 ```json
 {
@@ -110,7 +110,7 @@ npm run all
     "iris": {
       "command": "node",
       "args": [
-        "/path/to/honestarchitector.iris-<version>/out/mcp/server.js",
+        "/path/to/honestarchitector.aine-iris-<version>/out/mcp/server.js",
         "--snapshot", ".iris",
         "--root", ".",
         "--locale", "ru"

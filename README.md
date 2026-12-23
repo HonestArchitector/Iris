@@ -1,6 +1,6 @@
 # <img src="docs/brand/iris-logo.svg" width="28" height="28" alt="Iris logo" valign="middle"> Iris *(by All In Eye)*
 
-> *Part of the **[All In Eye (AINE)](https://github.com/HonestArchitector/All-In-Eye)** ecosystem — native VS Code extension (`honestarchitector.iris`, `iris.*`), headless CI runner (`iris-ci`), and Zero-SDK CLI (`iris` / `iris-cli`).*
+> *Part of the **[All In Eye (AINE)](https://github.com/HonestArchitector/All-In-Eye)** ecosystem — native VS Code extension (`honestarchitector.aine-iris`, `iris.*`), headless CI runner (`iris-ci`), and Zero-SDK CLI (`iris` / `iris-cli`).*
 
 **English** · [Русский](README.ru.md)
 
@@ -16,7 +16,7 @@ Every result is a heuristic. Each finding states how confident it is and why it 
 
 | Extension | What it does |
 |---|---|
-| [**Iris (All In Eye)**](https://marketplace.visualstudio.com/items?itemName=honestarchitector.iris) | The unified core: interactive Inspector with smart onboarding and Git/confidence filters, Quick Fixes (`iris-disable-next-line`), smart clickable CodeLens, **Architecture View** by default (6 patterns + `ARCH001` violation detection + one-click toolbar switcher) in a native VS Code **Swiss Telemetry + Graphite CAD** style (Dark Modern, Light Modern, High Contrast), colored **Type Architecture** zones (by role or by file, `← Modules` navigation), clean directed dependency graph & **DSM matrix** without multi-edges, automatic third-party exclusions (`.gitignore`, `.gitmodules`, `iris.exclude`, **Manage Exclusions**), UML class diagrams, built-in **Structural Metrics** dashboard, optional first-run **Quick Tour**, auto-hiding AI buttons (`iris.ai.uiButtons`), built-in chat participants (`@iris-review`, `@iris-perf`, `@iris-arch`) and embedded MCP server; works 100% offline without AI; English and Russian UI |
+| [**Iris (All In Eye)**](https://marketplace.visualstudio.com/items?itemName=honestarchitector.aine-iris) | The unified core: interactive Inspector with smart onboarding and Git/confidence filters, Quick Fixes (`iris-disable-next-line`), smart clickable CodeLens, **Architecture View** by default (6 patterns + `ARCH001` violation detection + one-click toolbar switcher) in a native VS Code **Swiss Telemetry + Graphite CAD** style (Dark Modern, Light Modern, High Contrast), colored **Type Architecture** zones (by role or by file, `← Modules` navigation), clean directed dependency graph & **DSM matrix** without multi-edges, automatic third-party exclusions (`.gitignore`, `.gitmodules`, `iris.exclude`, **Manage Exclusions**), UML class diagrams, built-in **Structural Metrics** dashboard, optional first-run **Quick Tour**, auto-hiding AI buttons (`iris.ai.uiButtons`), built-in chat participants (`@iris-review`, `@iris-perf`, `@iris-arch`) and embedded MCP server; works 100% offline without AI; English and Russian UI |
 | **Iris: C#**, **Go**, **TypeScript and JavaScript**, **Python**, **Java**, **Kotlin**, **Ruby**, **Rust** | Language packs, one native analyzer per language with built-in third-party folder skips, incremental caching, and concurrency heuristics (`CON001–CON006`). The Inspector detects your workspace languages and offers missing packs in one click |
 
 <table>
@@ -104,7 +104,7 @@ Iris includes a zero-dependency **MCP server** (stdio, JSON-RPC 2.0, MCP `2025-0
 
 ### External MCP clients (Claude Code, Cursor, Windsurf, Claude Desktop, Codex)
 
-Run the bundled `out/mcp/server.js` from the installed extension directory (`~/.vscode/extensions/honestarchitector.iris-<version>/out/mcp/server.js`) against a snapshot directory (`.iris`, created by `iris-ci`, or an extension snapshot folder):
+Run the bundled `out/mcp/server.js` from the installed extension directory (`~/.vscode/extensions/honestarchitector.aine-iris-<version>/out/mcp/server.js`) against a snapshot directory (`.iris`, created by `iris-ci`, or an extension snapshot folder):
 
 ```json
 {
@@ -112,7 +112,7 @@ Run the bundled `out/mcp/server.js` from the installed extension directory (`~/.
     "iris": {
       "command": "node",
       "args": [
-        "/path/to/honestarchitector.iris-<version>/out/mcp/server.js",
+        "/path/to/honestarchitector.aine-iris-<version>/out/mcp/server.js",
         "--snapshot", ".iris",
         "--root", ".",
         "--locale", "en"
