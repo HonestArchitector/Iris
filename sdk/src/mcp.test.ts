@@ -1,4 +1,12 @@
 import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { createInterface } from "node:readline";
+import { fileURLToPath } from "node:url";
+import { factsFileVersion, projectSourceVersion } from "./mcp/sourceVersion.ts";
 import { describe, it } from "node:test";
 import {
   computeModuleDependencies,
@@ -123,5 +131,118 @@ describe("mcp/server", () => {
     const refreshed = await call("iris_refresh");
     assert.equal(refreshed.refreshed, true);
     assert.equal(loads, 2);
+  });
+});
+
+describe("mcp/source freshness", () => {
+  it("reuses unchanged snapshots and refreshes changed inputs without an explicit tool call", async () => {
+    let source = "one";
+    let loads = 0;
+    const server = createMcpServer(async () => {
+      loads += 1;
+      return { ...sampleAineFacts(), modules: sampleAineFacts().modules.slice(0, source === "one" ? 1 : 2) };
+    }, undefined, { sourceVersion: () => ({ fingerprint: source, gitRevision: "test-revision" }) });
+    const overview = async () => {
+      const result = await server.handleRequest({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "iris_overview", arguments: {} } });
+      assert.ok(result && !result.error);
+      return JSON.parse((result.result as any).content[0].text);
+    };
+    assert.equal((await overview()).counts.modules, 1);
+    assert.deepEqual((await overview()).snapshot, { fingerprint: "one", gitRevision: "test-revision" });
+    assert.equal(loads, 1);
+    source = "two";
+    const updated = await overview();
+    assert.equal(updated.counts.modules, 2);
+    assert.equal(updated.snapshot.fingerprint, "two");
+    assert.equal(loads, 2);
+  });
+
+  it("does not return a stale snapshot after a failed or racing refresh", async () => {
+    let source = "one";
+    let mode: "ok" | "failure" | "race" = "ok";
+    const server = createMcpServer(async () => {
+      if (mode === "failure") throw new Error("failed analysis");
+      if (mode === "race") source = "three";
+      return sampleAineFacts();
+    }, undefined, { sourceVersion: () => ({ fingerprint: source }) });
+    const read = () => server.handleRequest({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "iris_overview" } });
+    assert.ok(!(await read())?.error);
+    source = "two"; mode = "failure";
+    assert.match((await read())?.error?.message ?? "", /failed analysis/);
+    mode = "race";
+    assert.match((await read())?.error?.message ?? "", /changed during analysis/);
+    mode = "ok";
+    assert.ok(!(await read())?.error);
+  });
+});
+
+describe("mcp/CLI source version", () => {
+  it("detects dirty changes, additions, deletion, config changes and Git revision; ignores excluded files", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "iris-source-version-"));
+    try {
+      const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, stdio: "ignore" });
+      git("init", "-q");
+      const source = path.join(dir, "a.py");
+      fs.writeFileSync(source, "x = 1\n");
+      git("add", "a.py");
+      git("-c", "user.name=Iris Test", "-c", "user.email=test@example.com", "commit", "-qm", "base");
+      const initial = projectSourceVersion(dir, ["ignored.py"]);
+      assert.match(initial.gitRevision ?? "", /^[a-f0-9]{40}$/);
+      assert.deepEqual(projectSourceVersion(dir, ["ignored.py"]), initial);
+      fs.writeFileSync(path.join(dir, "ignored.py"), "ignored");
+      assert.deepEqual(projectSourceVersion(dir, ["ignored.py"]), initial);
+      fs.writeFileSync(source, "x = 2\n");
+      const dirty = projectSourceVersion(dir, ["ignored.py"]);
+      assert.notEqual(dirty.fingerprint, initial.fingerprint);
+      assert.equal(dirty.gitRevision, initial.gitRevision);
+      fs.writeFileSync(path.join(dir, "b.py"), "x = 3\n");
+      assert.notEqual(projectSourceVersion(dir, ["ignored.py"]).fingerprint, dirty.fingerprint);
+      fs.unlinkSync(path.join(dir, "b.py"));
+      assert.deepEqual(projectSourceVersion(dir, ["ignored.py"]), dirty);
+      git("add", "a.py");
+      git("-c", "user.name=Iris Test", "-c", "user.email=test@example.com", "commit", "-qm", "change");
+      assert.notEqual(projectSourceVersion(dir, ["ignored.py"]).gitRevision, initial.gitRevision);
+      const config = path.join(dir, "iris.json");
+      fs.writeFileSync(config, "{}");
+      const configBefore = factsFileVersion(config);
+      fs.writeFileSync(config, '{"changed":true}');
+      assert.notEqual(factsFileVersion(config).fingerprint, configBefore.fingerprint);
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  it("re-reads changed facts files through the actual stdio CLI and fails closed on invalid files", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "iris-mcp-stdio-"));
+    const factsFile = path.join(dir, "facts.json");
+    fs.writeFileSync(factsFile, JSON.stringify(sampleAineFacts()));
+    const cli = fileURLToPath(new URL("./cli/index.ts", import.meta.url));
+    const child = spawn(process.execPath, [cli, "mcp", "--facts", factsFile, "--auto-refresh"], {
+      cwd: dir, stdio: ["pipe", "pipe", "inherit"],
+    });
+    const output = createInterface({ input: child.stdout });
+    const call = async () => {
+      const next = once(output, "line");
+      child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "iris_overview" } }) + "\n");
+      const [line] = await next;
+      return JSON.parse(line as string);
+    };
+    try {
+      const first = await call();
+      const p1 = JSON.parse(first.result.content[0].text);
+      assert.equal(p1.counts.modules, 4);
+      const changed = sampleAineFacts();
+      changed.modules.push({ id: "new", files: 1, loc: 1 });
+      fs.writeFileSync(factsFile, JSON.stringify(changed));
+      const second = await call();
+      const p2 = JSON.parse(second.result.content[0].text);
+      assert.equal(p2.counts.modules, 5);
+      assert.notEqual(p2.snapshot.fingerprint, p1.snapshot.fingerprint);
+      fs.writeFileSync(factsFile, "invalid");
+      assert.ok((await call()).error);
+    } finally {
+      child.stdin.end();
+      await once(child, "exit");
+      output.close();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
