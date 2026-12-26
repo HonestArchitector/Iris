@@ -26,6 +26,25 @@ export interface JsonRpcResponse {
 
 export type FactsLoader = () => Promise<AineFacts>;
 
+export interface McpSourceVersion {
+  fingerprint: string;
+  gitRevision?: string;
+}
+
+export interface McpServerOptions {
+  /** Optional snapshot version probe. Without it, refresh remains explicit. */
+  sourceVersion?: () => McpSourceVersion | Promise<McpSourceVersion>;
+}
+
+interface CachedSnapshot {
+  facts: AineFacts;
+  version?: McpSourceVersion;
+}
+
+function sameVersion(a: McpSourceVersion | undefined, b: McpSourceVersion | undefined): boolean {
+  return a?.fingerprint === b?.fingerprint && a?.gitRevision === b?.gitRevision;
+}
+
 const TOOLS: readonly McpToolDefinition[] = [
   {
     name: "iris_overview",
@@ -98,19 +117,30 @@ const TOOLS: readonly McpToolDefinition[] = [
  */
 export class IrisMcpServer {
   private readonly loadFacts: FactsLoader;
-  private cached: AineFacts | undefined;
+  private cached: CachedSnapshot | undefined;
+  private readonly options: McpServerOptions;
   private readonly serverInfo: { name: string; version: string };
 
-  constructor(loadFacts: FactsLoader, version: string = "0.1.0") {
+  constructor(loadFacts: FactsLoader, version: string = "0.1.0", options: McpServerOptions = {}) {
     this.loadFacts = loadFacts;
+    this.options = options;
     this.serverInfo = { name: "iris-sdk", version };
   }
 
-  private async getFacts(forceRefresh: boolean = false): Promise<AineFacts> {
-    if (!this.cached || forceRefresh) {
-      this.cached = await this.loadFacts();
+  private async getSnapshot(forceRefresh: boolean = false): Promise<CachedSnapshot> {
+    const version = await this.options.sourceVersion?.();
+    if (this.cached && !forceRefresh && sameVersion(this.cached.version, version)) {
+      return this.cached;
     }
-    return this.cached;
+
+    const facts = await this.loadFacts();
+    const after = await this.options.sourceVersion?.();
+    if (!sameVersion(version, after)) {
+      throw new Error("source changed during analysis; retry the request");
+    }
+    const snapshot: CachedSnapshot = { facts, version: after };
+    this.cached = snapshot;
+    return snapshot;
   }
 
   /** Handles a single JSON-RPC 2.0 request. Returns `undefined` for notifications without `id`. */
@@ -183,13 +213,14 @@ export class IrisMcpServer {
   }
 
   private async callTool(name: string, args: Record<string, unknown>): Promise<unknown> {
-    if (name === "iris_refresh") {
-      const refreshed = await this.getFacts(true);
-      return { refreshed: true, overview: summarizeOverview(refreshed) };
-    }
+    const { facts, version } = await this.getSnapshot(name === "iris_refresh");
+    const result = name === "iris_refresh"
+      ? { refreshed: true, overview: summarizeOverview(facts) }
+      : this.queryFacts(name, args, facts);
+    return version ? { ...result, snapshot: version } : result;
+  }
 
-    const facts = await this.getFacts(false);
-
+  private queryFacts(name: string, args: Record<string, unknown>, facts: AineFacts): object {
     switch (name) {
       case "iris_overview":
         return summarizeOverview(facts);
@@ -280,6 +311,6 @@ export class IrisMcpServer {
   }
 }
 
-export function createMcpServer(loadFacts: FactsLoader, version?: string): IrisMcpServer {
-  return new IrisMcpServer(loadFacts, version);
+export function createMcpServer(loadFacts: FactsLoader, version?: string, options?: McpServerOptions): IrisMcpServer {
+  return new IrisMcpServer(loadFacts, version, options);
 }

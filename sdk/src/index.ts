@@ -96,6 +96,8 @@ export {
   MCP_PROTOCOL_VERSION,
   IrisMcpServer,
   type FactsLoader,
+  type McpSourceVersion,
+  type McpServerOptions,
   type JsonRpcRequest,
   type JsonRpcResponse,
   type McpToolDefinition,

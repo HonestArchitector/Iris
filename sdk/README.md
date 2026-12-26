@@ -162,6 +162,11 @@ Available tools (strictly factual, no verdicts):
 - `iris_resource_bindings` — Kafka/RabbitMQ/SQL/Redis links to modules/files/symbols.
 - `iris_refresh` — re-analyze the codebase or reload `facts.json` after edits.
 
+For trusted local worktrees, add `--auto-refresh` to the MCP arguments to check input metadata before each tool call. Unchanged inputs reuse the cached snapshot; changes, including uncommitted file edits/additions/deletions and Git HEAD changes, cause a new analysis. If analysis fails or the source changes while it runs, the request returns an error rather than serving an older snapshot as current. Each tool response includes a `snapshot` object with a metadata fingerprint and, when available, the Git revision. The fingerprint is not a content hash or a guarantee of analysis completeness. With `--facts` only the facts file is monitored; it does not re-analyze source code. Explicit `iris_refresh` remains available, and without the option behavior is unchanged.
+
+This checks the same project-file discovery scope as the SDK, ignores its built-in and configured excluded paths, and re-runs the existing configured analyzer(s) when needed. It does not introduce a watcher, incremental analyzer, new execution tools, or an upload. Use only trusted analyzer configuration. Select an individual language with `--language`; the SDK still maps one primary language into the current facts schema.
+
+
 ---
 
 ## CI/CD & Air-Gapped Docker Examples

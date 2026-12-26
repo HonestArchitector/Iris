@@ -8,6 +8,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { factsFileVersion, projectSourceVersion } from "../mcp/sourceVersion.ts";
 import {
   AineClient,
   analyzeService,
@@ -58,6 +59,9 @@ Publish / Upload options:
   --snapshot-release        Also call POST /api/snapshots with { "label": "<version>" }
   --dry-run                 Analyze and validate without sending HTTP requests
 
+MCP options:
+  --auto-refresh           Check local source metadata before each tool call; reload changed snapshots
+
 Snapshot options:
   --aine-url <url>          All In Eye (AINE) base URL (or AINE_URL)
   --label <version>         Release snapshot label (required)
@@ -79,7 +83,7 @@ const VALUE_FLAGS = new Set([
 ]);
 
 const BOOL_FLAGS = new Set([
-  "download-packs", "no-types", "no-bindings", "snapshot-release", "dry-run", "json", "help", "upload",
+  "download-packs", "no-types", "no-bindings", "snapshot-release", "dry-run", "json", "help", "upload", "auto-refresh",
 ]);
 
 function parseArgs(argv: string[]): ParsedArgs | undefined {
@@ -491,6 +495,19 @@ function runValidate(args: ParsedArgs): number {
 
 async function runMcp(args: ParsedArgs, deprecations: DeprecationReporter): Promise<number> {
   const factsFile = args.values.facts;
+  const resolveTarget = () => {
+    const { config, baseDir, filePath } = loadConfigWithWarning(args.values.config, deprecations);
+    const target = resolveServiceTargets(config, baseDir, {
+      root: args.values.root ?? args.positional[0],
+      serviceId: args.values.service,
+      language: args.values.language,
+      includeTypes: args.flags.has("no-types") ? false : undefined,
+      scanBindings: args.flags.has("no-bindings") ? false : undefined,
+      workspaceConfig: args.values["workspace-config"],
+    })[0];
+    return { config, target, filePath };
+  };
+
   const loadFacts = async (): Promise<AineFacts> => {
     if (factsFile) {
       const resolved = path.resolve(factsFile);
@@ -503,16 +520,7 @@ async function runMcp(args: ParsedArgs, deprecations: DeprecationReporter): Prom
       return doc;
     }
 
-    const { config, baseDir } = loadConfigWithWarning(args.values.config, deprecations);
-    const target = resolveServiceTargets(config, baseDir, {
-      root: args.values.root ?? args.positional[0],
-      serviceId: args.values.service,
-      language: args.values.language,
-      includeTypes: args.flags.has("no-types") ? false : undefined,
-      scanBindings: args.flags.has("no-bindings") ? false : undefined,
-      workspaceConfig: args.values["workspace-config"],
-    })[0];
-
+    const { config, target } = resolveTarget();
     const analyzersDir = args.values["analyzers-dir"] ?? config.analyzersDir;
     const downloadPacks = args.flags.has("download-packs") || config.downloadPacks === true;
     const release = args.values.release ?? config.release;
@@ -535,7 +543,15 @@ async function runMcp(args: ParsedArgs, deprecations: DeprecationReporter): Prom
     return result.facts;
   };
 
-  const server = createMcpServer(loadFacts);
+  const sourceVersion = args.flags.has("auto-refresh") ? () => {
+    if (factsFile) return factsFileVersion(factsFile);
+    const { target, filePath } = resolveTarget();
+    return projectSourceVersion(target.root, target.exclude, [
+      ...(filePath ? [filePath] : []),
+      ...(target.workspaceConfig ? [target.workspaceConfig] : []),
+    ]);
+  } : undefined;
+  const server = createMcpServer(loadFacts, undefined, { sourceVersion });
   await server.serveStdio();
   return 0;
 }
