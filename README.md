@@ -10,8 +10,6 @@ Dependencies, metrics, algorithmic complexity, paradigms, concurrency (`CON001â€
 
 Every result is a heuristic. Each finding states how confident it is and why it was raised. Iris gives statistics for a developer (or an AI coding agent via MCP / copied context) to read: there are no acceptance thresholds, no pass/fail grades and no exit codes that depend on the number of findings.
 
-![Iris interactive demo](docs/animation.gif)
-
 ## VS Code extensions
 
 | Extension | What it does |
