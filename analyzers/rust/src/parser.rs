@@ -1,7 +1,14 @@
-use crate::discover::SourceFile;
+use crate::cache::{
+    file_stat, load_cache, read_project_cache_meta, save_cache, sha256_hex, CachedFileEntry,
+};
+use crate::discover::{scan_lines_and_comments, SourceFile};
+use crate::graph::tokenize_for_clones;
 use crate::model::{Diagnostic, Location, MemberFact, ParameterFact};
 use proc_macro2::Span;
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::path::{Path, PathBuf};
 use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
 use syn::{
@@ -21,7 +28,7 @@ pub struct ParsedProject {
     pub diagnostics: Vec<Diagnostic>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ParsedFile {
     pub rel_path: String,
     pub module_id: String,
@@ -30,7 +37,7 @@ pub struct ParsedFile {
     pub parsed: bool,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ParsedModule {
     pub id: String,
     pub name: String,
@@ -46,7 +53,7 @@ pub struct ParsedModule {
     pub conc_locks: BTreeSet<String>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ParsedType {
     pub id: String,
     pub name: String,
@@ -63,21 +70,21 @@ pub struct ParsedType {
     pub raw_refs: Vec<RawRef>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ParsedMember {
     pub fact: MemberFact,
     pub raw_target: Option<String>,
     pub location: Location,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RawRef {
     pub target: String,
     pub kind: String, // "call" | "type-ref" | "inheritance"
     pub location: Location,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ParsedFunction {
     pub id: String,
     pub name: String,
@@ -133,52 +140,152 @@ pub struct ParsedFunction {
     pub not_implemented: bool,
 }
 
-pub fn parse_project(source_files: &[SourceFile]) -> ParsedProject {
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CachedFileData {
+    pub file: ParsedFile,
+    pub modules: BTreeMap<String, ParsedModule>,
+    pub types: BTreeMap<String, ParsedType>,
+    pub functions: BTreeMap<String, ParsedFunction>,
+    pub diagnostics: Vec<Diagnostic>,
+    pub pending_impls: Vec<CachedImpl>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CachedImpl {
+    pub rel_path: String,
+    pub module_id: String,
+    pub self_ty_name: String,
+    pub trait_ref: Option<(String, Location)>,
+    pub methods: Vec<CachedImplMethod>,
+    pub consts: Vec<ParsedMember>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CachedImplMethod {
+    pub func: ParsedFunction,
+    pub saw_async: bool,
+    pub saw_threads: bool,
+    pub saw_channels: bool,
+    pub saw_reactive: bool,
+    pub saw_locks: bool,
+}
+
+#[derive(Debug, Clone, Default)]
+struct ConcurrencySignals {
+    saw_async: bool,
+    saw_threads: bool,
+    saw_channels: bool,
+    saw_reactive: bool,
+    saw_locks: bool,
+}
+
+pub fn parse_single_file(sf: &SourceFile) -> CachedFileData {
+    let mut data = CachedFileData {
+        file: ParsedFile {
+            rel_path: sf.rel_path.clone(),
+            module_id: sf.module_id.clone(),
+            lines: sf.lines,
+            loc: sf.loc,
+            parsed: true,
+        },
+        modules: BTreeMap::new(),
+        types: BTreeMap::new(),
+        functions: BTreeMap::new(),
+        diagnostics: Vec::new(),
+        pending_impls: Vec::new(),
+    };
+
+    match syn::parse_file(&sf.content) {
+        Ok(ast) => {
+            ensure_module(&mut data.modules, &sf.module_id, &sf.rel_path, sf.loc);
+            collect_items(&ast.items, sf, &sf.module_id, &mut data);
+        }
+        Err(err) => {
+            data.file.parsed = false;
+            data.diagnostics.push(Diagnostic {
+                level: "error".to_string(),
+                message: format!("Failed to parse Rust file: {}", err),
+                file: Some(sf.rel_path.clone()),
+                code: Some("parse-error".to_string()),
+            });
+        }
+    }
+
+    data
+}
+
+pub fn assemble_project(files: &[CachedFileData]) -> ParsedProject {
     let mut project = ParsedProject {
-        files: Vec::new(),
+        files: Vec::with_capacity(files.len()),
         modules: BTreeMap::new(),
         types: BTreeMap::new(),
         functions: BTreeMap::new(),
         diagnostics: Vec::new(),
     };
 
-    // Pending impl blocks collected across files so impls in any order attach to their type.
-    let mut pending_impls: Vec<(String, String, String, ItemImpl)> = Vec::new(); // (file, module, content_ref_idx)
+    for cfd in files {
+        project.files.push(cfd.file.clone());
+        project.diagnostics.extend(cfd.diagnostics.iter().cloned());
 
-    for (file_idx, sf) in source_files.iter().enumerate() {
-        let mut parsed_ok = true;
-        match syn::parse_file(&sf.content) {
-            Ok(ast) => {
-                ensure_module(&mut project.modules, &sf.module_id, &sf.rel_path, sf.loc);
-                collect_items(
-                    &ast.items,
-                    sf,
-                    &sf.module_id,
-                    &mut project,
-                    &mut pending_impls,
-                    file_idx,
-                );
+        for (id, fm) in &cfd.modules {
+            let entry = project.modules.entry(id.clone()).or_insert_with(|| ParsedModule {
+                id: fm.id.clone(),
+                name: fm.name.clone(),
+                files: BTreeSet::new(),
+                loc: 0,
+                imports: Vec::new(),
+                imported_aliases: BTreeMap::new(),
+                global_mutables: Vec::new(),
+                conc_async: BTreeSet::new(),
+                conc_threads: BTreeSet::new(),
+                conc_channels: BTreeSet::new(),
+                conc_reactive: BTreeSet::new(),
+                conc_locks: BTreeSet::new(),
+            });
+            let mut added_file = false;
+            for fp in &fm.files {
+                if entry.files.insert(fp.clone()) {
+                    added_file = true;
+                }
             }
-            Err(err) => {
-                parsed_ok = false;
-                project.diagnostics.push(Diagnostic {
-                    level: "error".to_string(),
-                    message: format!("Failed to parse Rust file: {}", err),
-                    file: Some(sf.rel_path.clone()),
-                    code: Some("parse-error".to_string()),
-                });
+            if added_file {
+                entry.loc += fm.loc;
+            }
+            entry.imports.extend(fm.imports.iter().cloned());
+            for (k, v) in &fm.imported_aliases {
+                entry.imported_aliases.insert(k.clone(), v.clone());
+            }
+            entry.global_mutables.extend(fm.global_mutables.iter().cloned());
+            entry.conc_async.extend(fm.conc_async.iter().cloned());
+            entry.conc_threads.extend(fm.conc_threads.iter().cloned());
+            entry.conc_channels.extend(fm.conc_channels.iter().cloned());
+            entry.conc_reactive.extend(fm.conc_reactive.iter().cloned());
+            entry.conc_locks.extend(fm.conc_locks.iter().cloned());
+        }
+
+        for (id, t) in &cfd.types {
+            project.types.insert(id.clone(), t.clone());
+        }
+
+        for (id, func) in &cfd.functions {
+            if func.owner_type.is_some() {
+                project.functions.insert(id.clone(), func.clone());
+            } else {
+                let mut f = func.clone();
+                let base_id = format!("{}::{}", f.module, f.name);
+                let mut unique_id = base_id.clone();
+                let mut n = 2usize;
+                while project.functions.contains_key(&unique_id) {
+                    unique_id = format!("{}~{}", base_id, n);
+                    n += 1;
+                }
+                f.id = unique_id.clone();
+                project.functions.insert(unique_id, f);
             }
         }
-        project.files.push(ParsedFile {
-            rel_path: sf.rel_path.clone(),
-            module_id: sf.module_id.clone(),
-            lines: sf.lines,
-            loc: sf.loc,
-            parsed: parsed_ok,
-        });
     }
 
-    // Attach impl blocks to project types.
+    // Attach impl blocks to project types in deterministic file/AST order.
     let type_lookup: BTreeMap<(String, String), String> = project
         .types
         .values()
@@ -192,109 +299,227 @@ pub fn parse_project(source_files: &[SourceFile]) -> ParsedProject {
         m
     };
 
-    for (rel_path, module_id, file_content_key, imp) in pending_impls {
-        let file_idx: usize = file_content_key.parse().unwrap_or(0);
-        let sf = &source_files[file_idx];
-        let self_ty_name = type_short_name(&imp.self_ty);
-        if self_ty_name.is_empty() {
-            continue;
-        }
-        let target_type_id = type_lookup
-            .get(&(module_id.clone(), self_ty_name.clone()))
-            .cloned()
-            .or_else(|| {
-                short_type_lookup
-                    .get(&self_ty_name)
-                    .and_then(|v| if v.len() == 1 { v.first().cloned() } else { None })
-            });
-
-        let Some(type_id) = target_type_id else {
-            continue;
-        };
-
-        let trait_ref = imp.trait_.as_ref().map(|(_, path, _)| {
-            (
-                path_to_string(path),
-                span_to_loc(&rel_path, path.span()),
-            )
-        });
-
-        if let Some((trait_name, loc)) = &trait_ref {
-            if let Some(t) = project.types.get_mut(&type_id) {
-                t.super_types.push((trait_name.clone(), loc.clone()));
+    for cfd in files {
+        for ci in &cfd.pending_impls {
+            if ci.self_ty_name.is_empty() {
+                continue;
             }
-        }
+            let target_type_id = type_lookup
+                .get(&(ci.module_id.clone(), ci.self_ty_name.clone()))
+                .cloned()
+                .or_else(|| {
+                    short_type_lookup
+                        .get(&ci.self_ty_name)
+                        .and_then(|v| if v.len() == 1 { v.first().cloned() } else { None })
+                });
 
-        let owner_module = project
-            .types
-            .get(&type_id)
-            .map(|t| t.module.clone())
-            .unwrap_or_else(|| module_id.clone());
+            let Some(type_id) = target_type_id else {
+                continue;
+            };
 
-        for item in &imp.items {
-            match item {
-                ImplItem::Fn(method) => {
-                    if has_test_attr(&method.attrs) {
-                        continue;
-                    }
-                    let vis = if trait_ref.is_some() {
-                        "public".to_string()
-                    } else {
-                        vis_to_str(&method.vis)
-                    };
-                    let mut func = analyze_function(
-                        &method.sig,
-                        Some(&method.block),
-                        &rel_path,
-                        &sf.content,
-                        &owner_module,
-                        Some(&type_id),
-                        "method",
-                        &vis,
-                        project.modules.get_mut(&owner_module),
-                    );
-                    if func.has_mut_self {
-                        if let Some(t) = project.types.get_mut(&type_id) {
-                            t.has_mut_self_method = true;
-                        }
-                    }
-                    // Disambiguate duplicate method names (e.g. trait impl vs inherent)
-                    let base_id = func.id.clone();
-                    let mut unique_id = base_id.clone();
-                    let mut n = 2usize;
-                    while project.functions.contains_key(&unique_id) {
-                        unique_id = format!("{}~{}", base_id, n);
-                        n += 1;
-                    }
-                    func.id = unique_id.clone();
-                    project.functions.insert(unique_id, func);
+            if let Some((trait_name, loc)) = &ci.trait_ref {
+                if let Some(t) = project.types.get_mut(&type_id) {
+                    t.super_types.push((trait_name.clone(), loc.clone()));
                 }
-                ImplItem::Const(c) => {
-                    let loc = span_to_loc(&rel_path, c.ident.span());
-                    let type_name = type_to_string(&c.ty);
-                    let (raw_target, is_collection) = extract_type_target(&c.ty);
+            }
+
+            let owner_module = project
+                .types
+                .get(&type_id)
+                .map(|t| t.module.clone())
+                .unwrap_or_else(|| ci.module_id.clone());
+
+            for cm in &ci.methods {
+                let mut func = cm.func.clone();
+                let base_id = format!("{}::{}", type_id, func.name);
+                func.module = owner_module.clone();
+                func.owner_type = Some(type_id.clone());
+
+                if let Some(m) = project.modules.get_mut(&owner_module) {
+                    if cm.saw_async {
+                        m.conc_async.insert(base_id.clone());
+                    }
+                    if cm.saw_threads {
+                        m.conc_threads.insert(base_id.clone());
+                    }
+                    if cm.saw_channels {
+                        m.conc_channels.insert(base_id.clone());
+                    }
+                    if cm.saw_reactive {
+                        m.conc_reactive.insert(base_id.clone());
+                    }
+                    if cm.saw_locks {
+                        m.conc_locks.insert(base_id.clone());
+                    }
+                }
+
+                if func.has_mut_self {
                     if let Some(t) = project.types.get_mut(&type_id) {
-                        t.members.push(ParsedMember {
-                            fact: MemberFact {
-                                name: c.ident.to_string(),
-                                kind: "constant".to_string(),
-                                visibility: Some(vis_to_str(&c.vis)),
-                                type_name: Some(type_name),
-                                target_type: None,
-                                is_static: Some(false),
-                                is_collection: if is_collection { Some(true) } else { None },
-                            },
-                            raw_target,
-                            location: loc,
-                        });
+                        t.has_mut_self_method = true;
                     }
                 }
-                _ => {}
+
+                // Disambiguate duplicate method names (e.g. trait impl vs inherent)
+                let mut unique_id = base_id.clone();
+                let mut n = 2usize;
+                while project.functions.contains_key(&unique_id) {
+                    unique_id = format!("{}~{}", base_id, n);
+                    n += 1;
+                }
+                func.id = unique_id.clone();
+                project.functions.insert(unique_id, func);
+            }
+
+            if !ci.consts.is_empty() {
+                if let Some(t) = project.types.get_mut(&type_id) {
+                    t.members.extend(ci.consts.iter().cloned());
+                }
             }
         }
     }
 
     project
+}
+
+pub fn parse_project(source_files: &[SourceFile]) -> ParsedProject {
+    let parsed_files: Vec<CachedFileData> = source_files.iter().map(parse_single_file).collect();
+    assemble_project(&parsed_files)
+}
+
+pub fn parse_project_with_cache(
+    file_paths: Vec<(String, PathBuf, String)>,
+    root_dir: &Path,
+    cache_dir: &Path,
+    changed: Option<&BTreeSet<String>>,
+    min_clone_tokens: usize,
+) -> (ParsedProject, Vec<SourceFile>, BTreeMap<String, Vec<(u32, usize)>>) {
+    let (crate_name, has_src_dir) = read_project_cache_meta(root_dir);
+    let mut cache = load_cache(
+        cache_dir,
+        crate_name.as_deref(),
+        has_src_dir,
+        min_clone_tokens,
+    );
+    let mut existing_files = std::mem::take(&mut cache.files);
+    let mut new_files: BTreeMap<String, CachedFileEntry> = BTreeMap::new();
+    let mut source_files: Vec<SourceFile> = Vec::with_capacity(file_paths.len());
+    let mut dirty = false;
+
+    for (rel_path, abs_path, module_id) in file_paths {
+        let is_changed = changed.map(|s| s.contains(&rel_path)).unwrap_or(false);
+        let stat = file_stat(&abs_path);
+
+        let fast_hit = !is_changed
+            && matches!(
+                (stat, existing_files.get(&rel_path)),
+                (Some((size, mtime_ns)), Some(entry))
+                    if entry.size == size
+                        && entry.mtime_ns == mtime_ns
+                        && entry.module_id == module_id
+            );
+
+        if fast_hit {
+            let entry = existing_files.remove(&rel_path).unwrap();
+            source_files.push(SourceFile {
+                rel_path: rel_path.clone(),
+                abs_path,
+                content: String::new(),
+                module_id,
+                lines: entry.lines,
+                loc: entry.loc,
+                suppressions: entry.suppressions.clone(),
+                todo_comments: entry.todo_comments.clone(),
+            });
+            new_files.insert(rel_path, entry);
+            continue;
+        }
+
+        let content = fs::read_to_string(&abs_path).unwrap_or_default();
+        let content_hash = sha256_hex(content.as_bytes());
+        let (size, mtime_ns) = stat.unwrap_or((0, 0));
+
+        let hash_hit = matches!(
+            existing_files.get(&rel_path),
+            Some(entry) if entry.content_hash == content_hash && entry.module_id == module_id
+        );
+
+        if hash_hit {
+            let mut entry = existing_files.remove(&rel_path).unwrap();
+            if entry.size != size || entry.mtime_ns != mtime_ns {
+                entry.size = size;
+                entry.mtime_ns = mtime_ns;
+                dirty = true;
+            }
+            source_files.push(SourceFile {
+                rel_path: rel_path.clone(),
+                abs_path,
+                content: String::new(),
+                module_id,
+                lines: entry.lines,
+                loc: entry.loc,
+                suppressions: entry.suppressions.clone(),
+                todo_comments: entry.todo_comments.clone(),
+            });
+            new_files.insert(rel_path, entry);
+            continue;
+        }
+
+        let (lines, loc, suppressions, todo_comments) = scan_lines_and_comments(&content);
+        let clone_tokens = if min_clone_tokens > 0 && content.len() >= min_clone_tokens {
+            tokenize_for_clones(&content)
+        } else {
+            Vec::new()
+        };
+        let mut sf = SourceFile {
+            rel_path: rel_path.clone(),
+            abs_path,
+            content,
+            module_id: module_id.clone(),
+            lines,
+            loc,
+            suppressions: suppressions.clone(),
+            todo_comments: todo_comments.clone(),
+        };
+        let data = parse_single_file(&sf);
+        sf.content = String::new();
+
+        new_files.insert(
+            rel_path,
+            CachedFileEntry {
+                content_hash,
+                module_id,
+                size,
+                mtime_ns,
+                lines,
+                loc,
+                suppressions,
+                todo_comments,
+                clone_tokens,
+                data,
+            },
+        );
+        source_files.push(sf);
+        dirty = true;
+    }
+
+    if !existing_files.is_empty() {
+        dirty = true;
+    }
+
+    cache.files = new_files;
+    if dirty {
+        save_cache(cache_dir, &cache);
+    }
+
+    let mut parsed_files = Vec::with_capacity(cache.files.len());
+    let mut clone_tokens_map = BTreeMap::new();
+    for (rel_path, entry) in cache.files {
+        parsed_files.push(entry.data);
+        clone_tokens_map.insert(rel_path, entry.clone_tokens);
+    }
+
+    let project = assemble_project(&parsed_files);
+    (project, source_files, clone_tokens_map)
 }
 
 fn ensure_module(
@@ -329,9 +554,7 @@ fn collect_items(
     items: &[Item],
     sf: &SourceFile,
     module_id: &str,
-    project: &mut ParsedProject,
-    pending_impls: &mut Vec<(String, String, String, ItemImpl)>,
-    file_idx: usize,
+    data: &mut CachedFileData,
 ) {
     for item in items {
         match item {
@@ -342,15 +565,15 @@ fn collect_items(
                 if let Some((_, sub_items)) = &m.content {
                     let sub_id = format!("{}::{}", module_id, m.ident);
                     let sub_loc = count_span_lines(m.span());
-                    ensure_module(&mut project.modules, &sub_id, &sf.rel_path, sub_loc);
-                    collect_items(sub_items, sf, &sub_id, project, pending_impls, file_idx);
+                    ensure_module(&mut data.modules, &sub_id, &sf.rel_path, sub_loc);
+                    collect_items(sub_items, sf, &sub_id, data);
                 }
             }
             Item::Use(u) => {
                 let loc = span_to_loc(&sf.rel_path, u.span());
                 let mut paths = Vec::new();
                 flatten_use_tree(&u.tree, "", &mut paths);
-                if let Some(m) = project.modules.get_mut(module_id) {
+                if let Some(m) = data.modules.get_mut(module_id) {
                     for (full, alias) in paths {
                         m.imports.push((full.clone(), loc.clone()));
                         if let Some(short) = alias {
@@ -361,32 +584,32 @@ fn collect_items(
                 }
             }
             Item::Struct(s) => {
-                let parsed = parse_struct(s, &sf.rel_path, module_id, project.modules.get_mut(module_id));
-                project.types.insert(parsed.id.clone(), parsed);
+                let parsed =
+                    parse_struct(s, &sf.rel_path, module_id, data.modules.get_mut(module_id));
+                data.types.insert(parsed.id.clone(), parsed);
             }
             Item::Union(u) => {
                 let parsed = parse_union(u, &sf.rel_path, module_id);
-                project.types.insert(parsed.id.clone(), parsed);
+                data.types.insert(parsed.id.clone(), parsed);
             }
             Item::Enum(e) => {
                 let parsed = parse_enum(e, &sf.rel_path, module_id);
-                project.types.insert(parsed.id.clone(), parsed);
+                data.types.insert(parsed.id.clone(), parsed);
             }
             Item::Trait(tr) => {
-                let (parsed, methods) = parse_trait(tr, sf, module_id, project.modules.get_mut(module_id));
-                project.types.insert(parsed.id.clone(), parsed);
+                let (parsed, methods) =
+                    parse_trait(tr, sf, module_id, data.modules.get_mut(module_id));
+                data.types.insert(parsed.id.clone(), parsed);
                 for f in methods {
-                    project.functions.insert(f.id.clone(), f);
+                    data.functions.insert(f.id.clone(), f);
                 }
             }
             Item::Impl(imp) => {
                 if !has_cfg_test_attr(&imp.attrs) {
-                    pending_impls.push((
-                        sf.rel_path.clone(),
-                        module_id.to_string(),
-                        file_idx.to_string(),
-                        imp.clone(),
-                    ));
+                    let cached_imp = parse_impl_block(imp, sf, module_id);
+                    if !cached_imp.self_ty_name.is_empty() {
+                        data.pending_impls.push(cached_imp);
+                    }
                 }
             }
             Item::Fn(f) => {
@@ -403,23 +626,109 @@ fn collect_items(
                     None,
                     "function",
                     &vis,
-                    project.modules.get_mut(module_id),
+                    data.modules.get_mut(module_id),
                 );
                 let base_id = func.id.clone();
                 let mut unique_id = base_id.clone();
                 let mut n = 2usize;
-                while project.functions.contains_key(&unique_id) {
+                while data.functions.contains_key(&unique_id) {
                     unique_id = format!("{}~{}", base_id, n);
                     n += 1;
                 }
                 func.id = unique_id.clone();
-                project.functions.insert(unique_id, func);
+                data.functions.insert(unique_id, func);
             }
             Item::Static(st) => {
-                handle_static(st, &sf.rel_path, module_id, project.modules.get_mut(module_id));
+                handle_static(st, &sf.rel_path, module_id, data.modules.get_mut(module_id));
             }
             _ => {}
         }
+    }
+}
+
+fn parse_impl_block(imp: &ItemImpl, sf: &SourceFile, module_id: &str) -> CachedImpl {
+    let self_ty_name = type_short_name(&imp.self_ty);
+    if self_ty_name.is_empty() {
+        return CachedImpl {
+            rel_path: sf.rel_path.clone(),
+            module_id: module_id.to_string(),
+            self_ty_name,
+            trait_ref: None,
+            methods: Vec::new(),
+            consts: Vec::new(),
+        };
+    }
+
+    let trait_ref = imp
+        .trait_
+        .as_ref()
+        .map(|(_, path, _)| (path_to_string(path), span_to_loc(&sf.rel_path, path.span())));
+
+    let mut methods = Vec::new();
+    let mut consts = Vec::new();
+
+    for item in &imp.items {
+        match item {
+            ImplItem::Fn(method) => {
+                if has_test_attr(&method.attrs) {
+                    continue;
+                }
+                let vis = if trait_ref.is_some() {
+                    "public".to_string()
+                } else {
+                    vis_to_str(&method.vis)
+                };
+                // Pass a placeholder owner_type (Some) because FnBodyVisitor and analyze_function
+                // only test owner_type.is_some()/is_none(); id, module, and owner_type are rebound
+                // in assemble_project once the target type is resolved across files.
+                let (func, signals) = analyze_function_with_signals(
+                    &method.sig,
+                    Some(&method.block),
+                    &sf.rel_path,
+                    &sf.content,
+                    module_id,
+                    Some("__PENDING_IMPL__"),
+                    "method",
+                    &vis,
+                );
+                methods.push(CachedImplMethod {
+                    func,
+                    saw_async: signals.saw_async,
+                    saw_threads: signals.saw_threads,
+                    saw_channels: signals.saw_channels,
+                    saw_reactive: signals.saw_reactive,
+                    saw_locks: signals.saw_locks,
+                });
+            }
+            ImplItem::Const(c) => {
+                let loc = span_to_loc(&sf.rel_path, c.ident.span());
+                let type_name = type_to_string(&c.ty);
+                let (raw_target, is_collection) = extract_type_target(&c.ty);
+                consts.push(ParsedMember {
+                    fact: MemberFact {
+                        name: c.ident.to_string(),
+                        kind: "constant".to_string(),
+                        visibility: Some(vis_to_str(&c.vis)),
+                        type_name: Some(type_name),
+                        target_type: None,
+                        is_static: Some(false),
+                        is_collection: if is_collection { Some(true) } else { None },
+                    },
+                    raw_target,
+                    location: loc,
+                });
+            }
+            _ => {}
+        }
+    }
+
+    CachedImpl {
+        rel_path: sf.rel_path.clone(),
+        module_id: module_id.to_string(),
+        self_ty_name,
+        trait_ref,
+        methods,
+        consts,
     }
 }
 
@@ -754,6 +1063,40 @@ fn analyze_function(
     visibility: &str,
     module: Option<&mut ParsedModule>,
 ) -> ParsedFunction {
+    let (func, signals) = analyze_function_with_signals(
+        sig, body, rel_path, source, module_id, owner_type, kind, visibility,
+    );
+    if let Some(m) = module {
+        if signals.saw_async {
+            m.conc_async.insert(func.id.clone());
+        }
+        if signals.saw_threads {
+            m.conc_threads.insert(func.id.clone());
+        }
+        if signals.saw_channels {
+            m.conc_channels.insert(func.id.clone());
+        }
+        if signals.saw_reactive {
+            m.conc_reactive.insert(func.id.clone());
+        }
+        if signals.saw_locks {
+            m.conc_locks.insert(func.id.clone());
+        }
+    }
+    func
+}
+
+#[allow(clippy::too_many_arguments)]
+fn analyze_function_with_signals(
+    sig: &Signature,
+    body: Option<&Block>,
+    rel_path: &str,
+    source: &str,
+    module_id: &str,
+    owner_type: Option<&str>,
+    kind: &str,
+    visibility: &str,
+) -> (ParsedFunction, ConcurrencySignals) {
     let name = sig.ident.to_string();
     let id = match owner_type {
         Some(t) => format!("{}::{}", t, name),
@@ -853,12 +1196,6 @@ fn analyze_function(
     let is_static = owner_type.is_some() && !has_self;
     let is_abstract = owner_type.is_some() && body.is_none();
 
-    if is_async {
-        if let Some(m) = module.as_deref() {
-            let _ = m;
-        }
-    }
-
     let mut visitor = FnBodyVisitor::new(
         rel_path,
         &name,
@@ -872,23 +1209,13 @@ fn analyze_function(
         visitor.visit_block(blk);
     }
 
-    if let Some(m) = module {
-        if is_async || visitor.saw_async {
-            m.conc_async.insert(id.clone());
-        }
-        if visitor.saw_threads {
-            m.conc_threads.insert(id.clone());
-        }
-        if visitor.saw_channels {
-            m.conc_channels.insert(id.clone());
-        }
-        if visitor.saw_reactive {
-            m.conc_reactive.insert(id.clone());
-        }
-        if visitor.saw_locks {
-            m.conc_locks.insert(id.clone());
-        }
-    }
+    let signals = ConcurrencySignals {
+        saw_async: is_async || visitor.saw_async,
+        saw_threads: visitor.saw_threads,
+        saw_channels: visitor.saw_channels,
+        saw_reactive: visitor.saw_reactive,
+        saw_locks: visitor.saw_locks,
+    };
 
     raw_refs.extend(visitor.raw_refs);
 
@@ -985,7 +1312,7 @@ fn analyze_function(
 
     let not_implemented = body.map(is_only_unimplemented).unwrap_or(false);
 
-    ParsedFunction {
+    let func = ParsedFunction {
         id,
         name,
         module: module_id.to_string(),
@@ -1034,7 +1361,8 @@ fn analyze_function(
         secrets,
         sql_injections,
         not_implemented,
-    }
+    };
+    (func, signals)
 }
 
 struct FnBodyVisitor<'a> {

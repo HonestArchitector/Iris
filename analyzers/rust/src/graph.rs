@@ -3,7 +3,8 @@ use crate::model::{
     Cycle, Dependency, Evidence, Location,
 };
 use crate::parser::{ParsedModule, ParsedProject};
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::borrow::Cow;
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::fs;
 use std::path::Path;
 
@@ -58,6 +59,7 @@ pub struct CloneHit {
     pub module: String,
 }
 
+#[allow(dead_code)]
 pub fn analyze_graph(
     project: &ParsedProject,
     source_files: &[SourceFile],
@@ -65,12 +67,35 @@ pub fn analyze_graph(
     min_clone_tokens: usize,
     coverage_report: &str,
 ) -> AnalyzedGraph {
+    analyze_graph_with_tokens(
+        project,
+        source_files,
+        root,
+        min_clone_tokens,
+        coverage_report,
+        None,
+    )
+}
+
+pub fn analyze_graph_with_tokens(
+    project: &ParsedProject,
+    source_files: &[SourceFile],
+    root: &Path,
+    min_clone_tokens: usize,
+    coverage_report: &str,
+    precomputed_clone_tokens: Option<&BTreeMap<String, Vec<(u32, usize)>>>,
+) -> AnalyzedGraph {
     // Build symbol lookup indices
     let mut types_by_mod_name: BTreeMap<(String, String), String> = BTreeMap::new();
     let mut types_by_short: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut funcs_by_mod_name: BTreeMap<(String, String), String> = BTreeMap::new();
     let mut funcs_by_short: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let module_ids: BTreeSet<String> = project.modules.keys().cloned().collect();
+    let mut modules_by_last: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    for m in &module_ids {
+        let last = m.rsplit("::").next().unwrap_or(m.as_str());
+        modules_by_last.entry(last).or_default().push(m.as_str());
+    }
 
     for t in project.types.values() {
         types_by_mod_name.insert((t.module.clone(), t.name.clone()), t.id.clone());
@@ -91,6 +116,7 @@ pub fn analyze_graph(
 
     let resolver = Resolver {
         module_ids: &module_ids,
+        modules_by_last: &modules_by_last,
         types_by_id: &project.types,
         types_by_mod_name: &types_by_mod_name,
         types_by_short: &types_by_short,
@@ -279,13 +305,14 @@ pub fn analyze_graph(
     // 5. Blast radius per project unit
     let mut unit_blast_radius: BTreeMap<String, (usize, usize, usize)> = BTreeMap::new();
     for u in unit_module.keys() {
-        let mut visited: BTreeMap<String, usize> = BTreeMap::new();
-        let mut queue: VecDeque<(String, usize)> = VecDeque::new();
+        let mut visited: HashSet<&str> = HashSet::new();
+        let mut queue: VecDeque<(&str, usize)> = VecDeque::new();
         let direct = unit_in.get(u).map(|s| s.len()).unwrap_or(0);
         if let Some(parents) = unit_in.get(u) {
             for p in parents {
-                visited.insert(p.clone(), 1);
-                queue.push_back((p.clone(), 1));
+                if visited.insert(p.as_str()) {
+                    queue.push_back((p.as_str(), 1));
+                }
             }
         }
         let mut max_hops = 0usize;
@@ -293,11 +320,10 @@ pub fn analyze_graph(
             if dist > max_hops {
                 max_hops = dist;
             }
-            if let Some(parents) = unit_in.get(&cur) {
+            if let Some(parents) = unit_in.get(cur) {
                 for p in parents {
-                    if p != u && !visited.contains_key(p) {
-                        visited.insert(p.clone(), dist + 1);
-                        queue.push_back((p.clone(), dist + 1));
+                    if p != u && visited.insert(p.as_str()) {
+                        queue.push_back((p.as_str(), dist + 1));
                     }
                 }
             }
@@ -305,29 +331,48 @@ pub fn analyze_graph(
         unit_blast_radius.insert(u.clone(), (visited.len(), direct, max_hops));
     }
 
+    // Pre-index units, types, methods, and outgoing dependencies (preserving Ordinal order)
+    let mut units_by_mod: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    for (u, m) in &unit_module {
+        units_by_mod.entry(m.as_str()).or_default().push(u.as_str());
+    }
+    let mut types_by_mod: BTreeMap<&str, Vec<&crate::parser::ParsedType>> = BTreeMap::new();
+    for t in project.types.values() {
+        types_by_mod.entry(t.module.as_str()).or_default().push(t);
+    }
+    let mut methods_by_owner: BTreeMap<&str, Vec<&crate::parser::ParsedFunction>> = BTreeMap::new();
+    for f in project.functions.values() {
+        if let Some(owner) = f.owner_type.as_deref() {
+            methods_by_owner.entry(owner).or_default().push(f);
+        }
+    }
+    let mut deps_by_from: BTreeMap<&str, Vec<&Dependency>> = BTreeMap::new();
+    for dep in &dependencies {
+        deps_by_from.entry(dep.from.as_str()).or_default().push(dep);
+    }
+
     // 6. Martin metrics per module
     let mut module_metrics: BTreeMap<String, ModuleMetrics> = BTreeMap::new();
     for mod_id in project.modules.keys() {
-        let mod_units: BTreeSet<&String> = unit_module
-            .iter()
-            .filter(|(_, m)| *m == mod_id)
-            .map(|(u, _)| u)
-            .collect();
+        let mod_units = units_by_mod
+            .get(mod_id.as_str())
+            .map(Vec::as_slice)
+            .unwrap_or(&[]);
 
-        let mut ca_set: BTreeSet<String> = BTreeSet::new();
-        let mut ce_set: BTreeSet<String> = BTreeSet::new();
-        for u in &mod_units {
-            if let Some(ins) = unit_in.get(*u) {
+        let mut ca_set: BTreeSet<&str> = BTreeSet::new();
+        let mut ce_set: BTreeSet<&str> = BTreeSet::new();
+        for &u in mod_units {
+            if let Some(ins) = unit_in.get(u) {
                 for src in ins {
                     if unit_module.get(src).map(|m| m != mod_id).unwrap_or(false) {
-                        ca_set.insert(src.clone());
+                        ca_set.insert(src.as_str());
                     }
                 }
             }
-            if let Some(outs) = unit_out.get(*u) {
+            if let Some(outs) = unit_out.get(u) {
                 for dst in outs {
                     if unit_module.get(dst).map(|m| m != mod_id).unwrap_or(false) {
-                        ce_set.insert(dst.clone());
+                        ce_set.insert(dst.as_str());
                     }
                 }
             }
@@ -340,11 +385,10 @@ pub fn analyze_graph(
             Some(ce as f64 / (ca + ce) as f64)
         };
 
-        let mod_types: Vec<_> = project
-            .types
-            .values()
-            .filter(|t| t.module == *mod_id)
-            .collect();
+        let mod_types = types_by_mod
+            .get(mod_id.as_str())
+            .map(Vec::as_slice)
+            .unwrap_or(&[]);
         let abstractness = if mod_types.is_empty() {
             None
         } else {
@@ -374,11 +418,10 @@ pub fn analyze_graph(
         BTreeMap::new();
 
     for t in project.types.values() {
-        let methods: Vec<_> = project
-            .functions
-            .values()
-            .filter(|f| f.owner_type.as_deref() == Some(t.id.as_str()))
-            .collect();
+        let methods = methods_by_owner
+            .get(t.id.as_str())
+            .map(Vec::as_slice)
+            .unwrap_or(&[]);
 
         let method_count = methods.len();
         let member_count = t.members.len() + method_count;
@@ -404,12 +447,13 @@ pub fn analyze_graph(
         }
 
         // CBO: distinct non-stdlib targets from this type
-        let mut cbo_targets: BTreeSet<String> = BTreeSet::new();
-        for dep in &dependencies {
-            if dep.from == t.id && dep.to != t.id && dep.stdlib != Some(true) && dep.kind != "import"
-            {
-                if project.types.contains_key(&dep.to) || dep.external == Some(true) {
-                    cbo_targets.insert(dep.to.clone());
+        let mut cbo_targets: BTreeSet<&str> = BTreeSet::new();
+        if let Some(deps) = deps_by_from.get(t.id.as_str()) {
+            for dep in deps {
+                if dep.to != t.id && dep.stdlib != Some(true) && dep.kind != "import" {
+                    if project.types.contains_key(&dep.to) || dep.external == Some(true) {
+                        cbo_targets.insert(dep.to.as_str());
+                    }
                 }
             }
         }
@@ -504,10 +548,11 @@ pub fn analyze_graph(
 
     // 8. Pure functions fixed point + Paradigm evidence per module
     let pure_fns = compute_pure_functions(project);
-    let (module_evidence, module_active_paradigms) = compute_paradigms(project, &pure_fns);
+    let (module_evidence, module_active_paradigms) =
+        compute_paradigms(project, &pure_fns, &types_by_mod, &methods_by_owner);
 
     // 9. Token clones (MNT003)
-    let clones = detect_clones(source_files, min_clone_tokens);
+    let clones = detect_clones(source_files, min_clone_tokens, precomputed_clone_tokens);
 
     // 10. Coverage report (MNT004)
     let (file_coverage, coverage_report_found) = load_coverage(root, coverage_report, source_files);
@@ -572,11 +617,19 @@ pub fn analyze_graph(
 
 struct Resolver<'a> {
     module_ids: &'a BTreeSet<String>,
+    modules_by_last: &'a BTreeMap<&'a str, Vec<&'a str>>,
     types_by_id: &'a BTreeMap<String, crate::parser::ParsedType>,
     types_by_mod_name: &'a BTreeMap<(String, String), String>,
     types_by_short: &'a BTreeMap<String, Vec<String>>,
     funcs_by_mod_name: &'a BTreeMap<(String, String), String>,
     funcs_by_short: &'a BTreeMap<String, Vec<String>>,
+}
+
+fn ends_with_scoped(haystack: &str, needle: &str) -> bool {
+    match haystack.strip_suffix(needle) {
+        Some(prefix) => prefix.ends_with("::"),
+        None => false,
+    }
 }
 
 impl<'a> Resolver<'a> {
@@ -601,17 +654,42 @@ impl<'a> Resolver<'a> {
                 return Some((parent.to_string(), false, false));
             }
         }
-        // Suffix match for workspace / crate-prefixed paths
-        for m in self.module_ids {
-            if m.ends_with(&format!("::{}", normalized)) || normalized.ends_with(&format!("::{}", m))
-            {
-                return Some((m.clone(), false, false));
+        // Suffix match for workspace / crate-prefixed paths (exact Ordinal first match)
+        let mut best: Option<&'a str> = None;
+        let mut consider = |cand: &'a str| {
+            if best.map(|b| cand < b).unwrap_or(true) {
+                best = Some(cand);
             }
-            if let Some((parent, _)) = normalized.rsplit_once("::") {
-                if m == parent || m.ends_with(&format!("::{}", parent)) {
-                    return Some((m.clone(), false, false));
+        };
+        let norm_last = normalized.rsplit("::").next().unwrap_or(&normalized);
+        if let Some(cands) = self.modules_by_last.get(norm_last) {
+            for &m in cands {
+                if ends_with_scoped(m, &normalized) {
+                    consider(m);
+                    break;
                 }
             }
+        }
+        let mut rest = normalized.as_str();
+        while let Some((_, suffix)) = rest.split_once("::") {
+            if let Some(m) = self.module_ids.get(suffix) {
+                consider(m.as_str());
+            }
+            rest = suffix;
+        }
+        if let Some((parent, _)) = normalized.rsplit_once("::") {
+            let parent_last = parent.rsplit("::").next().unwrap_or(parent);
+            if let Some(cands) = self.modules_by_last.get(parent_last) {
+                for &m in cands {
+                    if m == parent || ends_with_scoped(m, parent) {
+                        consider(m);
+                        break;
+                    }
+                }
+            }
+        }
+        if let Some(m) = best {
+            return Some((m.to_string(), false, false));
         }
         // External crate
         if !first.is_empty() && first != "crate" && first != "self" && first != "super" {
@@ -677,9 +755,12 @@ impl<'a> Resolver<'a> {
             }
         }
         // 3. Suffix match on project types (e.g. `orders::Order` matches `shop::orders::Order`)
-        for tid in self.types_by_id.keys() {
-            if tid == &normalized || tid.ends_with(&format!("::{}", normalized)) {
-                return Some((tid.clone(), false, false));
+        let short = normalized.rsplit("::").next().unwrap_or(&normalized);
+        if let Some(cands) = self.types_by_short.get(short) {
+            for tid in cands {
+                if ends_with_scoped(tid, &normalized) {
+                    return Some((tid.clone(), false, false));
+                }
             }
         }
         // 4. Module::name match for functions
@@ -692,7 +773,6 @@ impl<'a> Resolver<'a> {
             }
         }
         // 5. Unique short name match across project (for glob imports)
-        let short = normalized.rsplit("::").next().unwrap_or(&normalized);
         if let Some(cands) = self.types_by_short.get(short) {
             if cands.len() == 1 {
                 return Some((cands[0].clone(), false, false));
@@ -919,7 +999,14 @@ fn compute_pure_functions(project: &ParsedProject) -> BTreeSet<String> {
 fn compute_paradigms(
     project: &ParsedProject,
     pure_fns: &BTreeSet<String>,
+    types_by_mod: &BTreeMap<&str, Vec<&crate::parser::ParsedType>>,
+    methods_by_owner: &BTreeMap<&str, Vec<&crate::parser::ParsedFunction>>,
 ) -> (BTreeMap<String, Vec<Evidence>>, BTreeMap<String, Vec<String>>) {
+    let mut fns_by_mod: BTreeMap<&str, Vec<&crate::parser::ParsedFunction>> = BTreeMap::new();
+    for f in project.functions.values() {
+        fns_by_mod.entry(f.module.as_str()).or_default().push(f);
+    }
+
     let mut out_ev: BTreeMap<String, Vec<Evidence>> = BTreeMap::new();
     let mut out_act: BTreeMap<String, Vec<String>> = BTreeMap::new();
 
@@ -927,26 +1014,21 @@ fn compute_paradigms(
         let mut evidence: Vec<Evidence> = Vec::new();
         let mut active: BTreeSet<String> = BTreeSet::new();
 
-        let mod_types: Vec<_> = project
-            .types
-            .values()
-            .filter(|t| t.module == *mod_id)
-            .collect();
-        let mod_fns: Vec<_> = project
-            .functions
-            .values()
-            .filter(|f| f.module == *mod_id)
-            .collect();
+        let mod_types = types_by_mod
+            .get(mod_id.as_str())
+            .map(Vec::as_slice)
+            .unwrap_or(&[]);
+        let mod_fns = fns_by_mod
+            .get(mod_id.as_str())
+            .map(Vec::as_slice)
+            .unwrap_or(&[]);
 
         // OOP
         let oop_classes: Vec<String> = mod_types
             .iter()
             .filter(|t| {
                 (t.kind == "struct" || t.kind == "enum")
-                    && (!t.members.is_empty()
-                        || mod_fns
-                            .iter()
-                            .any(|f| f.owner_type.as_deref() == Some(t.id.as_str())))
+                    && (!t.members.is_empty() || methods_by_owner.contains_key(t.id.as_str()))
             })
             .map(|t| t.id.clone())
             .collect();
@@ -1108,34 +1190,104 @@ fn mk_ev(paradigm: &str, kind: &str, desc: &str, items: &[String]) -> Evidence {
     }
 }
 
-fn detect_clones(source_files: &[SourceFile], min_tokens: usize) -> Vec<CloneHit> {
+const TOK_LIT: u32 = 256;
+const TOK_ID: u32 = 257;
+const TOK_RBRACE: u32 = b'}' as u32;
+const ROLLING_BASE: u64 = 1_000_003;
+
+fn detect_clones(
+    source_files: &[SourceFile],
+    min_tokens: usize,
+    precomputed_clone_tokens: Option<&BTreeMap<String, Vec<(u32, usize)>>>,
+) -> Vec<CloneHit> {
     if min_tokens == 0 {
         return Vec::new();
     }
-    let mut file_tokens: Vec<(String, String, Vec<(String, usize)>)> = Vec::new();
+    let mut file_tokens: Vec<(&str, &str, Cow<'_, [(u32, usize)]>)> = Vec::new();
     for sf in source_files {
-        let toks = normalize_tokens_for_clones(&sf.content);
+        if let Some(toks) = precomputed_clone_tokens.and_then(|m| m.get(&sf.rel_path)) {
+            if toks.len() >= min_tokens {
+                file_tokens.push((
+                    sf.rel_path.as_str(),
+                    sf.module_id.as_str(),
+                    Cow::Borrowed(toks.as_slice()),
+                ));
+            }
+            continue;
+        }
+        // Each normalized token consumes at least 1 byte of source text.
+        if sf.content.len() < min_tokens {
+            continue;
+        }
+        let toks = tokenize_for_clones(&sf.content);
         if toks.len() >= min_tokens {
-            file_tokens.push((sf.rel_path.clone(), sf.module_id.clone(), toks));
+            file_tokens.push((
+                sf.rel_path.as_str(),
+                sf.module_id.as_str(),
+                Cow::Owned(toks),
+            ));
         }
     }
+    if file_tokens.is_empty() {
+        return Vec::new();
+    }
 
-    let mut seen: BTreeMap<Vec<String>, (usize, usize)> = BTreeMap::new();
+    let mut pow = 1u64;
+    for _ in 1..min_tokens {
+        pow = pow.wrapping_mul(ROLLING_BASE);
+    }
+
+    let compute_hash = |slice: &[(u32, usize)]| -> u64 {
+        let mut h = 0u64;
+        for &(tok, _) in slice {
+            h = h.wrapping_mul(ROLLING_BASE).wrapping_add(tok as u64);
+        }
+        h
+    };
+
+    let mut seen: HashMap<u64, Vec<(usize, usize)>> = HashMap::new();
     let mut hits: Vec<CloneHit> = Vec::new();
-    let mut reported_lines: BTreeSet<(String, usize)> = BTreeSet::new();
+    let mut reported_lines: BTreeSet<(&str, usize)> = BTreeSet::new();
 
-    for (fi, (path, mod_id, toks)) in file_tokens.iter().enumerate() {
-        let mut idx = 0;
+    for (fi, &(path, mod_id, ref toks)) in file_tokens.iter().enumerate() {
+        let mut idx = 0usize;
+        let mut hash = compute_hash(&toks[..min_tokens]);
+        let mut hash_valid = true;
+
         while idx + min_tokens <= toks.len() {
-            if toks[idx].0 == "}" {
+            if toks[idx].0 == TOK_RBRACE {
                 idx += 1;
+                if idx + min_tokens <= toks.len() {
+                    if hash_valid {
+                        let out_tok = toks[idx - 1].0 as u64;
+                        let in_tok = toks[idx + min_tokens - 1].0 as u64;
+                        hash = hash
+                            .wrapping_sub(out_tok.wrapping_mul(pow))
+                            .wrapping_mul(ROLLING_BASE)
+                            .wrapping_add(in_tok);
+                    } else {
+                        hash = compute_hash(&toks[idx..idx + min_tokens]);
+                        hash_valid = true;
+                    }
+                }
                 continue;
             }
-            let window: Vec<String> = toks[idx..idx + min_tokens]
-                .iter()
-                .map(|(t, _)| t.clone())
-                .collect();
-            if let Some(&(other_fi, other_idx)) = seen.get(&window) {
+            if !hash_valid {
+                hash = compute_hash(&toks[idx..idx + min_tokens]);
+                hash_valid = true;
+            }
+
+            let cur_window = &toks[idx..idx + min_tokens];
+            let bucket = seen.entry(hash).or_default();
+            let found = bucket.iter().copied().find(|&(other_fi, other_idx)| {
+                let other_toks = &file_tokens[other_fi].2;
+                other_toks[other_idx..other_idx + min_tokens]
+                    .iter()
+                    .zip(cur_window.iter())
+                    .all(|(a, b)| a.0 == b.0)
+            });
+
+            if let Some((other_fi, other_idx)) = found {
                 let same_overlap = other_fi == fi && idx < other_idx + min_tokens;
                 if !same_overlap {
                     // Extend match to its full maximal clone length
@@ -1148,32 +1300,41 @@ fn detect_clones(source_files: &[SourceFile], min_tokens: usize) -> Vec<CloneHit
                         clone_len += 1;
                     }
                     let line = toks[idx].1;
-                    let other_file = file_tokens[other_fi].0.clone();
+                    let other_file = file_tokens[other_fi].0;
                     let other_line = other_toks[other_idx].1;
-                    if reported_lines.insert((path.clone(), line)) {
+                    if reported_lines.insert((path, line)) {
                         hits.push(CloneHit {
                             tokens: clone_len,
-                            file: path.clone(),
+                            file: path.to_string(),
                             line,
-                            other_file,
+                            other_file: other_file.to_string(),
                             other_line,
-                            module: mod_id.clone(),
+                            module: mod_id.to_string(),
                         });
                     }
                     idx += clone_len;
+                    hash_valid = false;
                     continue;
                 }
             } else {
-                seen.insert(window, (fi, idx));
+                bucket.push((fi, idx));
             }
             idx += 1;
+            if idx + min_tokens <= toks.len() {
+                let out_tok = toks[idx - 1].0 as u64;
+                let in_tok = toks[idx + min_tokens - 1].0 as u64;
+                hash = hash
+                    .wrapping_sub(out_tok.wrapping_mul(pow))
+                    .wrapping_mul(ROLLING_BASE)
+                    .wrapping_add(in_tok);
+            }
         }
     }
 
     hits
 }
 
-fn normalize_tokens_for_clones(content: &str) -> Vec<(String, usize)> {
+pub fn tokenize_for_clones(content: &str) -> Vec<(u32, usize)> {
     let mut out = Vec::new();
     for (line_idx, raw_line) in content.lines().enumerate() {
         let trimmed = raw_line.trim();
@@ -1208,7 +1369,7 @@ fn normalize_tokens_for_clones(content: &str) -> Vec<(String, usize)> {
                         i += 1;
                     }
                 }
-                out.push(("$LIT".to_string(), line_no));
+                out.push((TOK_LIT, line_no));
                 continue;
             }
             if b.is_ascii_digit() {
@@ -1217,7 +1378,7 @@ fn normalize_tokens_for_clones(content: &str) -> Vec<(String, usize)> {
                 {
                     i += 1;
                 }
-                out.push(("$LIT".to_string(), line_no));
+                out.push((TOK_LIT, line_no));
                 continue;
             }
             if b.is_ascii_alphabetic() || b == b'_' {
@@ -1226,28 +1387,57 @@ fn normalize_tokens_for_clones(content: &str) -> Vec<(String, usize)> {
                     i += 1;
                 }
                 let word = &trimmed[start..i];
-                if is_rust_keyword(word) {
-                    out.push((word.to_string(), line_no));
-                } else {
-                    out.push(("$ID".to_string(), line_no));
-                }
+                out.push((rust_keyword_id(word).unwrap_or(TOK_ID), line_no));
                 continue;
             }
-            out.push(((b as char).to_string(), line_no));
+            out.push((b as u32, line_no));
             i += 1;
         }
     }
     out
 }
 
-fn is_rust_keyword(w: &str) -> bool {
-    matches!(
-        w,
-        "as" | "async" | "await" | "break" | "const" | "continue" | "crate" | "else" | "enum"
-            | "extern" | "false" | "fn" | "for" | "if" | "impl" | "in" | "let" | "loop" | "match"
-            | "mod" | "move" | "mut" | "pub" | "ref" | "return" | "self" | "Self" | "static"
-            | "struct" | "super" | "trait" | "true" | "type" | "unsafe" | "use" | "where" | "while"
-    )
+fn rust_keyword_id(w: &str) -> Option<u32> {
+    Some(match w {
+        "as" => 258,
+        "async" => 259,
+        "await" => 260,
+        "break" => 261,
+        "const" => 262,
+        "continue" => 263,
+        "crate" => 264,
+        "else" => 265,
+        "enum" => 266,
+        "extern" => 267,
+        "false" => 268,
+        "fn" => 269,
+        "for" => 270,
+        "if" => 271,
+        "impl" => 272,
+        "in" => 273,
+        "let" => 274,
+        "loop" => 275,
+        "match" => 276,
+        "mod" => 277,
+        "move" => 278,
+        "mut" => 279,
+        "pub" => 280,
+        "ref" => 281,
+        "return" => 282,
+        "self" => 283,
+        "Self" => 284,
+        "static" => 285,
+        "struct" => 286,
+        "super" => 287,
+        "trait" => 288,
+        "true" => 289,
+        "type" => 290,
+        "unsafe" => 291,
+        "use" => 292,
+        "where" => 293,
+        "while" => 294,
+        _ => return None,
+    })
 }
 
 fn load_coverage(
@@ -1330,18 +1520,36 @@ fn load_coverage(
         }
     }
 
+    let lowered: Vec<(String, usize, usize)> = entries
+        .into_iter()
+        .map(|(p, cov, tot)| (p.to_ascii_lowercase(), cov, tot))
+        .collect();
+    let mut by_basename: HashMap<&str, Vec<usize>> = HashMap::new();
+    for (idx, (rep_lower, _, _)) in lowered.iter().enumerate() {
+        let base = rep_lower.rsplit('/').next().unwrap_or(rep_lower.as_str());
+        by_basename.entry(base).or_default().push(idx);
+    }
+
     for sf in source_files {
         let sf_lower = sf.rel_path.to_ascii_lowercase();
-        for (rep_path, cov, tot) in &entries {
-            let rep_lower = rep_path.to_ascii_lowercase();
-            if rep_lower == sf_lower || rep_lower.ends_with(&format!("/{}", sf_lower)) {
-                let pct = if *tot == 0 {
-                    100.0
-                } else {
-                    100.0 * (*cov as f64) / (*tot as f64)
-                };
-                map.insert(sf.rel_path.clone(), pct);
-                break;
+        let base = sf_lower.rsplit('/').next().unwrap_or(sf_lower.as_str());
+        if let Some(cands) = by_basename.get(base) {
+            for &idx in cands {
+                let (ref rep_lower, cov, tot) = lowered[idx];
+                let matched = rep_lower == &sf_lower
+                    || rep_lower
+                        .strip_suffix(&sf_lower)
+                        .map(|p| p.ends_with('/'))
+                        .unwrap_or(false);
+                if matched {
+                    let pct = if tot == 0 {
+                        100.0
+                    } else {
+                        100.0 * (cov as f64) / (tot as f64)
+                    };
+                    map.insert(sf.rel_path.clone(), pct);
+                    break;
+                }
             }
         }
     }

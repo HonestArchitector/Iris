@@ -82,7 +82,7 @@ impl Catalog {
                 supported_rules,
                 partial_analysis: false,
                 sarif: true,
-                incremental: false,
+                incremental: true,
             },
             rules: manifest_rules,
         }

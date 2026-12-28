@@ -1,6 +1,7 @@
 // Auto-discovery of project languages, local analyzer bundles/packs and optional download of language packs from
 // GitHub Releases (D-062, D-074). Knows no language names: all language metadata comes from packs.json and pack manifests.
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -240,6 +241,44 @@ export interface DownloadOptions {
   release?: string;
   cacheDir?: string;
   token?: string;
+  fetchImpl?: typeof fetch;
+}
+
+const ManifestNames = new Set([
+  "sha256sums",
+  "sha256sums.txt",
+  "checksums.txt",
+  "checksums.sha256",
+]);
+
+/** Parses a SHA256SUMS-style manifest (`<64-hex>  <filename>` or `<64-hex> *<filename>`). */
+export function parseSha256Sums(text: string): Map<string, string> {
+  const sums = new Map<string, string>();
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+    const match = /^([0-9a-fA-F]{64})\s+\*?(.+)$/.exec(line);
+    if (!match) continue;
+    const hash = match[1].toLowerCase();
+    const rawName = match[2].trim().replaceAll("\\", "/").replace(/^(?:\.\/)+/, "");
+    if (!rawName) continue;
+    sums.set(rawName, hash);
+    const base = path.posix.basename(rawName);
+    if (base && !sums.has(base)) sums.set(base, hash);
+  }
+  return sums;
+}
+
+/** Verifies that `buffer` matches the expected SHA-256 hex digest for `assetName`. */
+export function verifySha256(buffer: Buffer, expectedHex: string, assetName: string): void {
+  const expected = expectedHex.trim().toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(expected)) {
+    throw new Error(`Invalid SHA-256 checksum for ${assetName}: ${expectedHex}`);
+  }
+  const actual = createHash("sha256").update(buffer).digest("hex");
+  if (actual !== expected) {
+    throw new Error(`SHA-256 mismatch for ${assetName}: expected ${expected}, got ${actual}`);
+  }
 }
 
 /** Downloads and extracts missing language packs (.vsix) from GitHub Releases into cacheDir. */
@@ -247,6 +286,7 @@ export async function downloadPacks(packNames: string[], options: DownloadOption
   const repo = options.repo || process.env.IRIS_RELEASES_REPO || process.env.IRIS_RELEASE_REPO || DefaultRepo;
   const release = options.release || "latest";
   const cacheDir = options.cacheDir || process.env.IRIS_CACHE_DIR || path.join(os.homedir(), ".iris", "packs", release);
+  const fetchFn = options.fetchImpl ?? fetch;
   fs.mkdirSync(cacheDir, { recursive: true });
 
   const missing = packNames.filter((name) => !fs.existsSync(path.join(cacheDir, name, "extension", "package.json")));
@@ -262,13 +302,18 @@ export async function downloadPacks(packNames: string[], options: DownloadOption
   const token = options.token || process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const response = await fetch(endpoint, { headers });
+  const response = await fetchFn(endpoint, { headers });
   if (!response.ok) {
     throw new Error(`GitHub release lookup failed (${response.status} ${response.statusText}) at ${endpoint}`);
   }
   const data = (await response.json()) as { assets?: { name: string; browser_download_url: string }[] };
   const assets = data.assets ?? [];
   const target = currentTarget();
+  const downloadHeaders: Record<string, string> = token
+    ? { Authorization: `Bearer ${token}`, "User-Agent": "iris-ci" }
+    : { "User-Agent": "iris-ci" };
+  const manifestAsset = assets.find((a) => ManifestNames.has(a.name.toLowerCase()));
+  let manifestSums: Map<string, string> | undefined;
 
   for (const packName of missing) {
     const asset =
@@ -279,10 +324,34 @@ export async function downloadPacks(packNames: string[], options: DownloadOption
         return !/^(win32|linux|darwin|alpine)-/.test(suffix);
       });
     if (!asset) continue;
+
+    if (!manifestSums && manifestAsset) {
+      const manifestRes = await fetchFn(manifestAsset.browser_download_url, { headers: downloadHeaders });
+      if (!manifestRes.ok) throw new Error(`Failed to download ${manifestAsset.name} (${manifestRes.status})`);
+      manifestSums = parseSha256Sums(await manifestRes.text());
+    }
+
+    let expectedSha = manifestSums?.get(asset.name) ?? manifestSums?.get(path.posix.basename(asset.name));
+    if (!expectedSha) {
+      const sidecar = assets.find((a) => a.name.toLowerCase() === `${asset.name.toLowerCase()}.sha256`);
+      if (sidecar) {
+        const sidecarRes = await fetchFn(sidecar.browser_download_url, { headers: downloadHeaders });
+        if (!sidecarRes.ok) throw new Error(`Failed to download ${sidecar.name} (${sidecarRes.status})`);
+        const sidecarText = await sidecarRes.text();
+        const sidecarSums = parseSha256Sums(sidecarText);
+        expectedSha = sidecarSums.get(asset.name) ?? sidecarSums.get(path.posix.basename(asset.name));
+        if (!expectedSha) {
+          const bare = /^([0-9a-fA-F]{64})$/.exec(sidecarText.trim());
+          if (bare) expectedSha = bare[1].toLowerCase();
+        }
+      }
+    }
+
     const vsixPath = path.join(cacheDir, asset.name);
-    const dl = await fetch(asset.browser_download_url, { headers: token ? { Authorization: `Bearer ${token}`, "User-Agent": "iris-ci" } : { "User-Agent": "iris-ci" } });
+    const dl = await fetchFn(asset.browser_download_url, { headers: downloadHeaders });
     if (!dl.ok) throw new Error(`Failed to download ${asset.name} (${dl.status})`);
     const buffer = Buffer.from(await dl.arrayBuffer());
+    if (expectedSha) verifySha256(buffer, expectedSha, asset.name);
     fs.writeFileSync(vsixPath, buffer);
     const extractTo = path.join(cacheDir, packName);
     extractZip(vsixPath, extractTo);

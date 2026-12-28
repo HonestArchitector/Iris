@@ -1,9 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import {
-  DEFAULT_IGNORED_DIRS,
-  defaultAnalyzerCacheDir,
+  BUILT_IN_IGNORED_DIRS,
+  createProjectIgnoreMatcher,
   globToRegExp,
+  type ProjectIgnoreMatcher,
+} from "../adapters/ignore.ts";
+import {
+  defaultAnalyzerCacheDir,
   loadKnownPacks,
   NativeIrisAdapter,
 } from "../adapters/nativeAdapter.ts";
@@ -50,14 +54,6 @@ function normalizeRelative(filePath: string): string {
   return filePath.replaceAll("\\", "/").replace(/^\.\//, "");
 }
 
-function hasIgnoredSegment(relPath: string): boolean {
-  const parts = relPath.split("/");
-  for (const part of parts) {
-    if (DEFAULT_IGNORED_DIRS.has(part)) return true;
-  }
-  return false;
-}
-
 /**
  * Manages a live multi-language workspace for standalone `iris mcp` (D-084):
  * - watches source changes with debounce coalescing
@@ -77,7 +73,7 @@ export class LiveWorkspaceManager {
   private readonly readGit: (root: string) => Promise<GitRevisionInfo | null>;
   private readonly onSnapshotUpdated?: (snapshot: WorkspaceMcpSnapshot) => void;
   private readonly onWarning: (message: string) => void;
-  private readonly excludeRes: RegExp[];
+  private ignoreMatcher: ProjectIgnoreMatcher;
   private readonly packGlobsByLanguage: Map<string, RegExp[]>;
 
   private watcher: fs.FSWatcher | undefined;
@@ -107,7 +103,7 @@ export class LiveWorkspaceManager {
     this.readGit = options.readGit ?? readGitRevision;
     this.onSnapshotUpdated = options.onSnapshotUpdated;
     this.onWarning = options.onWarning ?? ((msg) => console.error(`warning: ${msg}`));
-    this.excludeRes = (this.analyzeOptions.exclude ?? []).map(globToRegExp);
+    this.ignoreMatcher = createProjectIgnoreMatcher(this.root, this.analyzeOptions.exclude ?? []);
 
     if (options.adapter) {
       this.adapters = [options.adapter];
@@ -226,8 +222,21 @@ export class LiveWorkspaceManager {
       ? normalizeRelative(path.relative(this.root, filePath))
       : normalizeRelative(filePath);
     if (!rel || rel === ".." || rel.startsWith("../") || path.isAbsolute(rel)) return false;
-    if (hasIgnoredSegment(rel)) return false;
-    if (this.excludeRes.some((r) => r.test(rel))) return false;
+
+    const parts = rel.split("/");
+    const baseName = parts[parts.length - 1];
+    if (baseName === ".gitignore" || baseName === ".gitmodules") {
+      if (parts.slice(0, -1).some((seg) => BUILT_IN_IGNORED_DIRS.has(seg))) return false;
+      this.ignoreMatcher = createProjectIgnoreMatcher(this.root, this.analyzeOptions.exclude ?? []);
+      return false;
+    }
+
+    for (let i = 0; i < parts.length - 1; i++) {
+      if (BUILT_IN_IGNORED_DIRS.has(parts[i])) return false;
+      const dirRel = parts.slice(0, i + 1).join("/");
+      this.ignoreMatcher.loadDirGitignore(path.join(this.root, dirRel), dirRel);
+    }
+    if (this.ignoreMatcher.isIgnored(rel, false)) return false;
 
     const isConfig = CONFIG_TRIGGER_FILES.has(rel);
     if (isConfig) {

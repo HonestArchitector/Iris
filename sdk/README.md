@@ -68,7 +68,7 @@ Output includes canonical deep-link URLs for PR comments and CI logs:
 | `--workspace-config <file>` | — | Optional path to `iris.json`. |
 | `--language <lang>` | — | Override primary language (`go`, `csharp`, `typescript`, `java`, `python`, `kotlin`, `ruby`, `javascript`, `rust`). |
 | `--analyzers-dir <dir>` | — | Local directory with `analyzers.json`, unpacked packs, or `.vsix` files (offline / Air-Gapped). |
-| `--download-packs` | — | Download missing language packs from GitHub Releases. |
+| `--download-packs` | — | Download missing language packs from GitHub Releases (verifies SHA-256 when `SHA256SUMS` or `.sha256` is present in the release). |
 | `--release <tag>` | — | GitHub release tag for `--download-packs` (default: `latest`). |
 | `--cache-dir <dir>` | — | Cache directory for downloaded packs. |
 | `--no-types` | — | Omit `types` and `typeEdges` from exported `facts.json`. |
@@ -95,7 +95,7 @@ Findings, severity, and scores **never** change the exit code (D-021). Exit code
 
 With `--json`, `export`, `scan --upload`, and `publish` include a `completeness` object: `{ status, detectedLanguages, analyzedLanguages, partialLanguages, skipped, failures }`. All warnings go to `stderr` so `stdout` stays valid JSON (and clean JSON-RPC for `iris mcp`).
 
-Package releases published via `.github/workflows/npm.yml` include npm provenance (`--provenance`). For offline / air-gapped environments, pre-download `.vsix` packs, verify their SHA-256 checksums, and pass `--analyzers-dir <dir>` without `--download-packs`.
+Package releases published via `.github/workflows/npm.yml` include npm provenance (`--provenance`). When `--download-packs` is used, `iris` and `iris-ci` automatically verify downloaded `.vsix` archives against `SHA256SUMS` / `.sha256` release assets before extraction (and abort with an error on mismatch). File discovery and the `iris mcp` watcher automatically honor `.gitignore` (including nested files and `!` negations), `.gitmodules`, and built-in vendored/build excludes (`node_modules`, `third_party`, `Pods`, `vendor`, `target`, `dist`, etc.). For offline / air-gapped environments, pre-download `.vsix` packs, verify their SHA-256 checksums, and pass `--analyzers-dir <dir>` without `--download-packs`.
 
 ---
 

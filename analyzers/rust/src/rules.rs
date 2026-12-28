@@ -1510,6 +1510,17 @@ fn compute_health(
             .unwrap_or(1.0)
     };
 
+    let mut mod_cat_penalties: BTreeMap<(&str, &str), (f64, usize)> = BTreeMap::new();
+    for f in findings {
+        if let Some(mod_id) = f.module.as_deref() {
+            let entry = mod_cat_penalties
+                .entry((mod_id, f.category.as_str()))
+                .or_insert((0.0, 0));
+            entry.0 += sev_pen(&f.severity) * conf_fac(&f.confidence);
+            entry.1 += 1;
+        }
+    }
+
     let mut mod_health_map: BTreeMap<String, Health> = BTreeMap::new();
     let mut weighted_sum = 0.0;
     let mut total_loc = 0usize;
@@ -1529,14 +1540,10 @@ fn compute_health(
 
         for cat in &cats {
             proj_cats.insert(cat.clone());
-            let mut penalty = 0.0;
-            let mut count = 0usize;
-            for f in findings {
-                if f.module.as_deref() == Some(mod_id.as_str()) && &f.category == cat {
-                    penalty += sev_pen(&f.severity) * conf_fac(&f.confidence);
-                    count += 1;
-                }
-            }
+            let (penalty, count) = mod_cat_penalties
+                .get(&(mod_id.as_str(), cat.as_str()))
+                .copied()
+                .unwrap_or((0.0, 0));
             let e = proj_cat_penalties.entry(cat.clone()).or_insert((0.0, 0));
             e.0 += penalty;
             e.1 += count;

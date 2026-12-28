@@ -1,3 +1,4 @@
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -17,7 +18,7 @@ pub struct SourceFile {
     pub todo_comments: Vec<(usize, String)>,
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct FileSuppressions {
     /// None = suppress all rules in file; Some(set) = suppress listed rules (lowercased).
     pub file_all: bool,
@@ -41,7 +42,10 @@ impl FileSuppressions {
     }
 }
 
-pub fn discover_files(root: &Path, explicit_files: Option<&[String]>) -> Vec<SourceFile> {
+pub fn discover_file_paths(
+    root: &Path,
+    explicit_files: Option<&[String]>,
+) -> Vec<(String, PathBuf, String)> {
     let mut raw_paths: Vec<(String, PathBuf)> = Vec::new();
     if let Some(list) = explicit_files {
         for f in list {
@@ -73,13 +77,23 @@ pub fn discover_files(root: &Path, explicit_files: Option<&[String]>) -> Vec<Sou
     let mut result = Vec::with_capacity(raw_paths.len());
 
     for (rel_path, abs_path) in raw_paths {
-        let content = fs::read_to_string(&abs_path).unwrap_or_default();
         let mut module_id = compute_module_id(&rel_path, crate_name.as_deref(), has_src_dir);
         if rel_path.ends_with("/mod.rs") && seen_mod.contains(&module_id) {
             module_id = format!("{}::mod", module_id);
         }
         seen_mod.insert(module_id.clone());
+        result.push((rel_path, abs_path, module_id));
+    }
 
+    result
+}
+
+pub fn discover_files(root: &Path, explicit_files: Option<&[String]>) -> Vec<SourceFile> {
+    let paths = discover_file_paths(root, explicit_files);
+    let mut result = Vec::with_capacity(paths.len());
+
+    for (rel_path, abs_path, module_id) in paths {
+        let content = fs::read_to_string(&abs_path).unwrap_or_default();
         let (lines, loc, suppressions, todo_comments) = scan_lines_and_comments(&content);
         result.push(SourceFile {
             rel_path,

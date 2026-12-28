@@ -195,7 +195,7 @@ export async function main(args: string[]): Promise<number> {
     const ws = readWorkspaceConfig(candidateWorkspace);
     analyzedRoot = ws.root;
     if (ws.analyzers.length > 0) {
-      ({ runs, failures } = runAnalyzers(ws.root, ws.analyzers, options.out, { configFile: ws.path, baseFolder: ws.folder }));
+      ({ runs, failures } = await runAnalyzers(ws.root, ws.analyzers, options.out, { configFile: ws.path, baseFolder: ws.folder }));
     } else {
       const discovered = await discoverAnalyzers({
         root: ws.root,
@@ -206,7 +206,7 @@ export async function main(args: string[]): Promise<number> {
         cacheDir: options.cacheDir,
       });
       skipped = discovered.skipped;
-      ({ runs, failures } = runAnalyzers(ws.root, discovered.analyzers, options.out, { configFile: ws.path, baseFolder: ws.root }));
+      ({ runs, failures } = await runAnalyzers(ws.root, discovered.analyzers, options.out, { configFile: ws.path, baseFolder: ws.root }));
     }
   } else {
     const resolvedRoot = path.resolve(options.root);
@@ -222,7 +222,7 @@ export async function main(args: string[]): Promise<number> {
       cacheDir: options.cacheDir,
     });
     skipped = discovered.skipped;
-    ({ runs, failures } = runAnalyzers(resolvedRoot, discovered.analyzers, options.out, { baseFolder: resolvedRoot }));
+    ({ runs, failures } = await runAnalyzers(resolvedRoot, discovered.analyzers, options.out, { baseFolder: resolvedRoot }));
   }
 
   fs.mkdirSync(options.out, { recursive: true });

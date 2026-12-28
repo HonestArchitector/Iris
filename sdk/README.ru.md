@@ -68,7 +68,7 @@ npx -y @aine/iris-sdk scan ./src \
 | `--workspace-config <файл>` | — | Необязательный путь к `iris.json`. |
 | `--language <язык>` | — | Явно указать основной язык (`go`, `csharp`, `typescript`, `java`, `python`, `kotlin`, `ruby`, `javascript`, `rust`). |
 | `--analyzers-dir <папка>` | — | Локальная папка с `analyzers.json`, распакованными пакетами или `.vsix` (offline / Air-Gapped). |
-| `--download-packs` | — | Скачивать недостающие языковые пакеты из GitHub Releases. |
+| `--download-packs` | — | Скачивать недостающие языковые пакеты из GitHub Releases (при наличии `SHA256SUMS` или `.sha256` в релизе выполняется проверка SHA-256). |
 | `--release <тег>` | — | Тег релиза GitHub для `--download-packs` (по умолчанию `latest`). |
 | `--cache-dir <папка>` | — | Папка кэша для скачанных языковых пакетов. |
 | `--no-types` | — | Не включать `types` и `typeEdges` в экспортируемый `facts.json`. |
@@ -95,7 +95,7 @@ npx -y @aine/iris-sdk scan ./src \
 
 С флагом `--json` команды `export`, `scan --upload` и `publish` возвращают объект `completeness`: `{ status, detectedLanguages, analyzedLanguages, partialLanguages, skipped, failures }`. Все предупреждения выводятся в `stderr`, не нарушая валидность JSON на `stdout` (и JSON-RPC в `iris mcp`).
 
-Релизные публикации через `.github/workflows/npm.yml` подписываются npm provenance (`--provenance`). Для закрытых (air-gapped) контуров заранее скачайте `.vsix`-пакеты, проверьте их SHA-256 и передайте `--analyzers-dir <dir>` без `--download-packs`.
+Релизные публикации через `.github/workflows/npm.yml` подписываются npm provenance (`--provenance`). При использовании `--download-packs` утилиты `iris` и `iris-ci` автоматически проверяют SHA-256 скачанных `.vsix`-архивов по `SHA256SUMS` / `.sha256` релиза до распаковки (при несовпадении работа прерывается с ошибкой). Обход файлов и watcher в `iris mcp` автоматически учитывают `.gitignore` (включая вложенные файлы и `!`-отрицания), `.gitmodules` и встроенные исключения (`node_modules`, `third_party`, `Pods`, `vendor`, `target`, `dist` и др.). Для закрытых (air-gapped) контуров заранее скачайте `.vsix`-пакеты, проверьте их SHA-256 и передайте `--analyzers-dir <dir>` без `--download-packs`.
 
 ---
 

@@ -122,7 +122,7 @@ pub struct TypeFact {
     pub metrics: BTreeMap<String, Option<serde_json::Value>>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MemberFact {
     pub name: String,
@@ -161,7 +161,7 @@ pub struct FunctionFact {
     pub metrics: BTreeMap<String, Option<serde_json::Value>>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ParameterFact {
     pub name: String,
@@ -169,7 +169,7 @@ pub struct ParameterFact {
     pub type_name: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
 #[serde(rename_all = "camelCase")]
 pub struct Location {
     pub file: String,
@@ -241,7 +241,7 @@ pub struct Checks {
     pub result_count: usize,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Diagnostic {
     pub level: String,

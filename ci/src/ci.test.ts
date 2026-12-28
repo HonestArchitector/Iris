@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -7,10 +8,12 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Finding } from "./baseline.ts";
 import { compare, findingsOf, toBaseline } from "./baseline.ts";
+import { downloadPacks, parseSha256Sums, verifySha256 } from "./discover.ts";
 import { resolvePrNumber, upsertPrComment } from "./github-pr.ts";
 import { PrCommentMarker, renderPrComment } from "./pr.ts";
 import { renderHtml, renderMarkdown } from "./report.ts";
 import type { Run } from "./run.ts";
+import { runAnalyzers } from "./run.ts";
 import { summarizeArchitecture } from "./score.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -288,4 +291,114 @@ test("upsertPrComment creates and updates comments by marker, and resolvePrNumbe
   fs.writeFileSync(tmpEvent, JSON.stringify({ pull_request: { number: 123 } }));
   assert.equal(resolvePrNumber(tmpEvent), 123);
   assert.equal(resolvePrNumber(undefined), undefined);
+});
+
+test("runAnalyzers executes analyzers concurrently and returns results in Ordinal language order", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "iris-ci-parallel-"));
+  const outDir = path.join(dir, "out");
+  try {
+    const delayMs = 200;
+    const mockScript = path.join(dir, "mock-analyzer.mjs");
+    fs.writeFileSync(
+      mockScript,
+      `
+import fs from "node:fs";
+import path from "node:path";
+const lang = process.env.MOCK_LANG;
+const timingDir = process.env.TIMING_DIR;
+const start = Date.now();
+await new Promise((resolve) => setTimeout(resolve, ${delayMs}));
+const end = Date.now();
+fs.writeFileSync(path.join(timingDir, lang + ".json"), JSON.stringify({ lang, start, end }));
+const args = process.argv.slice(2);
+const sarifOut = args[args.indexOf("--sarif") + 1];
+fs.mkdirSync(path.dirname(sarifOut), { recursive: true });
+fs.writeFileSync(sarifOut, JSON.stringify(${JSON.stringify(sarif([]))}));
+const payload = { ...${JSON.stringify(facts)}, analyzer: { name: "toy", version: "1", language: lang } };
+console.log(JSON.stringify(payload));
+`,
+    );
+
+    const order = ["zeta", "alpha", "mid"];
+    const analyzers = order.map((language) => ({
+      language,
+      command: [process.execPath, mockScript],
+      env: { MOCK_LANG: language, TIMING_DIR: dir },
+    }));
+
+    const { runs, failures } = await runAnalyzers(dir, analyzers, outDir, { baseFolder: dir });
+    assert.deepEqual(failures, []);
+    assert.deepEqual(runs.map((r) => r.language), ["alpha", "mid", "zeta"]);
+
+    const timings = order.map((lang) =>
+      JSON.parse(fs.readFileSync(path.join(dir, `${lang}.json`), "utf8")) as { lang: string; start: number; end: number },
+    );
+    let overlappingPairs = 0;
+    for (let i = 0; i < timings.length; i++) {
+      for (let j = i + 1; j < timings.length; j++) {
+        if (timings[i].start < timings[j].end && timings[j].start < timings[i].end) {
+          overlappingPairs++;
+        }
+      }
+    }
+    assert.ok(overlappingPairs > 0, `expected overlapping analyzer intervals, got ${JSON.stringify(timings)}`);
+    for (const lang of order) {
+      assert.ok(fs.existsSync(path.join(outDir, `${lang}.facts.json`)), `${lang}.facts.json`);
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("parseSha256Sums parses manifests and downloadPacks rejects mismatched SHA-256 without extracting", async () => {
+  const hashA = "A".repeat(64);
+  const hashB = "b".repeat(64);
+  const sums = parseSha256Sums([
+    "# comment line",
+    "",
+    `${hashA}  iris-alpha-0.1.0.vsix`,
+    `${hashB} *./nested/iris-beta-0.1.0.vsix`,
+    "not-a-valid-line",
+  ].join("\r\n"));
+  assert.equal(sums.get("iris-alpha-0.1.0.vsix"), hashA.toLowerCase());
+  assert.equal(sums.get("nested/iris-beta-0.1.0.vsix"), hashB);
+  assert.equal(sums.get("iris-beta-0.1.0.vsix"), hashB);
+  assert.equal(sums.size, 3);
+
+  const sample = Buffer.from("sample-payload");
+  const goodDigest = createHash("sha256").update(sample).digest("hex");
+  verifySha256(sample, goodDigest.toUpperCase(), "sample.vsix");
+  assert.throws(() => verifySha256(sample, "0".repeat(64), "sample.vsix"), /SHA-256 mismatch/);
+
+  const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), "iris-ci-sha-"));
+  try {
+    const assetName = "iris-toy-0.1.0.vsix";
+    const badSha = "f".repeat(64);
+    const mockFetch = (async (url: string | URL | Request) => {
+      const target = String(url);
+      if (target.includes("api.github.com")) {
+        return new Response(JSON.stringify({
+          assets: [
+            { name: assetName, browser_download_url: `https://example.test/${assetName}` },
+            { name: "SHA256SUMS.txt", browser_download_url: "https://example.test/SHA256SUMS.txt" },
+          ],
+        }), { status: 200 });
+      }
+      if (target.endsWith("/SHA256SUMS.txt")) {
+        return new Response(`${badSha}  ./${assetName}\n`, { status: 200 });
+      }
+      if (target.endsWith(`/${assetName}`)) {
+        return new Response(Buffer.from("tampered-vsix-bytes"), { status: 200 });
+      }
+      return new Response("not found", { status: 404 });
+    }) as typeof fetch;
+
+    await assert.rejects(
+      () => downloadPacks(["iris-toy"], { cacheDir, fetchImpl: mockFetch }),
+      /SHA-256 mismatch/i,
+    );
+    assert.deepEqual(fs.readdirSync(cacheDir), [], "nothing should be written or extracted on mismatch");
+  } finally {
+    fs.rmSync(cacheDir, { recursive: true, force: true });
+  }
 });

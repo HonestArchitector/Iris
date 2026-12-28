@@ -4,6 +4,14 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  BUILT_IN_IGNORED_DIRS,
+  createProjectIgnoreMatcher,
+  filterIrisFactsByIgnore,
+  globToRegExp,
+  safeAnalyzerExcludeGlobs,
+  type GitignoreRule,
+} from "./ignore.ts";
 import type { IrisFacts } from "../domain/irisFacts.ts";
 import type {
   AdapterFailure,
@@ -13,6 +21,8 @@ import type {
   LanguageAdapter,
   SkippedLanguage,
 } from "./types.ts";
+
+export { globToRegExp };
 
 export interface KnownPack {
   name: string;
@@ -38,9 +48,13 @@ export interface BundledAnalyzer {
   timeoutSeconds?: number;
 }
 
-export const DEFAULT_IGNORED_DIRS: ReadonlySet<string> = new Set([
-  ".git", ".hg", ".svn", ".iris", "node_modules", "dist", "out", "build", "target",
-  "bin", "obj", "vendor", ".venv", "venv", "__pycache__", ".idea", ".vscode", "packages",
+export const DEFAULT_IGNORED_DIRS: ReadonlySet<string> = BUILT_IN_IGNORED_DIRS;
+
+const CHECKSUM_MANIFEST_NAMES: ReadonlySet<string> = new Set([
+  "sha256sums",
+  "sha256sums.txt",
+  "checksums.txt",
+  "checksums.sha256",
 ]);
 
 const DEFAULT_REPO = "HonestArchitector/Iris";
@@ -181,36 +195,12 @@ export function currentTarget(platform: string = process.platform, arch: string 
   return `${platform}-${arch}`;
 }
 
-export function globToRegExp(pattern: string): RegExp {
-  const norm = pattern.replaceAll("\\", "/");
-  let re = "^";
-  for (let i = 0; i < norm.length; i++) {
-    const ch = norm[i];
-    if (ch === "*" && norm[i + 1] === "*") {
-      if (norm[i + 2] === "/") {
-        re += "(?:.*/)?";
-        i += 2;
-      } else {
-        re += ".*";
-        i += 1;
-      }
-    } else if (ch === "*") {
-      re += "[^/]*";
-    } else if (ch === "?") {
-      re += "[^/]";
-    } else if (".+^${}()|[]\\".includes(ch)) {
-      re += "\\" + ch;
-    } else {
-      re += ch;
-    }
-  }
-  return new RegExp(re + "$");
-}
-
 export function walkProjectFiles(root: string, extraExclude: string[] = []): string[] {
-  const excludeRes = extraExclude.map(globToRegExp);
+  const matcher = createProjectIgnoreMatcher(root, extraExclude);
   const files: string[] = [];
-  const visit = (dir: string, rel: string) => {
+  const visit = (dir: string, rel: string, activeRules: readonly GitignoreRule[]) => {
+    const localRules = rel ? matcher.loadDirGitignore(dir, rel) : [];
+    const nextRules = localRules.length > 0 ? [...activeRules, ...localRules] : activeRules;
     let entries: fs.Dirent[];
     try {
       entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -219,18 +209,19 @@ export function walkProjectFiles(root: string, extraExclude: string[] = []): str
     }
     for (const entry of entries) {
       if (entry.isDirectory()) {
-        if (DEFAULT_IGNORED_DIRS.has(entry.name)) continue;
+        if (BUILT_IN_IGNORED_DIRS.has(entry.name)) continue;
         const nextRel = rel ? `${rel}/${entry.name}` : entry.name;
-        if (excludeRes.some((r) => r.test(nextRel) || r.test(`${nextRel}/`))) continue;
-        visit(path.join(dir, entry.name), nextRel);
+        if (!matcher.canRecurseDir(nextRel, nextRules)) continue;
+        visit(path.join(dir, entry.name), nextRel, nextRules);
       } else if (entry.isFile()) {
         const fileRel = rel ? `${rel}/${entry.name}` : entry.name;
-        if (excludeRes.some((r) => r.test(fileRel))) continue;
+        if (matcher.isIgnored(fileRel, false)) continue;
         files.push(fileRel);
       }
     }
   };
-  visit(root, "");
+  const rootRules = matcher.loadDirGitignore(root, "");
+  visit(root, "", rootRules);
   return files;
 }
 
@@ -330,10 +321,41 @@ export function loadAnalyzersFromDir(dir: string): BundledAnalyzer[] {
   return result;
 }
 
-async function downloadPack(
+/**
+ * Parses a `sha256sum`-compatible manifest (`<64-hex>  <filename>` or `<64-hex> *<filename>`).
+ * Keys are normalized with forward slashes and no leading `./`; basenames are added if absent.
+ */
+export function parseSha256Sums(text: string): Map<string, string> {
+  const sums = new Map<string, string>();
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+    const match = /^([a-fA-F0-9]{64})\s+\*?(.+)$/.exec(line);
+    if (!match) continue;
+    const hex = match[1].toLowerCase();
+    const name = normalizeRelative(match[2].trim());
+    if (!name) continue;
+    sums.set(name, hex);
+    const base = path.posix.basename(name);
+    if (base && !sums.has(base)) sums.set(base, hex);
+  }
+  return sums;
+}
+
+/** Verifies the SHA-256 digest of a downloaded asset buffer against an expected hex digest. */
+export function verifySha256(buffer: Buffer, expectedHex: string, assetName: string): void {
+  const expected = expectedHex.trim().toLowerCase();
+  const actual = createHash("sha256").update(buffer).digest("hex");
+  if (actual !== expected) {
+    throw new Error(`SHA-256 mismatch for ${assetName}: expected ${expected}, got ${actual}`);
+  }
+}
+
+export async function downloadPack(
   packName: string,
   cacheDir: string,
   release: string = "latest",
+  fetchImpl: typeof fetch = fetch,
 ): Promise<BundledAnalyzer[]> {
   const target = currentTarget();
   const repo = process.env.IRIS_RELEASES_REPO ?? DEFAULT_REPO;
@@ -348,7 +370,7 @@ async function downloadPack(
   const token = process.env.GITHUB_TOKEN ?? process.env.GH_TOKEN;
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(apiUrl, { headers });
+  const res = await fetchImpl(apiUrl, { headers });
   if (!res.ok) throw new Error(`GitHub release lookup failed (${res.status}) for ${packName}`);
   const data = (await res.json()) as { tag_name?: string; assets?: { name: string; browser_download_url: string }[] };
   const assets = data.assets ?? [];
@@ -362,13 +384,40 @@ async function downloadPack(
   const unpackDir = path.join(cacheDir, tag, path.basename(asset.name, ".vsix"));
   const extDir = path.join(unpackDir, "extension");
   if (!fs.existsSync(path.join(extDir, "package.json"))) {
+    const assetShaName = `${asset.name.toLowerCase()}.sha256`;
+    const checksumAsset =
+      assets.find((a) => a.name.toLowerCase() === assetShaName) ??
+      assets.find((a) => CHECKSUM_MANIFEST_NAMES.has(a.name.toLowerCase()));
+
+    let expectedSha256: string | undefined;
+    if (checksumAsset) {
+      const csRes = await fetchImpl(checksumAsset.browser_download_url, { headers });
+      if (!csRes.ok) throw new Error(`checksum download failed (${csRes.status}) for ${checksumAsset.name}`);
+      const csText = await csRes.text();
+      const sums = parseSha256Sums(csText);
+      const normAsset = normalizeRelative(asset.name);
+      expectedSha256 = sums.get(normAsset) ?? sums.get(path.posix.basename(normAsset));
+      if (!expectedSha256 && checksumAsset.name.toLowerCase() === assetShaName) {
+        const bareMatch = /^([a-fA-F0-9]{64})$/.exec(csText.trim());
+        if (bareMatch) expectedSha256 = bareMatch[1].toLowerCase();
+      }
+    }
+
+    const dl = await fetchImpl(asset.browser_download_url, { headers });
+    if (!dl.ok) throw new Error(`download failed (${dl.status}) for ${asset.name}`);
+    const buffer = Buffer.from(await dl.arrayBuffer());
+    if (expectedSha256) {
+      verifySha256(buffer, expectedSha256, asset.name);
+    }
+
     fs.mkdirSync(unpackDir, { recursive: true });
     const vsixPath = path.join(unpackDir, asset.name);
-    const dl = await fetch(asset.browser_download_url, { headers });
-    if (!dl.ok) throw new Error(`download failed (${dl.status}) for ${asset.name}`);
-    fs.writeFileSync(vsixPath, Buffer.from(await dl.arrayBuffer()));
-    extractZip(vsixPath, unpackDir);
-    fs.rmSync(vsixPath, { force: true });
+    fs.writeFileSync(vsixPath, buffer);
+    try {
+      extractZip(vsixPath, unpackDir);
+    } finally {
+      fs.rmSync(vsixPath, { force: true });
+    }
   }
   return readPackManifest(extDir);
 }
@@ -426,6 +475,81 @@ function readWorkspaceAnalyzers(configPath: string): BundledAnalyzer[] {
   }));
 }
 
+function writeMergedExcludeConfig(
+  resolvedRoot: string,
+  safeGlobs: readonly string[],
+  options: AdapterOptions,
+  entry: BundledAnalyzer,
+): string {
+  const wsConfigPath = options.workspaceConfig ? path.resolve(options.workspaceConfig) : undefined;
+  const hasWsConfig = Boolean(wsConfigPath && fs.existsSync(wsConfigPath));
+  let baseObj: Record<string, unknown> = {};
+  if (hasWsConfig && wsConfigPath) {
+    const parsed: unknown = JSON.parse(fs.readFileSync(wsConfigPath, "utf8"));
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      baseObj = parsed as Record<string, unknown>;
+    }
+  }
+
+  const existingAnalyzers = Array.isArray(baseObj.analyzers)
+    ? (baseObj.analyzers as Record<string, unknown>[])
+    : [];
+
+  let matched = false;
+  const mergedAnalyzers = existingAnalyzers.map((item) => {
+    if (item && typeof item === "object" && item.language === entry.language) {
+      matched = true;
+      const prevExclude = Array.isArray(item.exclude)
+        ? item.exclude.filter((x): x is string => typeof x === "string")
+        : [];
+      const exclude = [...new Set([...prevExclude, ...safeGlobs])].sort(ordinal);
+      return { ...item, exclude };
+    }
+    return item;
+  });
+
+  if (!matched) {
+    mergedAnalyzers.push({
+      language: entry.language,
+      command: [...entry.command],
+      exclude: [...safeGlobs],
+    });
+  }
+
+  const mergedConfig: Record<string, unknown> = {
+    ...baseObj,
+    schemaVersion: typeof baseObj.schemaVersion === "string" ? baseObj.schemaVersion : "1.0.0",
+    analyzers: mergedAnalyzers,
+  };
+
+  const hash = createHash("sha256")
+    .update(resolvedRoot + JSON.stringify(safeGlobs) + (options.workspaceConfig ?? ""))
+    .digest("hex")
+    .slice(0, 16);
+  const safeLang = entry.language.replace(/[^a-zA-Z0-9._-]+/g, "_");
+  const configDir = options.incrementalCacheDir
+    ? path.join(path.resolve(options.incrementalCacheDir), "configs")
+    : path.join(os.tmpdir(), "iris-sdk-configs");
+  const configPath = path.join(configDir, `iris-${hash}-${safeLang}.json`);
+  const serialized = JSON.stringify(mergedConfig, null, 2) + "\n";
+
+  let shouldWrite = true;
+  try {
+    if (fs.existsSync(configPath) && fs.readFileSync(configPath, "utf8") === serialized) {
+      shouldWrite = false;
+    }
+  } catch {
+    shouldWrite = true;
+  }
+
+  if (shouldWrite) {
+    fs.mkdirSync(configDir, { recursive: true });
+    fs.writeFileSync(configPath, serialized, "utf8");
+  }
+
+  return configPath;
+}
+
 /**
  * Runs Iris native language analyzers asynchronously with bounded parallelism
  * and optional D-071 incremental caching (`--cache` / `--changed`).
@@ -434,10 +558,15 @@ export class NativeIrisAdapter implements LanguageAdapter {
   readonly name = "iris-native";
   private readonly manifestCache = new Map<string, AnalyzerManifestInfo>();
   private readonly manifestFilesByLanguage = new Map<string, string[]>();
+  private readonly resolvedAnalyzersCache = new Map<
+    string,
+    { entries: BundledAnalyzer[]; skipped: SkippedLanguage[] }
+  >();
 
   clearManifestCache(): void {
     this.manifestCache.clear();
     this.manifestFilesByLanguage.clear();
+    this.resolvedAnalyzersCache.clear();
   }
 
   getCachedManifestFiles(language: string): string[] | undefined {
@@ -504,28 +633,59 @@ export class NativeIrisAdapter implements LanguageAdapter {
       return true;
     };
 
-    const candidates = (await this.resolveAnalyzers(resolvedRoot, options, skipped, isWanted))
-      .filter((entry) => isWanted(entry.language));
+    const resolveCacheKey = JSON.stringify([
+      resolvedRoot,
+      options.workspaceConfig ?? "",
+      options.analyzersDirs ?? [],
+      options.exclude ?? [],
+      options.cacheDir ?? "",
+      options.downloadPacks ?? false,
+      options.release ?? "",
+    ]);
+    const isSubsetRequest = Boolean(options.languages && options.languages.length > 0);
+    const cachedResolved = this.resolvedAnalyzersCache.get(resolveCacheKey);
+
+    let resolvedEntries: BundledAnalyzer[];
+    if (cachedResolved && isSubsetRequest) {
+      resolvedEntries = cachedResolved.entries;
+      for (const s of cachedResolved.skipped) {
+        if (isWanted(s.language)) skipped.push(s);
+      }
+    } else {
+      resolvedEntries = await this.resolveAnalyzers(resolvedRoot, options, skipped, isWanted);
+      if (!isSubsetRequest && !options.language) {
+        this.resolvedAnalyzersCache.set(resolveCacheKey, {
+          entries: resolvedEntries,
+          skipped: [...skipped],
+        });
+      }
+    }
+
+    const candidates = resolvedEntries.filter((entry) => isWanted(entry.language));
 
     if (candidates.length === 0) {
       skipped.sort((a, b) => ordinal(a.language, b.language));
       return { runs, skipped, failures };
     }
 
+    const safeExcludeGlobs = safeAnalyzerExcludeGlobs(resolvedRoot, options.exclude);
     const concurrency = Math.max(1, Math.min(options.maxConcurrency ?? DEFAULT_MAX_CONCURRENCY, candidates.length));
     let nextIndex = 0;
 
     const runOne = async (entry: BundledAnalyzer): Promise<void> => {
       const command = await resolveCommandAsync(entry);
       const cwd = entry.cwd ? path.resolve(entry.folder, entry.cwd) : resolvedRoot;
+      const configPath = safeExcludeGlobs.length > 0
+        ? writeMergedExcludeConfig(resolvedRoot, safeExcludeGlobs, options, entry)
+        : options.workspaceConfig && fs.existsSync(options.workspaceConfig)
+          ? path.resolve(options.workspaceConfig)
+          : undefined;
       const args = [
         ...command.slice(1),
         "analyze",
         "--root",
         resolvedRoot,
-        ...(options.workspaceConfig && fs.existsSync(options.workspaceConfig)
-          ? ["--config", path.resolve(options.workspaceConfig)]
-          : []),
+        ...(configPath ? ["--config", configPath] : []),
       ];
 
       let usedIncremental = false;
@@ -560,7 +720,8 @@ export class NativeIrisAdapter implements LanguageAdapter {
       }
 
       try {
-        const facts = JSON.parse(result.stdout) as IrisFacts;
+        const rawFacts = JSON.parse(result.stdout) as IrisFacts;
+        const facts = filterIrisFactsByIgnore(rawFacts, resolvedRoot, options.exclude);
         runs.push({
           language: entry.language,
           facts,

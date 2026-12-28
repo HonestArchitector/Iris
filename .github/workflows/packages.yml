@@ -211,6 +211,8 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: node extension/scripts/release-notes.mjs "$TAG" --out release-notes.md
+      - name: Generate SHA256SUMS
+        run: (cd dist && sha256sum *.vsix > SHA256SUMS)
       - name: Publish GitHub Release with VSIX packages
         env:
           GH_TOKEN: ${{ github.token }}
@@ -218,8 +220,8 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/*.vsix --clobber
+            gh release upload "$TAG" dist/*.vsix dist/SHA256SUMS --clobber
             gh release edit "$TAG" --title "Iris $TAG" --notes-file release-notes.md
           else
-            gh release create "$TAG" dist/*.vsix --title "Iris $TAG" --notes-file release-notes.md
+            gh release create "$TAG" dist/*.vsix dist/SHA256SUMS --title "Iris $TAG" --notes-file release-notes.md
           fi
