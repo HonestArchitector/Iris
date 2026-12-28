@@ -51,6 +51,13 @@ jobs:
           npx --no-install iris-cli --help
       - if: ${{ github.event_name != 'workflow_dispatch' || !inputs.dry_run }}
         name: Publish @all-in-eye/iris-sdk to npm
+        shell: bash
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: npm publish --provenance --access public
+        run: |
+          pkg=$(node -p '`${require("./package.json").name}@${require("./package.json").version}`')
+          if npm view "$pkg" version >/dev/null 2>&1; then
+            echo "$pkg is already published on npm; skipping publish."
+            exit 0
+          fi
+          npm publish --provenance --access public
