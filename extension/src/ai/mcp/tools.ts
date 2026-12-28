@@ -29,6 +29,8 @@ const scopeProperty = { type: "string", enum: ["changes", "all"], description: "
 const baseProperty = { type: "string", description: "Commit or branch to compare with; by default the merge base with the default branch" };
 const fileProperty = { type: "string", description: "Path relative to the analyzed root, forward slashes" };
 const limitProperty = { type: "integer", minimum: 1, description: "Largest number of items to return" };
+const offsetProperty = { type: "integer", minimum: 0, description: "Zero-based item offset for pagination (default 0)." };
+const languageProperty = { type: "string", description: "Filter by language; all when absent" };
 
 export const tools: ToolDefinition[] = [
   {
@@ -39,17 +41,20 @@ export const tools: ToolDefinition[] = [
   },
   {
     name: "iris_findings",
-    description: "Heuristic findings of Iris with confidence, message and explanation; filter by file, module, ruleId, category, level or confidence.",
+    description: "Heuristic findings of Iris with confidence, message and explanation; filter by language, file, module/moduleId, ruleId, category, level or confidence.",
     inputSchema: {
       type: "object",
       properties: {
+        language: languageProperty,
         file: fileProperty,
         module: { type: "string", description: "Module id" },
+        moduleId: { type: "string", description: "Module id (alias for module)" },
         ruleId: { type: "string" },
         category: { type: "string", description: "Rule category (e.g. CleanCode, Design, Security)" },
         level: { type: "string", enum: ["error", "warning", "note"] },
         confidence: { type: "string", enum: ["high", "medium", "low"] },
         limit: limitProperty,
+        offset: offsetProperty,
       },
       additionalProperties: false,
     },
@@ -58,7 +63,19 @@ export const tools: ToolDefinition[] = [
   {
     name: "iris_functions",
     description: "Functions with their metrics (cyclomatic, maxNesting, lines, static time and memory estimates, and others), largest value of a metric first.",
-    inputSchema: { type: "object", properties: { file: fileProperty, sortBy: { type: "string", description: "Metric to sort by, cyclomatic by default" }, limit: limitProperty }, additionalProperties: false },
+    inputSchema: {
+      type: "object",
+      properties: {
+        language: languageProperty,
+        file: fileProperty,
+        module: { type: "string", description: "Module id" },
+        moduleId: { type: "string", description: "Module id (alias for module)" },
+        sortBy: { type: "string", description: "Metric to sort by, cyclomatic by default" },
+        limit: limitProperty,
+        offset: offsetProperty,
+      },
+      additionalProperties: false,
+    },
     annotations: ReadAnnotations,
   },
   {
@@ -67,10 +84,13 @@ export const tools: ToolDefinition[] = [
     inputSchema: {
       type: "object",
       properties: {
+        language: languageProperty,
         file: fileProperty,
         module: { type: "string", description: "Module id" },
+        moduleId: { type: "string", description: "Module id (alias for module)" },
         sortBy: { type: "string", description: "Metric to sort by, cbo by default" },
         limit: limitProperty,
+        offset: offsetProperty,
       },
       additionalProperties: false,
     },
@@ -83,11 +103,13 @@ export const tools: ToolDefinition[] = [
       type: "object",
       properties: {
         target: { type: "string", description: "Module id or type id to inspect" },
+        moduleId: { type: "string", description: "Module id or type id to inspect (alias for target)" },
+        language: languageProperty,
         level: { type: "string", enum: ["module", "type"], description: "Graph granularity: module (default) or type" },
         includeExternal: { type: "boolean", description: "Include external dependencies (false by default)" },
         limit: limitProperty,
+        offset: offsetProperty,
       },
-      required: ["target"],
       additionalProperties: false,
     },
     annotations: ReadAnnotations,
@@ -99,7 +121,9 @@ export const tools: ToolDefinition[] = [
       type: "object",
       properties: {
         level: { type: "string", enum: ["module", "type"], description: "Filter by cycle level; both when absent" },
-        language: { type: "string", description: "Filter by language; all when absent" },
+        language: languageProperty,
+        limit: limitProperty,
+        offset: offsetProperty,
       },
       additionalProperties: false,
     },
@@ -111,7 +135,7 @@ export const tools: ToolDefinition[] = [
     inputSchema: {
       type: "object",
       properties: {
-        language: { type: "string", description: "Filter by language; all when absent" },
+        language: languageProperty,
         limit: limitProperty,
       },
       additionalProperties: false,
@@ -121,7 +145,17 @@ export const tools: ToolDefinition[] = [
   {
     name: "iris_paradigms",
     description: "Paradigms active in each module with the evidence found, and the rules skipped because their paradigm is absent.",
-    inputSchema: { type: "object", properties: { module: { type: "string", description: "Module id; all modules when absent" } }, additionalProperties: false },
+    inputSchema: {
+      type: "object",
+      properties: {
+        language: languageProperty,
+        module: { type: "string", description: "Module id; all modules when absent" },
+        moduleId: { type: "string", description: "Module id (alias for module); all modules when absent" },
+        limit: limitProperty,
+        offset: offsetProperty,
+      },
+      additionalProperties: false,
+    },
     annotations: ReadAnnotations,
   },
   {
@@ -133,7 +167,19 @@ export const tools: ToolDefinition[] = [
   {
     name: "iris_hotspots",
     description: "Functions whose static estimates point at a cost: superlinear or exponential time, growing memory, allocation in loops. Estimates from code shape, not measurements.",
-    inputSchema: { type: "object", properties: { scope: scopeProperty, base: baseProperty, limit: limitProperty }, additionalProperties: false },
+    inputSchema: {
+      type: "object",
+      properties: {
+        scope: scopeProperty,
+        base: baseProperty,
+        language: languageProperty,
+        module: { type: "string", description: "Module id" },
+        moduleId: { type: "string", description: "Module id (alias for module)" },
+        limit: limitProperty,
+        offset: offsetProperty,
+      },
+      additionalProperties: false,
+    },
     annotations: ReadAnnotations,
   },
   {
@@ -142,7 +188,7 @@ export const tools: ToolDefinition[] = [
     inputSchema: {
       type: "object",
       properties: {
-        language: { type: "string", description: "Filter by language; all when absent" },
+        language: languageProperty,
         module: { type: "string", description: "Module id for detailed component breakdown; system summary when absent" },
         limit: limitProperty,
       },
@@ -196,6 +242,36 @@ function count(value: Args, name: string, fallback: number): number {
   const v = value[name] ?? fallback;
   if (typeof v !== "number" || !Number.isInteger(v) || v < 1) throw new ToolInputError(`${name} must be a positive integer`);
   return v;
+}
+
+function parseOffset(args: Args): number {
+  const v = args.offset;
+  if (v === undefined || v === null) return 0;
+  if (typeof v !== "number" || !Number.isInteger(v) || v < 0) throw new ToolInputError("offset must be a non-negative integer");
+  return v;
+}
+
+function paginateSlice<T>(items: T[], limit: number, offset: number): {
+  total: number;
+  count: number;
+  offset: number;
+  limit: number;
+  hasMore: boolean;
+  items: T[];
+} {
+  const slice = items.slice(offset, offset + limit);
+  return {
+    total: items.length,
+    count: slice.length,
+    offset,
+    limit,
+    hasMore: offset + slice.length < items.length,
+    items: slice,
+  };
+}
+
+function matchesLanguage(actual: string, wanted: string | undefined): boolean {
+  return !wanted || actual.toLowerCase() === wanted.toLowerCase();
 }
 
 function scopeOf(value: Args, fallback: Scope): Scope {
@@ -263,9 +339,10 @@ function flag(value: Args, name: string, fallback: boolean): boolean {
 }
 
 /** Resolves a dependency endpoint (function, type or module id) to a module or type node id. */
-function buildLevelEdges(snapshot: Snapshot, level: "module" | "type", includeExternal: boolean) {
+function buildLevelEdges(snapshot: Snapshot, level: "module" | "type", includeExternal: boolean, language?: string) {
   const edges: { language: string; from: string; to: string; kind: string; count: number; external: boolean }[] = [];
   for (const run of snapshot.runs) {
+    if (!matchesLanguage(run.language, language)) continue;
     const moduleIds = new Set(run.facts.modules.map((m) => m.id));
     const typeModule = new Map(run.facts.types.map((t) => [t.id, t.module]));
     const typeIds = new Set(run.facts.types.map((t) => t.id));
@@ -314,7 +391,7 @@ function computeBlastRadius(edges: { from: string; to: string; external: boolean
 }
 
 /** Runs a tool; a wrong argument throws ToolInputError, a missing snapshot SnapshotError, a git problem GitError. */
-export function callTool(name: string, args: Args, snapshot: () => Snapshot): string {
+export function callTool(name: string, args: Args, snapshot: () => Snapshot, profile: McpProfile = "full"): string {
   switch (name) {
     case "iris_overview": {
       const s = snapshot();
@@ -350,48 +427,74 @@ export function callTool(name: string, args: Args, snapshot: () => Snapshot): st
       });
     }
     case "iris_findings": {
+      const language = text(args, "language");
       const file = text(args, "file");
-      const module = text(args, "module");
+      const moduleArg = text(args, "module");
+      const moduleIdArg = text(args, "moduleId");
+      const module = moduleArg ?? moduleIdArg;
       const ruleId = text(args, "ruleId");
       const category = text(args, "category");
       const level = text(args, "level");
       const confidence = text(args, "confidence");
       const limit = count(args, "limit", 200);
-      const found = snapshot().runs.flatMap((run) => run.findings.map((f) => ({ language: run.language, ...f })))
+      const offset = parseOffset(args);
+      const found = snapshot().runs
+        .filter((run) => matchesLanguage(run.language, language))
+        .flatMap((run) => run.findings.map((f) => ({ language: run.language, ...f })))
         .filter((f) => (!file || f.file === file) && (!module || f.module === module) && (!ruleId || f.ruleId === ruleId)
           && (!category || f.category === category) && (!level || f.level === level) && (!confidence || f.confidence === confidence))
         .sort((a, b) => ordinal(a.file, b.file) || a.startLine - b.startLine || ordinal(a.ruleId, b.ruleId));
-      return json({ total: found.length, findings: found.slice(0, limit) });
+      const page = paginateSlice(found, limit, offset);
+      return json({ total: page.total, count: page.count, offset: page.offset, limit: page.limit, hasMore: page.hasMore, findings: page.items });
     }
     case "iris_functions": {
+      const language = text(args, "language");
       const file = text(args, "file");
+      const moduleArg = text(args, "module");
+      const moduleIdArg = text(args, "moduleId");
+      const module = moduleArg ?? moduleIdArg;
       const sortBy = text(args, "sortBy") ?? "cyclomatic";
       const limit = count(args, "limit", 50);
-      const found = allFunctions(snapshot()).filter((s) => !file || s.fn.location.file === file)
+      const offset = parseOffset(args);
+      const found = allFunctions(snapshot())
+        .filter((s) => matchesLanguage(s.language, language) && (!file || s.fn.location.file === file) && (!module || s.fn.module === module))
         .sort((a, b) => (b.fn.metrics[sortBy] ?? -Infinity) - (a.fn.metrics[sortBy] ?? -Infinity) || ordinal(a.fn.id, b.fn.id));
-      return json({ total: found.length, sortBy, functions: found.slice(0, limit).map((s) => functionSummary(s.language, s.fn)) });
+      const page = paginateSlice(found, limit, offset);
+      return json({ total: page.total, count: page.count, offset: page.offset, limit: page.limit, hasMore: page.hasMore, sortBy, functions: page.items.map((s) => functionSummary(s.language, s.fn)) });
     }
     case "iris_types": {
+      const language = text(args, "language");
       const file = text(args, "file");
-      const module = text(args, "module");
+      const moduleArg = text(args, "module");
+      const moduleIdArg = text(args, "moduleId");
+      const module = moduleArg ?? moduleIdArg;
       const sortBy = text(args, "sortBy") ?? "cbo";
       const limit = count(args, "limit", 50);
-      const found = snapshot().runs.flatMap((run) => run.facts.types.map((t) => ({ language: run.language, t })))
+      const offset = parseOffset(args);
+      const found = snapshot().runs
+        .filter((run) => matchesLanguage(run.language, language))
+        .flatMap((run) => run.facts.types.map((t) => ({ language: run.language, t })))
         .filter((x) => (!file || x.t.location?.file === file) && (!module || x.t.module === module))
         .sort((a, b) => (b.t.metrics[sortBy] ?? -Infinity) - (a.t.metrics[sortBy] ?? -Infinity) || ordinal(a.t.id, b.t.id));
-      return json({ total: found.length, sortBy, types: found.slice(0, limit).map((x) => typeSummary(x.language, x.t)) });
+      const page = paginateSlice(found, limit, offset);
+      return json({ total: page.total, count: page.count, offset: page.offset, limit: page.limit, hasMore: page.hasMore, sortBy, types: page.items.map((x) => typeSummary(x.language, x.t)) });
     }
     case "iris_dependencies": {
-      const target = text(args, "target");
-      if (!target) throw new ToolInputError("target is required");
+      const targetArg = text(args, "target");
+      const moduleIdArg = text(args, "moduleId");
+      const target = targetArg ?? moduleIdArg;
+      if (!target) throw new ToolInputError("target or moduleId is required");
+      const language = text(args, "language");
       const levelRaw = text(args, "level") ?? "module";
       if (levelRaw !== "module" && levelRaw !== "type") throw new ToolInputError("level must be \"module\" or \"type\"");
       const includeExternal = flag(args, "includeExternal", false);
       const limit = count(args, "limit", 100);
-      const edges = buildLevelEdges(snapshot(), levelRaw, includeExternal);
+      const offset = parseOffset(args);
+      const edges = buildLevelEdges(snapshot(), levelRaw, includeExternal, language);
       const outgoing = edges.filter((e) => e.from === target);
       const incoming = edges.filter((e) => e.to === target);
       const blastRadius = computeBlastRadius(edges, target);
+      const blastPage = paginateSlice(blastRadius, limit, offset);
       return json({
         target,
         level: levelRaw,
@@ -400,15 +503,20 @@ export function callTool(name: string, args: Args, snapshot: () => Snapshot): st
         outgoing: outgoing.slice(0, limit),
         incoming: incoming.slice(0, limit),
         blastRadiusCount: blastRadius.length,
-        blastRadius: blastRadius.slice(0, limit),
+        offset: blastPage.offset,
+        limit: blastPage.limit,
+        hasMore: blastPage.hasMore,
+        blastRadius: blastPage.items,
       });
     }
     case "iris_cycles": {
       const level = text(args, "level");
       if (level && level !== "module" && level !== "type") throw new ToolInputError("level must be \"module\" or \"type\"");
       const language = text(args, "language");
+      const limit = count(args, "limit", 100);
+      const offset = parseOffset(args);
       const cycles = snapshot().runs
-        .filter((run) => !language || run.language === language)
+        .filter((run) => matchesLanguage(run.language, language))
         .flatMap((run) => (run.facts.cycles ?? [])
           .filter((c) => !level || c.level === level)
           .map((c) => {
@@ -416,13 +524,14 @@ export function callTool(name: string, args: Args, snapshot: () => Snapshot): st
             return { language: run.language, level: c.level, size: nodes.length, nodes };
           }))
         .sort((a, b) => b.size - a.size || ordinal(a.language, b.language) || ordinal(a.nodes[0] ?? "", b.nodes[0] ?? ""));
-      return json({ total: cycles.length, cycles });
+      const page = paginateSlice(cycles, limit, offset);
+      return json({ total: page.total, count: page.count, offset: page.offset, limit: page.limit, hasMore: page.hasMore, cycles: page.items });
     }
     case "iris_diff": {
       const language = text(args, "language");
       const limit = count(args, "limit", 100);
       const s = snapshot();
-      const diffs = diffSnapshot(s).filter((d) => !language || d.language === language);
+      const diffs = diffSnapshot(s).filter((d) => matchesLanguage(d.language, language));
       if (!diffs.length) {
         return json({ hasPrevious: false, note: "No previous analysis snapshot available to compare against.", languages: [] });
       }
@@ -443,14 +552,33 @@ export function callTool(name: string, args: Args, snapshot: () => Snapshot): st
       });
     }
     case "iris_paradigms": {
-      const module = text(args, "module");
+      const language = text(args, "language");
+      const moduleArg = text(args, "module");
+      const moduleIdArg = text(args, "moduleId");
+      const module = moduleArg ?? moduleIdArg;
+      const limit = count(args, "limit", 100);
+      const offset = parseOffset(args);
       const s = snapshot();
-      return json(s.runs.map((run) => ({
-        language: run.language,
-        modules: run.facts.modules.filter((m) => !module || m.id === module)
-          .map((m) => ({ id: m.id, activeParadigms: m.activeParadigms ?? [], evidence: m.paradigmEvidence })),
-        skippedRules: run.facts.skippedRules.filter((r) => !module || !r.module || r.module === module),
-      })));
+      return json(
+        s.runs
+          .filter((run) => matchesLanguage(run.language, language))
+          .map((run) => {
+            const modules = run.facts.modules
+              .filter((m) => !module || m.id === module)
+              .map((m) => ({ id: m.id, activeParadigms: m.activeParadigms ?? [], evidence: m.paradigmEvidence }));
+            const page = paginateSlice(modules, limit, offset);
+            return {
+              language: run.language,
+              total: page.total,
+              count: page.count,
+              offset: page.offset,
+              limit: page.limit,
+              hasMore: page.hasMore,
+              modules: page.items,
+              skippedRules: run.facts.skippedRules.filter((r) => !module || !r.module || r.module === module),
+            };
+          }),
+      );
     }
     case "iris_changes": {
       const s = snapshot();
@@ -462,15 +590,29 @@ export function callTool(name: string, args: Args, snapshot: () => Snapshot): st
       });
     }
     case "iris_hotspots": {
-      const s = snapshot();
       const scope = scopeOf(args, "all");
+      if (profile === "facts-readonly" && scope === "changes") {
+        throw new ToolInputError('scope "changes" uses git and is disabled in MCP profile facts-readonly');
+      }
+      const language = text(args, "language");
+      const moduleArg = text(args, "module");
+      const moduleIdArg = text(args, "moduleId");
+      const module = moduleArg ?? moduleIdArg;
       const limit = count(args, "limit", 20);
-      const pool = scope === "changes" ? changedFunctions(s, changes(s.root, text(args, "base")).files) : allFunctions(s);
+      const offset = parseOffset(args);
+      const s = snapshot();
+      const pool = (scope === "changes" ? changedFunctions(s, changes(s.root, text(args, "base")).files) : allFunctions(s))
+        .filter((sel) => matchesLanguage(sel.language, language) && (!module || sel.fn.module === module));
       const found = performanceCandidates(pool);
+      const page = paginateSlice(found, limit, offset);
       return json({
         note: "Static estimates from the shape of the code (spec/metrics.md); nothing was run.",
-        total: found.length,
-        functions: found.slice(0, limit).map((sel) => ({ ...functionSummary(sel.language, sel.fn), findings: sel.findings.map((f) => `${f.ruleId}: ${f.message}`) })),
+        total: page.total,
+        count: page.count,
+        offset: page.offset,
+        limit: page.limit,
+        hasMore: page.hasMore,
+        functions: page.items.map((sel) => ({ ...functionSummary(sel.language, sel.fn), findings: sel.findings.map((f) => `${f.ruleId}: ${f.message}`) })),
       });
     }
     case "iris_score": {
@@ -479,7 +621,7 @@ export function callTool(name: string, args: Args, snapshot: () => Snapshot): st
       const limit = count(args, "limit", 15);
       const s = snapshot();
       const languages = s.runs
-        .filter((run) => !language || run.language === language)
+        .filter((run) => matchesLanguage(run.language, language))
         .map((run) => {
           const analysis = analyseScore(toScoreRun(s.root, run));
           const n = analysis.graph.ids.length;

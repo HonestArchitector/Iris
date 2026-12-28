@@ -89,7 +89,7 @@ export function handle(message: Message, options: Options): object | undefined {
           if (isReadOnly && SourceAccessTools.has(name)) {
             throw new ToolInputError(`Tool ${name} is disabled in MCP profile facts-readonly`);
           }
-          return reply({ content: [{ type: "text", text: callTool(name, message.params?.arguments ?? {}, snapshot) }] });
+          return reply({ content: [{ type: "text", text: callTool(name, message.params?.arguments ?? {}, snapshot, profile) }] });
         } catch (e) {
           // Problems the model can act on are results with isError, not protocol errors.
           if (e instanceof ToolInputError || e instanceof SnapshotError || e instanceof GitError) {

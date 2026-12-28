@@ -345,12 +345,12 @@
 
 Готово, когда: Rust проходит conformance-тесты инкрементального кэша; `sdk/` учитывает `.gitignore`; `--download-packs` проверяет SHA-256 при наличии манифеста; на крупном репо (≥5 000 файлов) инкрементальный refresh по 1 файлу `<2s` (p50; нативные Go/Rust `<2s`), а пагинированный ответ MCP по умолчанию `≤64 КБ`.
 
-## Этап 42 (`0.4.0`). Консолидация контракта MCP (`sdk/` + `extension/`)
+## Этап 42 (`0.4.0`). Консолидация контракта MCP (`sdk/` + `extension/`) — сделано (D-085)
 
 Цель: устранить расхождение двух MCP-реализаций и открыть в standalone `iris mcp` богатые факты из `.iris/`-снимков (`iris_findings` с `confidence`, `iris_functions`, `iris_hotspots`, `iris_paradigms`) в рамках единых профилей безопасности.
 
-- Общая спецификация и conformance-тесты протокола MCP (единые имена аргументов, пагинация, `isError: true`, профили доступа).
-- Чтение полных `.iris/`-снимков (`facts` + `sarif`) в standalone `iris mcp` без добавления `iris_source` в `facts-readonly`.
+- Общая спецификация и conformance-тесты протокола MCP (`sdk/src/mcp-conformance.test.ts` — единые проверки stdio JSON-RPC против `sdk/dist/cli/index.js` и `extension/out/mcp/server.js`, пагинация `limit`/`offset`/`count`/`hasMore`, фильтр `language`, алиасы `moduleId`/`target`/`module`, `isError: true`, профили доступа, запрет `iris_hotspots(scope="changes")` в `facts-readonly`).
+- Чтение полных `.iris/`-снимков (`facts` + `sarif`/`findings`) в standalone `iris mcp` (`sdk/src/mcp/richSnapshot.ts`, 4 новых read-only инструмента без добавления `iris_source` в `facts-readonly` и без Score per D-021).
 
 ## Этап 43+ (Backlog)
 

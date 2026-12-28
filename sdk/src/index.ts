@@ -51,6 +51,8 @@ export type {
   IrisFunctionFact,
   IrisLocation,
   IrisModuleFact,
+  IrisParadigmEvidence,
+  IrisSkippedRule,
   IrisTypeFact,
 } from "./domain/irisFacts.ts";
 
@@ -111,6 +113,13 @@ export {
   type WorkspaceMcpRun,
   type WorkspaceMcpSnapshot,
 } from "./mcp/server.ts";
+
+export {
+  flattenSarif,
+  formatTimeEstimate,
+  isHotspotFunction,
+  type RichFinding,
+} from "./mcp/richSnapshot.ts";
 
 export { parseGitStatusV2, readGitRevision } from "./mcp/git.ts";
 export { LiveWorkspaceManager, type LiveWorkspaceOptions } from "./mcp/watcher.ts";

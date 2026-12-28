@@ -384,3 +384,174 @@ test("snapshot freshness and git metadata round-trip and fall back to iris-ci su
   assert.equal(fromCi.stale, false);
   assert.deepEqual(fromCi.git, { commitSha: "abcdef", branch: "release", dirty: false });
 });
+
+test("Stage 42 MCP contract alignment: pagination, language filter, aliases, and facts-readonly hotspots guard", () => {
+  const root = temp();
+  const dir = path.join(root, ".snap");
+  const snap = snapshot(root);
+  snap.runs[0].facts.modules.push(
+    { id: "src/b", name: "b", files: ["src/b.x"], loc: 10, metrics: {}, paradigmEvidence: [] },
+    { id: "src/c", name: "c", files: ["src/c.x"], loc: 10, metrics: {}, paradigmEvidence: [] },
+    { id: "src/d", name: "d", files: ["src/d.x"], loc: 10, metrics: {}, paradigmEvidence: [] },
+  );
+  snap.runs[0].facts.types.push(
+    { id: "src/a.T1", name: "T1", module: "src/a", kind: "class", location: { file: "src/a.x", startLine: 1 }, metrics: { cbo: 5 } },
+    { id: "src/b.T2", name: "T2", module: "src/b", kind: "class", location: { file: "src/b.x", startLine: 1 }, metrics: { cbo: 4 } },
+    { id: "src/a.T3", name: "T3", module: "src/a", kind: "class", location: { file: "src/a.x", startLine: 2 }, metrics: { cbo: 3 } },
+  );
+  snap.runs[0].facts.functions.push(
+    { id: "src/b.fourth", name: "fourth", module: "src/b", kind: "function", location: { file: "src/b.x", startLine: 1, endLine: 5 }, metrics: metrics({ timeDegree: 3, cyclomatic: 4 }) },
+  );
+  snap.runs[0].facts.dependencies = [
+    { from: "src/b", to: "src/a", kind: "import", count: 1 },
+    { from: "src/c", to: "src/b", kind: "import", count: 1 },
+    { from: "src/d", to: "src/a", kind: "import", count: 1 },
+  ];
+  snap.runs[0].facts.cycles = [
+    { level: "module", nodes: ["src/a", "src/b"] },
+    { level: "module", nodes: ["src/b", "src/c"] },
+    { level: "type", nodes: ["src/a.T1", "src/a.T3"] },
+  ];
+  snap.runs[0].findings.push(
+    { ...finding, ruleId: "R002", startLine: 6, endLine: 6, module: "src/a" },
+    { ...finding, ruleId: "R003", startLine: 7, endLine: 7, module: "src/b" },
+  );
+  snap.runs.push({
+    language: "other",
+    facts: {
+      schemaVersion: "1.3.0",
+      analyzer: { name: "other", version: "0", language: "other" },
+      files: [{ path: "lib/o.y", loc: 5, lines: 5, module: "lib/o" }],
+      modules: [{ id: "lib/o", name: "o", files: ["lib/o.y"], loc: 5, metrics: {}, paradigmEvidence: [], activeParadigms: ["imperative"] }],
+      types: [{ id: "lib/o.OT", name: "OT", module: "lib/o", kind: "struct", location: { file: "lib/o.y", startLine: 1 }, metrics: { cbo: 9 } }],
+      functions: [{ id: "lib/o.fn", name: "fn", module: "lib/o", kind: "function", location: { file: "lib/o.y", startLine: 1, endLine: 5 }, metrics: metrics({ timeDegree: 2, cyclomatic: 9 }) }],
+      cycles: [{ level: "module", nodes: ["lib/o", "lib/o2"] }],
+      skippedRules: [],
+      health: { score: 85 },
+    },
+    findings: [{ ...finding, ruleId: "OTH001", file: "lib/o.y", module: "lib/o" }],
+  });
+  writeSnapshot(dir, snap);
+
+  const options = { snapshot: dir, root, locale: "en" as const };
+  const call = (name: string, args: Record<string, unknown>, opts = options) =>
+    handle({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }, opts) as any;
+  const parse = (name: string, args: Record<string, unknown>, opts = options) => {
+    const resp = call(name, args, opts);
+    assert.equal(resp.result.isError, undefined, `unexpected tool error for ${name}: ${resp.result.content[0].text}`);
+    return JSON.parse(resp.result.content[0].text);
+  };
+
+  // iris_dependencies schema has no hard required: ["target"]
+  const list = handle({ jsonrpc: "2.0", id: 2, method: "tools/list" }, options) as any;
+  const depsSchema = list.result.tools.find((t: any) => t.name === "iris_dependencies").inputSchema;
+  assert.equal(depsSchema.required, undefined);
+
+  // iris_findings pagination + language + moduleId alias
+  const f1 = parse("iris_findings", { language: "fake", limit: 2, offset: 0 });
+  assert.equal(f1.total, 3);
+  assert.equal(f1.count, 2);
+  assert.equal(f1.offset, 0);
+  assert.equal(f1.limit, 2);
+  assert.equal(f1.hasMore, true);
+  const f2 = parse("iris_findings", { language: "FAKE", limit: 2, offset: 2 });
+  assert.equal(f2.total, 3);
+  assert.equal(f2.count, 1);
+  assert.equal(f2.hasMore, false);
+  const fMod = parse("iris_findings", { moduleId: "src/b" });
+  assert.equal(fMod.total, 1);
+  assert.equal(fMod.findings[0].ruleId, "R003");
+
+  // iris_functions pagination + language + module/moduleId
+  const fnPage = parse("iris_functions", { language: "fake", limit: 2, offset: 1 });
+  assert.equal(fnPage.total, 4);
+  assert.equal(fnPage.count, 2);
+  assert.equal(fnPage.offset, 1);
+  assert.equal(fnPage.hasMore, true);
+  const fnMod = parse("iris_functions", { moduleId: "src/b" });
+  assert.equal(fnMod.total, 1);
+  assert.equal(fnMod.functions[0].id, "src/b.fourth");
+  const fnMod2 = parse("iris_functions", { module: "lib/o" });
+  assert.equal(fnMod2.total, 1);
+  assert.equal(fnMod2.functions[0].language, "other");
+
+  // iris_types pagination + language + moduleId alias
+  const tPage = parse("iris_types", { language: "fake", limit: 1, offset: 1 });
+  assert.equal(tPage.total, 3);
+  assert.equal(tPage.count, 1);
+  assert.equal(tPage.offset, 1);
+  assert.equal(tPage.hasMore, true);
+  assert.equal(tPage.types[0].id, "src/b.T2");
+  const tMod = parse("iris_types", { moduleId: "src/a" });
+  assert.equal(tMod.total, 2);
+  const tLang = parse("iris_types", { language: "other" });
+  assert.equal(tLang.total, 1);
+  assert.equal(tLang.types[0].id, "lib/o.OT");
+
+  // iris_dependencies moduleId alias, language filter, blastRadius pagination, missing target/moduleId error
+  const depErr = call("iris_dependencies", {});
+  assert.equal(depErr.result.isError, true);
+  assert.match(depErr.result.content[0].text, /target or moduleId is required/);
+  const d1 = parse("iris_dependencies", { moduleId: "src/a", language: "fake", limit: 2, offset: 0 });
+  assert.equal(d1.target, "src/a");
+  assert.equal(d1.blastRadiusCount, 3);
+  assert.equal(d1.offset, 0);
+  assert.equal(d1.limit, 2);
+  assert.equal(d1.hasMore, true);
+  assert.deepEqual(d1.blastRadius, ["src/b", "src/c"]);
+  const d2 = parse("iris_dependencies", { moduleId: "src/a", language: "fake", limit: 2, offset: 2 });
+  assert.equal(d2.hasMore, false);
+  assert.deepEqual(d2.blastRadius, ["src/d"]);
+
+  // iris_cycles pagination + language
+  const c1 = parse("iris_cycles", { language: "fake", limit: 2, offset: 0 });
+  assert.equal(c1.total, 3);
+  assert.equal(c1.count, 2);
+  assert.equal(c1.hasMore, true);
+  const c2 = parse("iris_cycles", { language: "fake", limit: 2, offset: 2 });
+  assert.equal(c2.count, 1);
+  assert.equal(c2.hasMore, false);
+  const cLang = parse("iris_cycles", { language: "other" });
+  assert.equal(cLang.total, 1);
+
+  // iris_paradigms keeps array shape with language, moduleId alias, limit, offset
+  const p = parse("iris_paradigms", { language: "fake", limit: 2, offset: 1 });
+  assert.ok(Array.isArray(p));
+  assert.equal(p.length, 1);
+  assert.equal(p[0].language, "fake");
+  assert.equal(p[0].total, 4);
+  assert.equal(p[0].count, 2);
+  assert.equal(p[0].offset, 1);
+  assert.equal(p[0].hasMore, true);
+  assert.equal(p[0].modules.length, 2);
+  const pMod = parse("iris_paradigms", { moduleId: "lib/o" });
+  assert.equal(pMod[1].language, "other");
+  assert.equal(pMod[1].modules.length, 1);
+
+  // iris_hotspots pagination + language + module/moduleId
+  const h1 = parse("iris_hotspots", { language: "fake", limit: 2, offset: 0 });
+  assert.equal(h1.total, 3);
+  assert.equal(h1.count, 2);
+  assert.equal(h1.offset, 0);
+  assert.equal(h1.hasMore, true);
+  const h2 = parse("iris_hotspots", { language: "fake", limit: 2, offset: 2 });
+  assert.equal(h2.count, 1);
+  assert.equal(h2.hasMore, false);
+  const hMod = parse("iris_hotspots", { moduleId: "src/b" });
+  assert.equal(hMod.total, 1);
+  assert.equal(hMod.functions[0].id, "src/b.fourth");
+
+  // invalid offset error
+  const badOffset = call("iris_findings", { offset: -1 });
+  assert.equal(badOffset.result.isError, true);
+  assert.match(badOffset.result.content[0].text, /offset must be a non-negative integer/);
+
+  // facts-readonly blocks iris_hotspots with scope="changes" without invoking git
+  const roOptions = { snapshot: dir, root, locale: "en" as const, profile: "facts-readonly" as const };
+  const blocked = call("iris_hotspots", { scope: "changes" }, roOptions);
+  assert.equal(blocked.result.isError, true);
+  assert.match(blocked.result.content[0].text, /scope "changes" uses git and is disabled in MCP profile facts-readonly/);
+  // scope="all" remains allowed in facts-readonly
+  const allowed = parse("iris_hotspots", { scope: "all", limit: 1 }, roOptions);
+  assert.equal(allowed.count, 1);
+});

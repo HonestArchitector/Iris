@@ -1,8 +1,15 @@
 import { createInterface } from "node:readline";
 import type { AineFacts } from "../domain/aineFacts.ts";
+import type { IrisFacts, IrisFunctionFact } from "../domain/irisFacts.ts";
 import type { AnalysisCompleteness } from "../index.ts";
 import type { GitRevisionInfo } from "./git.ts";
 import { computeModuleDependencies, findModuleCycles, summarizeOverview } from "./graph.ts";
+import {
+  formatTimeEstimate,
+  isHotspotFunction,
+  lastLineOfFunction,
+  type RichFinding,
+} from "./richSnapshot.ts";
 import type { FreshnessInfo, RefreshPolicy } from "./watcher.ts";
 
 export type { FreshnessInfo, GitRevisionInfo, RefreshPolicy };
@@ -42,6 +49,8 @@ export interface JsonRpcResponse {
 export interface WorkspaceMcpRun {
   language: string;
   facts: AineFacts;
+  rawFacts?: IrisFacts;
+  findings?: RichFinding[];
   partial?: boolean;
 }
 
@@ -137,12 +146,12 @@ const TOOLS: readonly McpToolDefinition[] = [
   },
   {
     name: "iris_dependencies",
-    description: "Returns direct incoming/outgoing module dependencies and paginated transitive blast radius (all modules that depend on the target) for a given moduleId.",
+    description: "Returns direct incoming/outgoing module dependencies and paginated transitive blast radius (all modules that depend on the target) for a given moduleId (alias: target).",
     inputSchema: {
       type: "object",
-      required: ["moduleId"],
       properties: {
         moduleId: { type: "string", description: "Exact module id from iris_modules." },
+        target: { type: "string", description: "Alias for moduleId." },
         language: languageProperty,
         limit: limitProperty,
         offset: offsetProperty,
@@ -167,12 +176,13 @@ const TOOLS: readonly McpToolDefinition[] = [
   },
   {
     name: "iris_types",
-    description: "Lists types/classes/interfaces/structs and their inter-type edges across analyzed languages. Supports filtering by language, moduleId, name query, and pagination.",
+    description: "Lists types/classes/interfaces/structs and their inter-type edges across analyzed languages. Supports filtering by language, moduleId (alias: module), name query, and pagination.",
     inputSchema: {
       type: "object",
       properties: {
         language: languageProperty,
         moduleId: { type: "string", description: "Exact module id to inspect." },
+        module: { type: "string", description: "Alias for moduleId." },
         query: { type: "string", description: "Case-insensitive substring filter on type name or id." },
         limit: limitProperty,
         offset: offsetProperty,
@@ -190,6 +200,78 @@ const TOOLS: readonly McpToolDefinition[] = [
         language: languageProperty,
         moduleId: { type: "string", description: "Filter bindings by module id." },
         resourceName: { type: "string", description: "Case-insensitive substring filter on resource name." },
+        limit: limitProperty,
+        offset: offsetProperty,
+      },
+      additionalProperties: false,
+    },
+    annotations: READ_ANNOTATIONS,
+  },
+  {
+    name: "iris_findings",
+    description: "Lists static analysis findings from loaded SARIF/findings files (no scores or verdicts). Supports filtering by language, file, module/moduleId, ruleId, category, level, confidence, and pagination.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        language: languageProperty,
+        file: { type: "string", description: "Exact relative file path filter." },
+        module: { type: "string", description: "Filter by module id." },
+        moduleId: { type: "string", description: "Alias for module." },
+        ruleId: { type: "string", description: "Exact rule id filter (e.g. ALG001)." },
+        category: { type: "string", description: "Category filter (case-insensitive, e.g. Algorithms)." },
+        level: { type: "string", enum: ["error", "warning", "note"], description: "SARIF level filter." },
+        confidence: { type: "string", enum: ["high", "medium", "low"], description: "Heuristic confidence filter." },
+        limit: limitProperty,
+        offset: offsetProperty,
+      },
+      additionalProperties: false,
+    },
+    annotations: READ_ANNOTATIONS,
+  },
+  {
+    name: "iris_functions",
+    description: "Lists analyzed functions with metrics and static complexity estimates from facts.schema.json (1.3.0). Supports sorting by metric, filtering, and pagination.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        language: languageProperty,
+        file: { type: "string", description: "Exact relative file path filter." },
+        module: { type: "string", description: "Filter by module id." },
+        moduleId: { type: "string", description: "Alias for module." },
+        sortBy: { type: "string", description: "Metric key to sort descending (default: cyclomatic)." },
+        limit: limitProperty,
+        offset: offsetProperty,
+      },
+      additionalProperties: false,
+    },
+    annotations: READ_ANNOTATIONS,
+  },
+  {
+    name: "iris_hotspots",
+    description: "Lists functions flagged by static complexity estimates (timeExponential, timeDegree >= 2, spaceDegree >= 1, allocationDepth >= 1) or ALG* findings. Static estimates only; nothing is executed.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        language: languageProperty,
+        file: { type: "string", description: "Exact relative file path filter." },
+        module: { type: "string", description: "Filter by module id." },
+        moduleId: { type: "string", description: "Alias for module." },
+        limit: limitProperty,
+        offset: offsetProperty,
+      },
+      additionalProperties: false,
+    },
+    annotations: READ_ANNOTATIONS,
+  },
+  {
+    name: "iris_paradigms",
+    description: "Lists active paradigms and evidence per module along with skippedRules from facts.schema.json (1.3.0). Supports filtering and pagination over modules.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        language: languageProperty,
+        module: { type: "string", description: "Filter by module id." },
+        moduleId: { type: "string", description: "Alias for module." },
         limit: limitProperty,
         offset: offsetProperty,
       },
@@ -263,6 +345,33 @@ function parseOptionalString(args: Record<string, unknown>, key: string): string
   if (raw === undefined || raw === null || raw === "") return undefined;
   if (typeof raw !== "string") throw new McpToolInputError(`${key} must be a string`);
   return raw.trim();
+}
+
+function parseOptionalEnum(args: Record<string, unknown>, key: string, allowed: readonly string[]): string | undefined {
+  const value = parseOptionalString(args, key)?.toLowerCase();
+  if (!value) return undefined;
+  if (!allowed.includes(value)) {
+    throw new McpToolInputError(`${key} must be one of: ${allowed.join(", ")}`);
+  }
+  return value;
+}
+
+function normalizeSlashPath(p: string): string {
+  return p.replaceAll("\\", "/");
+}
+
+function metricNumber(metrics: Record<string, number | null | undefined> | undefined, key: string): number {
+  const v = metrics?.[key];
+  return typeof v === "number" ? v : 0;
+}
+
+function findingsForFunction(run: WorkspaceMcpRun, fn: IrisFunctionFact): RichFinding[] {
+  const list = run.findings;
+  if (!list || list.length === 0) return [];
+  const end = lastLineOfFunction(fn);
+  return list.filter(
+    (f) => f.entity === fn.id || (f.file === fn.location.file && f.startLine >= fn.location.startLine && f.startLine <= end),
+  );
 }
 
 function parsePagination(args: Record<string, unknown>): { limit: number; offset: number } {
@@ -606,8 +715,8 @@ export class IrisMcpServer {
       }
 
       case "iris_dependencies": {
-        const moduleId = parseOptionalString(args, "moduleId");
-        if (!moduleId) throw new McpToolInputError("moduleId is required");
+        const moduleId = parseOptionalString(args, "moduleId") ?? parseOptionalString(args, "target");
+        if (!moduleId) throw new McpToolInputError("moduleId (or target) is required");
 
         const matches = runs
           .map((run) => ({ language: run.language, report: computeModuleDependencies(run.facts, moduleId) }))
@@ -663,7 +772,7 @@ export class IrisMcpServer {
       }
 
       case "iris_types": {
-        const moduleId = parseOptionalString(args, "moduleId") ?? "";
+        const moduleId = parseOptionalString(args, "moduleId") ?? parseOptionalString(args, "module") ?? "";
         const query = parseOptionalString(args, "query")?.toLowerCase() ?? "";
         const allTypes: { language: string; id: string; name: string; kind?: string; moduleId: string }[] = [];
 
@@ -731,6 +840,251 @@ export class IrisMcpServer {
           hasMore: page.hasMore,
           freshness,
           resourceBindings: page.items,
+        };
+      }
+
+      case "iris_findings": {
+        const fileFilter = parseOptionalString(args, "file");
+        const normFile = fileFilter ? normalizeSlashPath(fileFilter) : undefined;
+        const moduleFilter = parseOptionalString(args, "moduleId") ?? parseOptionalString(args, "module");
+        const ruleIdFilter = parseOptionalString(args, "ruleId");
+        const categoryFilter = parseOptionalString(args, "category")?.toLowerCase();
+        const levelFilter = parseOptionalEnum(args, "level", ["error", "warning", "note"]);
+        const confidenceFilter = parseOptionalEnum(args, "confidence", ["high", "medium", "low"]);
+
+        const missingFindings = runs.length > 0 && runs.every((r) => r.findings === undefined);
+        const allFindings: (RichFinding & { language: string })[] = [];
+
+        for (const run of runs) {
+          for (const f of run.findings ?? []) {
+            if (normFile && normalizeSlashPath(f.file) !== normFile) continue;
+            if (moduleFilter && f.module !== moduleFilter) continue;
+            if (ruleIdFilter && f.ruleId !== ruleIdFilter) continue;
+            if (categoryFilter && f.category.toLowerCase() !== categoryFilter) continue;
+            if (levelFilter && f.level.toLowerCase() !== levelFilter) continue;
+            if (confidenceFilter && f.confidence.toLowerCase() !== confidenceFilter) continue;
+            allFindings.push({ language: run.language, ...f });
+          }
+        }
+
+        allFindings.sort(
+          (a, b) =>
+            ordinal(a.file, b.file) ||
+            (a.startLine - b.startLine) ||
+            ordinal(a.ruleId, b.ruleId) ||
+            ordinal(a.language, b.language),
+        );
+        const page = paginate(allFindings, args);
+        const note = missingFindings
+          ? "No findings/SARIF data loaded for this snapshot. Place <language>.sarif or <language>.findings.json alongside <language>.facts.json to query findings."
+          : undefined;
+        return {
+          total: page.total,
+          count: page.count,
+          offset: page.offset,
+          limit: page.limit,
+          hasMore: page.hasMore,
+          freshness,
+          findings: page.items,
+          ...(note ? { note } : {}),
+        };
+      }
+
+      case "iris_functions": {
+        const fileFilter = parseOptionalString(args, "file");
+        const normFile = fileFilter ? normalizeSlashPath(fileFilter) : undefined;
+        const moduleFilter = parseOptionalString(args, "moduleId") ?? parseOptionalString(args, "module");
+        const sortBy = parseOptionalString(args, "sortBy") ?? "cyclomatic";
+
+        const missingRawFacts = runs.length > 0 && runs.every((r) => !r.rawFacts);
+        const allFunctions: {
+          language: string;
+          id: string;
+          name: string;
+          module: string;
+          kind: string;
+          file: string;
+          startLine: number;
+          endLine: number;
+          timeEstimate: string;
+          metrics: Record<string, number | null | undefined>;
+        }[] = [];
+
+        for (const run of runs) {
+          if (!run.rawFacts) continue;
+          for (const fn of run.rawFacts.functions ?? []) {
+            if (normFile && normalizeSlashPath(fn.location.file) !== normFile) continue;
+            if (moduleFilter && fn.module !== moduleFilter) continue;
+            const metrics = fn.metrics ?? {};
+            allFunctions.push({
+              language: run.language,
+              id: fn.id,
+              name: fn.name,
+              module: fn.module,
+              kind: fn.kind ?? "function",
+              file: fn.location.file,
+              startLine: fn.location.startLine,
+              endLine: lastLineOfFunction(fn),
+              timeEstimate: formatTimeEstimate(fn.metrics),
+              metrics,
+            });
+          }
+        }
+
+        allFunctions.sort((a, b) => {
+          const av = typeof a.metrics[sortBy] === "number" ? (a.metrics[sortBy] as number) : Number.NEGATIVE_INFINITY;
+          const bv = typeof b.metrics[sortBy] === "number" ? (b.metrics[sortBy] as number) : Number.NEGATIVE_INFINITY;
+          if (av !== bv) return bv - av;
+          return ordinal(a.id, b.id) || ordinal(a.language, b.language);
+        });
+
+        const page = paginate(allFunctions, args);
+        const note = missingRawFacts
+          ? "Detailed function facts are not available in this snapshot (minimal iris-facts 1.0.0 format). Use analyzer facts.schema.json (1.3.0) snapshots to query functions."
+          : undefined;
+        return {
+          total: page.total,
+          count: page.count,
+          offset: page.offset,
+          limit: page.limit,
+          hasMore: page.hasMore,
+          sortBy,
+          freshness,
+          functions: page.items,
+          ...(note ? { note } : {}),
+        };
+      }
+
+      case "iris_hotspots": {
+        const fileFilter = parseOptionalString(args, "file");
+        const normFile = fileFilter ? normalizeSlashPath(fileFilter) : undefined;
+        const moduleFilter = parseOptionalString(args, "moduleId") ?? parseOptionalString(args, "module");
+
+        const missingRawFacts = runs.length > 0 && runs.every((r) => !r.rawFacts);
+        const allHotspots: {
+          language: string;
+          id: string;
+          name: string;
+          module: string;
+          kind: string;
+          file: string;
+          startLine: number;
+          endLine: number;
+          timeEstimate: string;
+          metrics: Record<string, number | null | undefined>;
+          findings: RichFinding[];
+        }[] = [];
+
+        for (const run of runs) {
+          if (!run.rawFacts) continue;
+          for (const fn of run.rawFacts.functions ?? []) {
+            if (normFile && normalizeSlashPath(fn.location.file) !== normFile) continue;
+            if (moduleFilter && fn.module !== moduleFilter) continue;
+            const fnFindings = findingsForFunction(run, fn);
+            if (!isHotspotFunction(fn, fnFindings)) continue;
+            allHotspots.push({
+              language: run.language,
+              id: fn.id,
+              name: fn.name,
+              module: fn.module,
+              kind: fn.kind ?? "function",
+              file: fn.location.file,
+              startLine: fn.location.startLine,
+              endLine: lastLineOfFunction(fn),
+              timeEstimate: formatTimeEstimate(fn.metrics),
+              metrics: fn.metrics ?? {},
+              findings: fnFindings,
+            });
+          }
+        }
+
+        allHotspots.sort((a, b) => {
+          for (const key of ["timeExponential", "timeDegree", "timeLogFactor", "spaceDegree", "allocationDepth", "cyclomatic"]) {
+            const diff = metricNumber(b.metrics, key) - metricNumber(a.metrics, key);
+            if (diff !== 0) return diff;
+          }
+          return ordinal(a.id, b.id) || ordinal(a.language, b.language);
+        });
+
+        const page = paginate(allHotspots, args);
+        const baseNote = "Static estimates from the shape of the code (spec/metrics.md); nothing was run.";
+        const note = missingRawFacts
+          ? `${baseNote} Detailed function facts are not available in this snapshot (minimal iris-facts 1.0.0 format).`
+          : baseNote;
+        return {
+          note,
+          total: page.total,
+          count: page.count,
+          offset: page.offset,
+          limit: page.limit,
+          hasMore: page.hasMore,
+          freshness,
+          functions: page.items,
+        };
+      }
+
+      case "iris_paradigms": {
+        const moduleFilter = parseOptionalString(args, "moduleId") ?? parseOptionalString(args, "module");
+        const missingRawFacts = runs.length > 0 && runs.every((r) => !r.rawFacts);
+
+        const allModules: {
+          language: string;
+          id: string;
+          activeParadigms: string[];
+          evidence: NonNullable<IrisFacts["modules"][number]["paradigmEvidence"]>;
+        }[] = [];
+        const skippedRules: {
+          language: string;
+          ruleId: string;
+          module?: string;
+          reason: string;
+          message: string;
+        }[] = [];
+
+        for (const run of runs) {
+          if (!run.rawFacts) continue;
+          for (const m of run.rawFacts.modules ?? []) {
+            if (moduleFilter && m.id !== moduleFilter) continue;
+            allModules.push({
+              language: run.language,
+              id: m.id,
+              activeParadigms: m.activeParadigms ?? [],
+              evidence: m.paradigmEvidence ?? [],
+            });
+          }
+          for (const s of run.rawFacts.skippedRules ?? []) {
+            if (moduleFilter && s.module !== moduleFilter) continue;
+            skippedRules.push({
+              language: run.language,
+              ruleId: s.ruleId,
+              ...(s.module ? { module: s.module } : {}),
+              reason: s.reason,
+              message: s.message,
+            });
+          }
+        }
+
+        allModules.sort((a, b) => ordinal(a.language, b.language) || ordinal(a.id, b.id));
+        skippedRules.sort(
+          (a, b) =>
+            ordinal(a.language, b.language) ||
+            ordinal(a.ruleId, b.ruleId) ||
+            ordinal(a.module ?? "", b.module ?? ""),
+        );
+        const page = paginate(allModules, args);
+        const note = missingRawFacts
+          ? "Paradigm and skippedRules facts are not available in this snapshot (minimal iris-facts 1.0.0 format). Use analyzer facts.schema.json (1.3.0) snapshots."
+          : undefined;
+        return {
+          total: page.total,
+          count: page.count,
+          offset: page.offset,
+          limit: page.limit,
+          hasMore: page.hasMore,
+          freshness,
+          modules: page.items,
+          skippedRules,
+          ...(note ? { note } : {}),
         };
       }
 

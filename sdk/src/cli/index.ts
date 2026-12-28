@@ -14,6 +14,7 @@ import {
   buildAineDeepLinks,
   createMcpServer,
   defaultAnalyzerCacheDir,
+  flattenSarif,
   LiveWorkspaceManager,
   loadAineConfig,
   mapIrisToAineFacts,
@@ -27,6 +28,7 @@ import {
   type IrisFacts,
   type McpProfile,
   type RefreshPolicy,
+  type RichFinding,
   type WorkspaceMcpRun,
   type WorkspaceMcpSnapshot,
 } from "../index.ts";
@@ -571,7 +573,13 @@ function snapshotSignature(factsFile: string | undefined, snapshotDir: string | 
     if (snapshotDir) {
       const dir = path.resolve(snapshotDir);
       const files = fs.readdirSync(dir)
-        .filter((f) => f.endsWith(".facts.json") || f === "summary.json" || f === "snapshot.json")
+        .filter((f) =>
+          f.endsWith(".facts.json") ||
+          f.endsWith(".sarif") ||
+          f.endsWith(".findings.json") ||
+          f === "summary.json" ||
+          f === "snapshot.json",
+        )
         .sort();
       return files.map((f) => {
         const stat = fs.statSync(path.join(dir, f));
@@ -623,7 +631,38 @@ function loadFactsDocumentAsRun(filePath: string, fallbackLanguage: string): Wor
   const mapped = mapIrisToAineFacts(irisFacts, { scanBindings: false });
   const invalid = validateAineFacts(mapped);
   if (invalid) throw new Error(`${filePath}: ${invalid}`);
-  return { language, facts: mapped, partial: false };
+  return { language, facts: mapped, rawFacts: irisFacts, partial: false };
+}
+
+function readJsonNoBom(filePath: string): unknown {
+  return JSON.parse(fs.readFileSync(filePath, "utf8").replace(/^\uFEFF/, ""));
+}
+
+function loadFindingsForLanguage(dir: string, langPrefix: string): { findings?: RichFinding[]; mtimeMs: number } {
+  const findingsPath = path.join(dir, `${langPrefix}.findings.json`);
+  if (fs.existsSync(findingsPath)) {
+    let mtimeMs = 0;
+    try {
+      mtimeMs = fs.statSync(findingsPath).mtimeMs;
+    } catch {
+      // ignore stat errors
+    }
+    const parsed = readJsonNoBom(findingsPath);
+    if (Array.isArray(parsed)) {
+      return { findings: parsed as RichFinding[], mtimeMs };
+    }
+  }
+  const sarifPath = path.join(dir, `${langPrefix}.sarif`);
+  if (fs.existsSync(sarifPath)) {
+    let mtimeMs = 0;
+    try {
+      mtimeMs = fs.statSync(sarifPath).mtimeMs;
+    } catch {
+      // ignore stat errors
+    }
+    return { findings: flattenSarif(readJsonNoBom(sarifPath)), mtimeMs };
+  }
+  return { findings: undefined, mtimeMs: 0 };
 }
 
 function loadSnapshotDir(dirPath: string): WorkspaceMcpSnapshot {
@@ -644,7 +683,13 @@ function loadSnapshotDir(dirPath: string): WorkspaceMcpSnapshot {
       // ignore stat errors
     }
     const fallbackLanguage = name.slice(0, -".facts.json".length);
-    return loadFactsDocumentAsRun(full, fallbackLanguage);
+    const run = loadFactsDocumentAsRun(full, fallbackLanguage);
+    const sidecar = loadFindingsForLanguage(resolved, fallbackLanguage);
+    if (sidecar.mtimeMs > latestMtimeMs) latestMtimeMs = sidecar.mtimeMs;
+    if (sidecar.findings !== undefined) {
+      run.findings = sidecar.findings;
+    }
+    return run;
   });
   const fallbackAnalyzedAt = latestMtimeMs > 0 ? new Date(latestMtimeMs).toISOString() : new Date().toISOString();
 

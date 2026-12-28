@@ -409,7 +409,12 @@ export class LiveWorkspaceManager {
     };
 
     const snapshot: WorkspaceMcpSnapshot = {
-      runs: this.currentRuns.map((r) => ({ language: r.language, facts: r.facts, partial: r.partial })),
+      runs: this.currentRuns.map((r) => ({
+        language: r.language,
+        facts: r.facts,
+        rawFacts: r.rawFacts,
+        partial: r.partial,
+      })),
       completeness,
       freshness: this.currentFreshness,
     };

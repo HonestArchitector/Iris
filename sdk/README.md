@@ -180,14 +180,20 @@ Live refresh & freshness metadata (D-084):
 - `serveStdio()` dispatches requests concurrently so `ping`, `initialize`, and `tools/list` never block behind active analyzer runs.
 - Every tool response includes a `freshness` object: `{ analyzedAt, stale, staleLanguages, incremental, git: { commitSha, branch, dirty } | null }` (outside a git repo or in `facts-readonly` without pre-recorded metadata in `snapshot.json`/`summary.json`, `git` is `null`).
 
-Available tools (strictly factual, no verdicts; all list tools support `language`, `limit` (default `100`, max `500`), and `offset` pagination):
+Available tools (strictly factual, no verdicts; all list tools support `language` and `limit` (default `100`, max `500`) / `offset` pagination with `total`, `count`, `hasMore`; aliases `target`/`moduleId` and `module`/`moduleId` are accepted for compatibility with the extension MCP server):
 - `iris_overview` — multi-language summary, layer counts, module/edge/type/binding/cycle counts, `completeness`, and `freshness`.
 - `iris_modules` — modules filtered by `language`, `layer`, or `query` with incoming/outgoing counts.
-- `iris_dependencies` — incoming/outgoing edges and paginated transitive `blastRadius` for a module (accepts `language` when ids collide across languages).
+- `iris_dependencies` — incoming/outgoing edges and paginated transitive `blastRadius` for a module (`moduleId` or `target`, plus optional `language` when ids collide across languages).
 - `iris_cycles` — all module dependency cycles (Tarjan SCC) across all analyzed languages.
-- `iris_types` — types and `typeEdges` filtered by `language`, `moduleId`, or `query`.
+- `iris_types` — types and `typeEdges` filtered by `language`, `moduleId`/`module`, or `query`.
 - `iris_resource_bindings` — Kafka/RabbitMQ/SQL/Redis links to modules/files/symbols.
+- `iris_findings` — heuristic findings with `confidence`, `severity`, `explanation`, and location (loaded from `*.sarif` / `*.findings.json` in `--snapshot .iris` snapshots, strictly read-only without `iris_source`).
+- `iris_functions` — analyzed functions and metrics sorted by `sortBy` (default `cyclomatic`).
+- `iris_hotspots` — functions whose static code-shape estimates point to superlinear/exponential time, growing memory, loop allocations, or `ALG*` findings (estimates, not runtime benchmarks).
+- `iris_paradigms` — active paradigms with evidence per module and `skippedRules`.
 - `iris_refresh` — re-analyze the codebase after edits (`workspace-live` only).
+
+When pointing `--snapshot <dir>` at a full `.iris/` snapshot containing `<lang>.facts.json` alongside `<lang>.sarif` or `<lang>.findings.json`, `iris mcp` automatically exposes all 10 read-only tools in `facts-readonly` (with zero source-file access and auto-reload on file changes). On minimal `iris-facts.schema.json` (`1.0.0`) snapshots without `rawFacts`/SARIF, the 4 rich tools return `total: 0` with an explanatory `note`.
 
 ---
 

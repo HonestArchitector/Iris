@@ -19,11 +19,28 @@ export interface IrisFileFact {
   parsed?: boolean;
 }
 
+export interface IrisParadigmEvidence {
+  paradigm: string;
+  kind: string;
+  count: number;
+  description: string;
+  examples?: string[];
+}
+
+export interface IrisSkippedRule {
+  ruleId: string;
+  module?: string;
+  reason: string;
+  message: string;
+}
+
 export interface IrisModuleFact {
   id: string;
   name: string;
   files: string[];
   loc: number;
+  activeParadigms?: string[];
+  paradigmEvidence?: IrisParadigmEvidence[];
   metrics?: {
     ca?: number | null;
     ce?: number | null;
@@ -40,6 +57,7 @@ export interface IrisTypeFact {
   kind: string;
   isAbstract: boolean;
   location: IrisLocation;
+  metrics?: Record<string, number | null | undefined>;
 }
 
 export interface IrisFunctionFact {
@@ -49,6 +67,7 @@ export interface IrisFunctionFact {
   type?: string;
   kind?: string;
   location: IrisLocation;
+  metrics?: Record<string, number | null | undefined>;
 }
 
 export interface IrisDependencyFact {
@@ -75,4 +94,6 @@ export interface IrisFacts {
   types: IrisTypeFact[];
   functions: IrisFunctionFact[];
   dependencies: IrisDependencyFact[];
+  skippedRules?: IrisSkippedRule[];
+  cycles?: { level: string; members?: string[]; nodes?: string[] }[];
 }

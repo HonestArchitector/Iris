@@ -9,13 +9,18 @@ import {
   computeModuleDependencies,
   createMcpServer,
   findModuleCycles,
+  flattenSarif,
+  formatTimeEstimate,
+  isHotspotFunction,
   LiveWorkspaceManager,
+  mapIrisToAineFacts,
   MCP_PROTOCOL_VERSION,
   parseGitStatusV2,
   readGitRevision,
   summarizeOverview,
   type AineFacts,
   type IrisFacts,
+  type RichFinding,
   type WorkspaceMcpSnapshot,
 } from "./index.ts";
 import { main as cliMain } from "./cli/index.ts";
@@ -80,7 +85,7 @@ describe("mcp/graph", () => {
 });
 
 describe("mcp/server", () => {
-  it("handles initialize, tools/list, and all 7 factual tools including refresh", async () => {
+  it("handles initialize, tools/list, and all 11 factual tools including refresh", async () => {
     let loads = 0;
     const server = createMcpServer(async () => {
       loads += 1;
@@ -92,7 +97,14 @@ describe("mcp/server", () => {
 
     const list = await server.handleRequest({ jsonrpc: "2.0", id: 2, method: "tools/list" });
     const tools = (list?.result as any)?.tools as { name: string }[];
-    assert.equal(tools.length, 7);
+    assert.equal(tools.length, 11);
+    const toolNames = tools.map((t) => t.name);
+    assert.ok(toolNames.includes("iris_findings"));
+    assert.ok(toolNames.includes("iris_functions"));
+    assert.ok(toolNames.includes("iris_hotspots"));
+    assert.ok(toolNames.includes("iris_paradigms"));
+    assert.ok(!toolNames.includes("iris_source"));
+    assert.ok(!toolNames.some((n) => n.toLowerCase().includes("score")));
 
     const call = async (name: string, args: Record<string, unknown> = {}) => {
       const resp = await server.handleRequest({
@@ -250,7 +262,9 @@ describe("mcp/server", () => {
     assert.match(init.instructions, /facts-readonly/);
 
     const tools = ((await server.handleRequest({ jsonrpc: "2.0", id: 2, method: "tools/list" }))?.result as any).tools;
+    assert.equal(tools.length, 10);
     assert.ok(!tools.some((t: { name: string }) => t.name === "iris_refresh"));
+    assert.ok(!tools.some((t: { name: string }) => t.name === "iris_source"));
     assert.ok(tools.every((t: { annotations: { readOnlyHint: boolean } }) => t.annotations.readOnlyHint === true));
 
     const blocked = ((await server.handleRequest({
@@ -565,6 +579,459 @@ describe("stage 40: incremental MCP refresh, freshness, git metadata", () => {
       assert.equal(overview.freshness.stale, false);
     } finally {
       fs.rmSync(repo, { recursive: true, force: true });
+    }
+  });
+});
+
+function sampleRichGoFacts(): IrisFacts {
+  return {
+    schemaVersion: "1.3.0",
+    analyzer: { name: "iris-go", version: "0.1.0", language: "go", semantic: true },
+    files: [
+      { path: "internal/orders/service.go", loc: 80, lines: 100, module: "internal/orders" },
+      { path: "internal/billing/calc.go", loc: 50, lines: 60, module: "internal/billing" },
+    ],
+    modules: [
+      {
+        id: "internal/orders",
+        name: "orders",
+        files: ["internal/orders/service.go"],
+        loc: 80,
+        activeParadigms: ["oop", "procedural"],
+        paradigmEvidence: [
+          {
+            paradigm: "oop",
+            kind: "oop.mutable-state-classes",
+            count: 2,
+            description: "structs with methods",
+            examples: ["internal/orders.Service"],
+          },
+        ],
+      },
+      {
+        id: "internal/billing",
+        name: "billing",
+        files: ["internal/billing/calc.go"],
+        loc: 50,
+        activeParadigms: ["functional"],
+        paradigmEvidence: [
+          {
+            paradigm: "functional",
+            kind: "fp.higher-order-functions",
+            count: 3,
+            description: "functions taking callbacks",
+          },
+        ],
+      },
+    ],
+    types: [
+      {
+        id: "internal/orders.Service",
+        name: "Service",
+        module: "internal/orders",
+        kind: "struct",
+        isAbstract: false,
+        location: { file: "internal/orders/service.go", startLine: 5, endLine: 20 },
+      },
+    ],
+    functions: [
+      {
+        id: "internal/orders.MatchItems",
+        name: "MatchItems",
+        module: "internal/orders",
+        kind: "function",
+        location: { file: "internal/orders/service.go", startLine: 25, endLine: 60 },
+        metrics: { cyclomatic: 8, maxNesting: 3, parameterCount: 2, lines: 36, timeDegree: 2, timeLogFactor: 0, spaceDegree: 0, allocationDepth: 1 },
+      },
+      {
+        id: "internal/orders.Simple",
+        name: "Simple",
+        module: "internal/orders",
+        kind: "function",
+        location: { file: "internal/orders/service.go", startLine: 65 },
+        metrics: { cyclomatic: 2, maxNesting: 1, parameterCount: 1, lines: 5, timeDegree: 1, timeLogFactor: 0 },
+      },
+      {
+        id: "internal/billing.Search",
+        name: "Search",
+        module: "internal/billing",
+        kind: "function",
+        location: { file: "internal/billing/calc.go", startLine: 10, endLine: 40 },
+        metrics: { cyclomatic: 12, maxNesting: 4, parameterCount: 3, lines: 31, timeDegree: 1, timeLogFactor: 1 },
+      },
+      {
+        id: "internal/billing.Backtrack",
+        name: "Backtrack",
+        module: "internal/billing",
+        kind: "function",
+        location: { file: "internal/billing/calc.go", startLine: 42, endLine: 58 },
+        metrics: { cyclomatic: 5, maxNesting: 2, parameterCount: 1, lines: 17, timeExponential: 1 },
+      },
+    ],
+    dependencies: [
+      { from: "internal/orders", to: "internal/billing", kind: "import", phase: "runtime" },
+    ],
+    skippedRules: [
+      {
+        ruleId: "OOP001",
+        module: "internal/billing",
+        reason: "paradigm-not-detected",
+        message: "Module has no OOP evidence",
+      },
+      {
+        ruleId: "FP001",
+        module: "internal/orders",
+        reason: "paradigm-not-detected",
+        message: "Module has no FP evidence",
+      },
+    ],
+    cycles: [],
+  };
+}
+
+function sampleRichSarif() {
+  return {
+    version: "2.1.0",
+    runs: [
+      {
+        tool: {
+          driver: {
+            name: "iris-go",
+            version: "0.1.0",
+            rules: [
+              { id: "ALG001", name: "Nested loop search", properties: { category: "Algorithms" } },
+              { id: "CON001", name: "Goroutine leak", properties: { category: "Concurrency" } },
+              { id: "MOD001", name: "Wide module", properties: { category: "Architecture" } },
+            ],
+          },
+        },
+        results: [
+          {
+            ruleId: "ALG001",
+            level: "warning",
+            message: { text: "Quadratic loop over orders" },
+            locations: [{ physicalLocation: { artifactLocation: { uri: "internal/orders/service.go" }, region: { startLine: 30, endLine: 45 } } }],
+            properties: {
+              severity: "major",
+              confidence: "high",
+              explanation: "Nested loop scans slice inside slice",
+              module: "internal/orders",
+              entity: "internal/orders.MatchItems",
+              measured: { value: 2, threshold: 2, metric: "timeDegree" },
+            },
+          },
+          {
+            ruleId: "ALG002",
+            level: "note",
+            message: { text: "Linear scan inside billing" },
+            locations: [{ physicalLocation: { artifactLocation: { uri: "internal/billing/calc.go" }, region: { startLine: 15, endLine: 20 } } }],
+            properties: {
+              severity: "info",
+              confidence: "medium",
+              explanation: "Repeated scan may be indexed",
+              module: "internal/billing",
+              entity: "internal/billing.Search",
+            },
+          },
+          {
+            ruleId: "CON001",
+            level: "error",
+            message: { text: "Unbounded goroutine" },
+            locations: [{ physicalLocation: { artifactLocation: { uri: "internal/orders/service.go" }, region: { startLine: 66, endLine: 68 } } }],
+            properties: {
+              severity: "critical",
+              confidence: "low",
+              explanation: "No context cancellation detected",
+              module: "internal/orders",
+              entity: "internal/orders.Simple",
+            },
+          },
+        ],
+      },
+    ],
+  };
+}
+
+describe("stage 42: rich snapshots and 4 new read-only MCP tools", () => {
+  it("flattens SARIF, formats time estimates, and detects hotspot functions", () => {
+    const findings = flattenSarif(sampleRichSarif());
+    assert.equal(findings.length, 3);
+    assert.deepEqual(findings[0], {
+      ruleId: "ALG001",
+      ruleTitle: "Nested loop search",
+      category: "Algorithms",
+      level: "warning",
+      severity: "major",
+      confidence: "high",
+      message: "Quadratic loop over orders",
+      explanation: "Nested loop scans slice inside slice",
+      file: "internal/orders/service.go",
+      startLine: 30,
+      endLine: 45,
+      module: "internal/orders",
+      entity: "internal/orders.MatchItems",
+      measured: { value: 2, threshold: 2, metric: "timeDegree" },
+    });
+    assert.equal(findings[1].ruleTitle, "ALG002");
+    assert.equal(findings[1].category, "Other");
+
+    assert.equal(formatTimeEstimate(undefined), "unknown");
+    assert.equal(formatTimeEstimate({ timeDegree: 0 }), "O(1)");
+    assert.equal(formatTimeEstimate({ timeDegree: 1 }), "O(n)");
+    assert.equal(formatTimeEstimate({ timeDegree: 2, timeLogFactor: 1 }), "O(n^2 log n)");
+    assert.equal(formatTimeEstimate({ timeDegree: 1, timeLogFactor: 2 }), "O(n log^2 n)");
+    assert.equal(formatTimeEstimate({ timeExponential: 1 }), "exponential");
+    assert.equal(formatTimeEstimate({ timeDegree: 1, spaceDegree: 2, allocationDepth: 1 }), "O(n), space O(n^2), alloc depth 1");
+
+    const goFacts = sampleRichGoFacts();
+    assert.equal(isHotspotFunction(goFacts.functions[0], []), true); // timeDegree 2 + allocationDepth 1
+    assert.equal(isHotspotFunction(goFacts.functions[1], []), false); // simple O(n)
+    assert.equal(isHotspotFunction(goFacts.functions[2], [findings[1]]), true); // ALG002 finding
+    assert.equal(isHotspotFunction(goFacts.functions[2], []), false); // O(n log n) without ALG finding
+    assert.equal(isHotspotFunction(goFacts.functions[3], []), true); // timeExponential 1
+  });
+
+  it("serves iris_findings, iris_functions, iris_hotspots, iris_paradigms, and argument aliases", async () => {
+    const goRaw = sampleRichGoFacts();
+    const goFindings = flattenSarif(sampleRichSarif());
+    const pyRaw: IrisFacts = {
+      schemaVersion: "1.3.0",
+      analyzer: { name: "iris-python", version: "0.1.0", language: "python" },
+      files: [{ path: "app.py", loc: 20, lines: 25, module: "app" }],
+      modules: [{ id: "app", name: "app", files: ["app.py"], loc: 20, activeParadigms: ["procedural"], paradigmEvidence: [] }],
+      types: [],
+      functions: [
+        {
+          id: "app.run",
+          name: "run",
+          module: "app",
+          kind: "function",
+          location: { file: "app.py", startLine: 1, endLine: 10 },
+          metrics: { cyclomatic: 3, lines: 10, timeDegree: 1 },
+        },
+      ],
+      dependencies: [],
+      skippedRules: [],
+    };
+    const pyFindings: RichFinding[] = [
+      {
+        ruleId: "ALG001",
+        ruleTitle: "Nested loop",
+        category: "Algorithms",
+        level: "warning",
+        confidence: "high",
+        message: "Quadratic loop in python",
+        explanation: "Loop inside loop",
+        file: "app.py",
+        startLine: 2,
+        endLine: 8,
+        module: "app",
+        entity: "app.run",
+      },
+    ];
+
+    const workspace: WorkspaceMcpSnapshot = {
+      runs: [
+        { language: "go", facts: mapIrisToAineFacts(goRaw, { scanBindings: false }), rawFacts: goRaw, findings: goFindings },
+        { language: "python", facts: mapIrisToAineFacts(pyRaw, { scanBindings: false }), rawFacts: pyRaw, findings: pyFindings },
+      ],
+    };
+
+    const server = createMcpServer(async () => workspace, { profile: "facts-readonly" });
+    const call = async (name: string, args: Record<string, unknown> = {}) => {
+      const resp = await server.handleRequest({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name, arguments: args },
+      });
+      const res = resp?.result as { isError?: boolean; content: { text: string }[] };
+      return { isError: res.isError === true, data: res.isError ? res.content[0].text : JSON.parse(res.content[0].text) };
+    };
+
+    // iris_findings filtering + pagination
+    const allFindings = await call("iris_findings");
+    assert.equal(allFindings.data.total, 4);
+    assert.equal(allFindings.data.note, undefined);
+    // sorted by file, startLine, ruleId, language
+    assert.equal(allFindings.data.findings[0].file, "app.py");
+
+    const highFindings = await call("iris_findings", { confidence: "high" });
+    assert.equal(highFindings.data.total, 2);
+    const goAlg = await call("iris_findings", { language: "go", ruleId: "ALG001", moduleId: "internal/orders" });
+    assert.equal(goAlg.data.total, 1);
+    assert.equal(goAlg.data.findings[0].entity, "internal/orders.MatchItems");
+
+    const modAlias = await call("iris_findings", { module: "internal/billing" });
+    assert.equal(modAlias.data.total, 1);
+    assert.equal(modAlias.data.findings[0].ruleId, "ALG002");
+
+    const pagedFindings = await call("iris_findings", { limit: 2, offset: 1 });
+    assert.equal(pagedFindings.data.total, 4);
+    assert.equal(pagedFindings.data.count, 2);
+    assert.equal(pagedFindings.data.hasMore, true);
+
+    const badLevel = await call("iris_findings", { level: "critical" });
+    assert.equal(badLevel.isError, true);
+
+    // iris_functions sorting + moduleId + pagination
+    const funcsByCyc = await call("iris_functions", { sortBy: "cyclomatic" });
+    assert.equal(funcsByCyc.data.total, 5);
+    assert.equal(funcsByCyc.data.sortBy, "cyclomatic");
+    assert.equal(funcsByCyc.data.functions[0].id, "internal/billing.Search");
+    assert.equal(funcsByCyc.data.functions[0].metrics.cyclomatic, 12);
+
+    const simpleFn = funcsByCyc.data.functions.find((f: { id: string }) => f.id === "internal/orders.Simple");
+    assert.equal(simpleFn.endLine, 69); // 65 + lines(5) - 1
+    assert.equal(simpleFn.timeEstimate, "O(n)");
+
+    const funcsPage = await call("iris_functions", { moduleId: "internal/orders", limit: 1, offset: 0 });
+    assert.equal(funcsPage.data.total, 2);
+    assert.equal(funcsPage.data.count, 1);
+    assert.equal(funcsPage.data.hasMore, true);
+    assert.equal(funcsPage.data.functions[0].id, "internal/orders.MatchItems");
+
+    // iris_hotspots: Backtrack (exp), MatchItems (n^2 + alloc), Search (ALG002), app.run (ALG001); Simple excluded
+    const hotspots = await call("iris_hotspots");
+    assert.match(hotspots.data.note, /Static estimates from the shape of the code/);
+    assert.equal(hotspots.data.total, 4);
+    assert.equal(hotspots.data.functions[0].id, "internal/billing.Backtrack");
+    assert.equal(hotspots.data.functions[0].timeEstimate, "exponential");
+    assert.equal(hotspots.data.functions[1].id, "internal/orders.MatchItems");
+    assert.equal(hotspots.data.functions[1].findings.length, 1);
+    assert.ok(!hotspots.data.functions.some((f: { id: string }) => f.id === "internal/orders.Simple"));
+
+    // iris_paradigms: pagination + skippedRules filtering
+    const paradigmsAll = await call("iris_paradigms", { limit: 2, offset: 0 });
+    assert.equal(paradigmsAll.data.total, 3);
+    assert.equal(paradigmsAll.data.count, 2);
+    assert.equal(paradigmsAll.data.hasMore, true);
+    assert.equal(paradigmsAll.data.skippedRules.length, 2);
+
+    const paradigmsBilling = await call("iris_paradigms", { language: "go", module: "internal/billing" });
+    assert.equal(paradigmsBilling.data.total, 1);
+    assert.deepEqual(paradigmsBilling.data.modules[0].activeParadigms, ["functional"]);
+    assert.equal(paradigmsBilling.data.modules[0].evidence[0].kind, "fp.higher-order-functions");
+    assert.equal(paradigmsBilling.data.skippedRules.length, 1);
+    assert.equal(paradigmsBilling.data.skippedRules[0].ruleId, "OOP001");
+
+    // Backwards-compatible aliases
+    const depsAlias = await call("iris_dependencies", { language: "go", target: "internal/billing" });
+    assert.equal(depsAlias.isError, false);
+    assert.equal(depsAlias.data.module.id, "internal/billing");
+    assert.equal(depsAlias.data.incoming.length, 1);
+
+    const depsMissing = await call("iris_dependencies", { language: "go" });
+    assert.equal(depsMissing.isError, true);
+
+    const typesAlias = await call("iris_types", { language: "go", module: "internal/orders" });
+    assert.equal(typesAlias.isError, false);
+    assert.equal(typesAlias.data.count, 1);
+    assert.equal(typesAlias.data.types[0].name, "Service");
+  });
+
+  it("degrades gracefully with total: 0 and note on minimal iris-facts 1.0.0", async () => {
+    const server = createMcpServer(async () => sampleAineFacts(), { profile: "facts-readonly" });
+    const call = async (name: string) => {
+      const resp = await server.handleRequest({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name, arguments: {} },
+      });
+      const res = resp?.result as { isError?: boolean; content: { text: string }[] };
+      assert.equal(res.isError, undefined);
+      return JSON.parse(res.content[0].text);
+    };
+
+    const findings = await call("iris_findings");
+    assert.equal(findings.total, 0);
+    assert.deepEqual(findings.findings, []);
+    assert.ok(typeof findings.note === "string" && findings.note.length > 0);
+
+    const functions = await call("iris_functions");
+    assert.equal(functions.total, 0);
+    assert.deepEqual(functions.functions, []);
+    assert.ok(typeof functions.note === "string" && functions.note.length > 0);
+
+    const hotspots = await call("iris_hotspots");
+    assert.equal(hotspots.total, 0);
+    assert.deepEqual(hotspots.functions, []);
+    assert.match(hotspots.note, /Static estimates/);
+    assert.match(hotspots.note, /1\.0\.0/);
+
+    const paradigms = await call("iris_paradigms");
+    assert.equal(paradigms.total, 0);
+    assert.deepEqual(paradigms.modules, []);
+    assert.deepEqual(paradigms.skippedRules, []);
+    assert.ok(typeof paradigms.note === "string" && paradigms.note.length > 0);
+  });
+
+  it("loads <lang>.facts.json with BOM-prefixed <lang>.sarif and <lang>.findings.json in CLI --snapshot", async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "iris-rich-snap-"));
+    try {
+      const goFacts = sampleRichGoFacts();
+      const pyFacts: IrisFacts = {
+        schemaVersion: "1.3.0",
+        analyzer: { name: "iris-python", version: "0.1.0", language: "python" },
+        files: [{ path: "app.py", loc: 10, lines: 12, module: "app" }],
+        modules: [{ id: "app", name: "app", files: ["app.py"], loc: 10, activeParadigms: ["procedural"], paradigmEvidence: [] }],
+        types: [],
+        functions: [],
+        dependencies: [],
+        skippedRules: [],
+      };
+      const pyFindings: RichFinding[] = [
+        {
+          ruleId: "STY001",
+          ruleTitle: "Long function",
+          category: "Complexity",
+          level: "note",
+          confidence: "medium",
+          message: "Function is long",
+          explanation: "Exceeds threshold",
+          file: "app.py",
+          startLine: 1,
+          endLine: 12,
+          module: "app",
+        },
+      ];
+      fs.writeFileSync(path.join(tmpDir, "go.facts.json"), "\uFEFF" + JSON.stringify(goFacts), "utf8");
+      fs.writeFileSync(path.join(tmpDir, "go.sarif"), "\uFEFF" + JSON.stringify(sampleRichSarif()), "utf8");
+      fs.writeFileSync(path.join(tmpDir, "python.facts.json"), JSON.stringify(pyFacts), "utf8");
+      fs.writeFileSync(path.join(tmpDir, "python.findings.json"), "\uFEFF" + JSON.stringify(pyFindings), "utf8");
+
+      const origStdin = process.stdin;
+      const origStdout = process.stdout;
+      const lines: string[] = [];
+      const inStream = new PassThrough();
+      const outStream = new PassThrough();
+      outStream.on("data", (chunk: Buffer) => lines.push(chunk.toString("utf8")));
+      Object.defineProperty(process, "stdin", { value: inStream, configurable: true });
+      Object.defineProperty(process, "stdout", { value: outStream, configurable: true });
+      try {
+        inStream.write(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "iris_findings", arguments: {} } }) + "\n");
+        inStream.write(JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "iris_functions", arguments: { language: "go" } } }) + "\n");
+        inStream.write(JSON.stringify({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "iris_paradigms", arguments: { language: "go" } } }) + "\n");
+        inStream.end();
+        const code = await cliMain(["mcp", "--snapshot", tmpDir, "--profile", "facts-readonly"]);
+        assert.equal(code, 0);
+      } finally {
+        Object.defineProperty(process, "stdin", { value: origStdin, configurable: true });
+        Object.defineProperty(process, "stdout", { value: origStdout, configurable: true });
+      }
+
+      const byId = new Map<number, Record<string, any>>();
+      for (const raw of lines.join("").trim().split(/\r?\n/)) {
+        const msg = JSON.parse(raw);
+        byId.set(msg.id, JSON.parse(msg.result.content[0].text));
+      }
+      assert.equal(byId.get(1)?.total, 4); // 3 from go.sarif + 1 from python.findings.json
+      assert.equal(byId.get(2)?.total, 4);
+      assert.equal(byId.get(3)?.total, 2);
+      assert.equal(byId.get(3)?.skippedRules.length, 2);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
 });

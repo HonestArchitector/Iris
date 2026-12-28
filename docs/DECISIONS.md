@@ -87,6 +87,7 @@
 - [D-082](decisions/D-082.md) Контракт полноты анализа (`completeness`), операционный код выхода `4` и `--allow-partial` в `sdk/` и `ci/`
 - [D-083](decisions/D-083.md) Ограниченные профили доступа MCP (`facts-readonly`, `workspace-live`, `full`) и аннотации инструментов
 - [D-084](decisions/D-084.md) Автоматический инкрементальный MCP refresh, свежесть и Git-метаданные (этап 40)
+- [D-085](decisions/D-085.md) Консолидация контракта MCP (`sdk/` + `extension/`) и богатые `.iris/`-снимки в standalone `iris mcp` (этап 42)
 
 ## Отложено
 

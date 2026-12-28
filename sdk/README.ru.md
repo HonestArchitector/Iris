@@ -180,14 +180,20 @@ npx -y @aine/iris-sdk scan ./src \
 - `serveStdio()` обрабатывает запросы конкурентно, поэтому `ping`, `initialize` и `tools/list` не блокируются во время работы анализаторов.
 - Каждый ответ инструмента содержит объект `freshness`: `{ analyzedAt, stale, staleLanguages, incremental, git: { commitSha, branch, dirty } | null }` (вне git-репозитория и в `facts-readonly` без предзаписанных метаданных в `snapshot.json`/`summary.json` поле `git` равно `null`).
 
-Доступные инструменты (строго факты, без вердиктов; списочные инструменты поддерживают фильтр `language` и пагинацию `limit` (по умолчанию `100`, макс. `500`) / `offset`):
+Доступные инструменты (строго факты, без вердиктов; списочные инструменты поддерживают фильтр `language` и пагинацию `limit` (по умолчанию `100`, макс. `500`) / `offset` с полями `total`, `count`, `hasMore`; для совместимости с MCP расширения принимаются алиасы `target`/`moduleId` и `module`/`moduleId`):
 - `iris_overview` — мультиязычная сводка, слои, счётчики модулей/связей/типов/привязок/циклов, `completeness` и `freshness`.
 - `iris_modules` — модули с фильтрацией по `language`, `layer` или `query` и счётчиками входящих/исходящих связей.
-- `iris_dependencies` — входящие/исходящие связи и пагинированный транзитивный `blastRadius` модуля (параметр `language` при совпадении `moduleId` между языками).
+- `iris_dependencies` — входящие/исходящие связи и пагинированный транзитивный `blastRadius` модуля (`moduleId` или `target`, плюс `language` при совпадении `moduleId` между языками).
 - `iris_cycles` — все циклы зависимостей модулей (SCC Тарьяна) по всем проанализированным языкам.
-- `iris_types` — типы и `typeEdges` с фильтрацией по `language`, `moduleId` или `query`.
+- `iris_types` — типы и `typeEdges` с фильтрацией по `language`, `moduleId`/`module` или `query`.
 - `iris_resource_bindings` — привязки Kafka/RabbitMQ/SQL/Redis к модулям, файлам и символам.
+- `iris_findings` — эвристические находки с `confidence`, `severity`, `explanation` и позицией в коде (читаются из `*.sarif` / `*.findings.json` в снимках `--snapshot .iris`, без `iris_source`).
+- `iris_functions` — проанализированные функции и их метрики с сортировкой по `sortBy` (по умолчанию `cyclomatic`).
+- `iris_hotspots` — функции со статическими признаками нелинейного/экспоненциального времени, растущей памяти, аллокаций в циклах или находками `ALG*` (оценки по форме кода, не замеры).
+- `iris_paradigms` — активные парадигмы с признаками по модулям и список `skippedRules`.
 - `iris_refresh` — перезапустить анализ после правок (только в `workspace-live`).
+
+Если указать `--snapshot <dir>` на полную папку `.iris/` с `<lang>.facts.json` и `<lang>.sarif` / `<lang>.findings.json`, `iris mcp` автоматически открывает все 10 read-only инструментов в режиме `facts-readonly` (без доступа к исходникам и с автоперезагрузкой при обновлении файлов). На минимальных снимках `iris-facts.schema.json` (`1.0.0`) без `rawFacts`/SARIF 4 расширенных инструмента возвращают `total: 0` с пояснительным `note`.
 
 ---
 
