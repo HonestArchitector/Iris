@@ -1,6 +1,6 @@
 {
   "name": "@aine/iris-sdk",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "license": "MIT",
   "description": "Iris (by All In Eye) — platform-independent static architecture CLI (iris / iris-cli) and optional SDK for exporting facts.json (1.0.0) and publishing service snapshots to All In Eye (AINE).",

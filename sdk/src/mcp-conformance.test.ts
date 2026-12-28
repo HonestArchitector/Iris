@@ -296,7 +296,11 @@ const targets = [
 
 describe("shared MCP protocol conformance (D-085, facts-readonly)", () => {
   for (const target of targets) {
-    it(`${target.name} MCP server satisfies shared facts-readonly protocol contract`, async () => {
+    it(`${target.name} MCP server satisfies shared facts-readonly protocol contract`, async (t) => {
+      if (target.name === "extension" && !fs.existsSync(target.entry) && process.env.IRIS_REQUIRE_EXTENSION_MCP !== "1") {
+        t.skip("extension/out/mcp/server.js not built (standalone SDK test)");
+        return;
+      }
       assert.ok(fs.existsSync(target.entry), `built server not found: ${target.entry}`);
       const tmp = fs.mkdtempSync(path.join(os.tmpdir(), `iris-mcp-conf-${target.name}-`));
       writeRichSnapshot(tmp);

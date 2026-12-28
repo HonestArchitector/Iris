@@ -256,7 +256,21 @@ pub struct Diagnostic {
 
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct AnalyzerConfig {
+    pub language: String,
+    #[serde(default)]
+    pub include: Vec<String>,
+    #[serde(default)]
+    pub exclude: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Config {
+    #[serde(default)]
+    pub analyzers: Vec<AnalyzerConfig>,
+    #[serde(default)]
+    pub exclude: Vec<String>,
     #[serde(default)]
     pub practices: Option<Vec<String>>,
     #[serde(default)]
@@ -267,6 +281,18 @@ pub struct Config {
     pub layers: Vec<LayerConfig>,
     #[serde(default)]
     pub scoring: Option<ScoringConfig>,
+}
+
+impl Config {
+    pub fn scope(&self) -> (Vec<String>, Vec<String>) {
+        let mut include = Vec::new();
+        let mut exclude = self.exclude.clone();
+        if let Some(own) = self.analyzers.iter().find(|a| a.language == LANGUAGE) {
+            include.extend(own.include.iter().cloned());
+            exclude.extend(own.exclude.iter().cloned());
+        }
+        (include, exclude)
+    }
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]

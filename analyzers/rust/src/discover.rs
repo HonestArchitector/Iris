@@ -45,6 +45,8 @@ impl FileSuppressions {
 pub fn discover_file_paths(
     root: &Path,
     explicit_files: Option<&[String]>,
+    include: &[String],
+    exclude: &[String],
 ) -> Vec<(String, PathBuf, String)> {
     let mut raw_paths: Vec<(String, PathBuf)> = Vec::new();
     if let Some(list) = explicit_files {
@@ -64,7 +66,8 @@ pub fn discover_file_paths(
             }
         }
     } else {
-        walk_dir(root, root, &mut raw_paths);
+        walk_dir(root, root, exclude, &mut raw_paths);
+        raw_paths.retain(|(rel, _)| matches_scope(rel, include, exclude));
     }
 
     raw_paths.sort_by(|a, b| a.0.cmp(&b.0));
@@ -88,8 +91,13 @@ pub fn discover_file_paths(
     result
 }
 
-pub fn discover_files(root: &Path, explicit_files: Option<&[String]>) -> Vec<SourceFile> {
-    let paths = discover_file_paths(root, explicit_files);
+pub fn discover_files(
+    root: &Path,
+    explicit_files: Option<&[String]>,
+    include: &[String],
+    exclude: &[String],
+) -> Vec<SourceFile> {
+    let paths = discover_file_paths(root, explicit_files, include, exclude);
     let mut result = Vec::with_capacity(paths.len());
 
     for (rel_path, abs_path, module_id) in paths {
@@ -110,7 +118,7 @@ pub fn discover_files(root: &Path, explicit_files: Option<&[String]>) -> Vec<Sou
     result
 }
 
-fn walk_dir(root: &Path, dir: &Path, out: &mut Vec<(String, PathBuf)>) {
+fn walk_dir(root: &Path, dir: &Path, exclude: &[String], out: &mut Vec<(String, PathBuf)>) {
     let Ok(entries) = fs::read_dir(dir) else {
         return;
     };
@@ -124,13 +132,103 @@ fn walk_dir(root: &Path, dir: &Path, out: &mut Vec<(String, PathBuf)>) {
             if name.starts_with('.') || EXCLUDED_DIRS.contains(&name) {
                 continue;
             }
-            walk_dir(root, &path, out);
+            if let Ok(rel) = path.strip_prefix(root) {
+                if is_dir_excluded(&to_forward_slash(rel), name, exclude) {
+                    continue;
+                }
+            }
+            walk_dir(root, &path, exclude, out);
         } else if path.is_file() && name.ends_with(".rs") {
             if let Ok(rel) = path.strip_prefix(root) {
                 out.push((to_forward_slash(rel), path));
             }
         }
     }
+}
+
+fn normalize_glob(p: &str) -> String {
+    let s = p.replace('\\', "/");
+    s.strip_prefix("./").unwrap_or(&s).to_string()
+}
+
+fn is_dir_excluded(rel_dir: &str, name: &str, exclude: &[String]) -> bool {
+    let dir_norm = normalize_glob(rel_dir);
+    let probe = format!("{dir_norm}/__iris_probe__");
+    for pat in exclude {
+        let norm = normalize_glob(pat);
+        if let Some(prefix) = norm.strip_suffix("/**") {
+            if let Some(seg) = prefix.strip_prefix("**/") {
+                if !seg.contains('/') && !seg.contains('*') && !seg.contains('?') && seg == name {
+                    return true;
+                }
+            } else if !prefix.contains('*') && !prefix.contains('?') && prefix == dir_norm {
+                return true;
+            }
+            if glob_match(&norm, &probe) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn matches_scope(rel_path: &str, include: &[String], exclude: &[String]) -> bool {
+    let norm = normalize_glob(rel_path);
+    if exclude.iter().any(|pat| glob_match(&normalize_glob(pat), &norm)) {
+        return false;
+    }
+    if include.is_empty() {
+        return true;
+    }
+    include.iter().any(|pat| glob_match(&normalize_glob(pat), &norm))
+}
+
+/// Pure glob matcher supporting `**` (0+ path segments), `*` (within segment), and `?` (single non-`/` char).
+pub fn glob_match(pattern: &str, path: &str) -> bool {
+    let pat = pattern.as_bytes();
+    let txt = path.as_bytes();
+    let (plen, tlen) = (pat.len(), txt.len());
+    let mut memo = vec![u8::MAX; (plen + 1) * (tlen + 1)];
+
+    fn dp(pat: &[u8], txt: &[u8], pi: usize, ti: usize, memo: &mut [u8], stride: usize) -> bool {
+        let idx = pi * stride + ti;
+        if memo[idx] != u8::MAX {
+            return memo[idx] == 1;
+        }
+        let ans = if pi == pat.len() {
+            ti == txt.len()
+        } else if pat[pi] == b'*' && pi + 1 < pat.len() && pat[pi + 1] == b'*' {
+            let mut next_pi = pi + 2;
+            while next_pi < pat.len() && pat[next_pi] == b'/' {
+                // Match `**/` against 0 segments (skip `/`) OR match `**` against 1+ chars.
+                if dp(pat, txt, next_pi + 1, ti, memo, stride) {
+                    memo[idx] = 1;
+                    return true;
+                }
+                next_pi += 1;
+            }
+            // Match trailing `**` with empty string or consume one char (including `/`).
+            let empty_match = next_pi == pat.len() && ti == txt.len();
+            let direct_after = if next_pi < pat.len() {
+                dp(pat, txt, next_pi, ti, memo, stride)
+            } else {
+                empty_match
+            };
+            direct_after || (ti < txt.len() && dp(pat, txt, pi, ti + 1, memo, stride))
+        } else if pat[pi] == b'*' {
+            // `*` matches 0+ non-`/` characters.
+            dp(pat, txt, pi + 1, ti, memo, stride)
+                || (ti < txt.len() && txt[ti] != b'/' && dp(pat, txt, pi, ti + 1, memo, stride))
+        } else if pat[pi] == b'?' {
+            ti < txt.len() && txt[ti] != b'/' && dp(pat, txt, pi + 1, ti + 1, memo, stride)
+        } else {
+            ti < txt.len() && pat[pi] == txt[ti] && dp(pat, txt, pi + 1, ti + 1, memo, stride)
+        };
+        memo[idx] = u8::from(ans);
+        ans
+    }
+
+    dp(pat, txt, 0, 0, &mut memo, tlen + 1)
 }
 
 fn to_forward_slash(p: &Path) -> String {
@@ -492,5 +590,74 @@ fn parse_directive_ids(s: &str) -> (bool, Vec<String>) {
         (true, Vec::new())
     } else {
         (false, ids)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn glob_match_supports_wildcards_and_doublestar() {
+        assert!(glob_match("conformance/**", "conformance/cases/a.rs"));
+        assert!(glob_match("conformance/**", "conformance/a.rs"));
+        assert!(!glob_match("conformance/**", "src/conformance/a.rs"));
+
+        assert!(glob_match("**/target/**", "target/debug/a.rs"));
+        assert!(glob_match("**/target/**", "crate/target/debug/a.rs"));
+        assert!(!glob_match("**/target/**", "crate/src/target.rs"));
+
+        assert!(glob_match("**/node_modules/**", "node_modules/pkg/a.rs"));
+        assert!(glob_match("**/node_modules/**", "web/node_modules/pkg/a.rs"));
+
+        assert!(glob_match("src/*.rs", "src/lib.rs"));
+        assert!(!glob_match("src/*.rs", "src/sub/lib.rs"));
+        assert!(glob_match("src/?.rs", "src/a.rs"));
+        assert!(!glob_match("src/?.rs", "src/ab.rs"));
+
+        assert!(glob_match("a/**/b.rs", "a/b.rs"));
+        assert!(glob_match("a/**/b.rs", "a/x/b.rs"));
+        assert!(glob_match("a/**/b.rs", "a/x/y/b.rs"));
+        assert!(!glob_match("a/**/b.rs", "c/x/b.rs"));
+
+        assert!(glob_match("extension/bundle/**", "extension/bundle/rust/a.rs"));
+        assert!(glob_match("**/*.generated.rs", "foo.generated.rs"));
+        assert!(glob_match("**/*.generated.rs", "a/b/foo.generated.rs"));
+    }
+
+    #[test]
+    fn discover_file_paths_filters_include_and_exclude() {
+        let base = std::env::temp_dir().join(format!("iris-rust-discover-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        for rel in [
+            "src/lib.rs",
+            "src/api/mod.rs",
+            "conformance/cases/broken.rs",
+            "extra/generated.rs",
+            "extension/bundle/x.rs",
+        ] {
+            let p = base.join(rel);
+            fs::create_dir_all(p.parent().unwrap()).unwrap();
+            fs::write(p, "pub fn f() {}\n").unwrap();
+        }
+
+        let exclude = vec![
+            "conformance/**".to_string(),
+            "extension/bundle/**".to_string(),
+        ];
+        let found: Vec<String> = discover_file_paths(&base, None, &[], &exclude)
+            .into_iter()
+            .map(|(r, _, _)| r)
+            .collect();
+        assert_eq!(found, vec!["extra/generated.rs", "src/api/mod.rs", "src/lib.rs"]);
+
+        let include = vec!["src/**".to_string()];
+        let found_inc: Vec<String> = discover_file_paths(&base, None, &include, &exclude)
+            .into_iter()
+            .map(|(r, _, _)| r)
+            .collect();
+        assert_eq!(found_inc, vec!["src/api/mod.rs", "src/lib.rs"]);
+
+        let _ = fs::remove_dir_all(&base);
     }
 }

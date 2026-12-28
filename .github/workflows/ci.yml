@@ -113,9 +113,15 @@ jobs:
         working-directory: extension
         run: |
           npm ci
+          npm run bundle
           npm test
           npm run check-boundary
           npm run check-l10n
+      - name: Shared MCP conformance (sdk + extension)
+        working-directory: sdk
+        env:
+          IRIS_REQUIRE_EXTENSION_MCP: "1"
+        run: node --test src/mcp-conformance.test.ts
       # D-046: a real VS Code on a folder without iris.json with files of every language, analyzed by the analyzers of
       # the core's bundle; the C# runtime comes from the .NET Install Tool, installed into the test profile. VS Code is the
       # latest stable archive; its Chromium sandbox needs user namespaces, which AppArmor on Ubuntu 24 restricts.

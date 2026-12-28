@@ -209,9 +209,10 @@ fn execute_analysis(
 ) -> (String, Option<String>, bool) {
     let min_clone_tokens = catalog.threshold_usize(config, "MNT003", "minTokens", 100);
     let cov_report = catalog.threshold_str(config, "MNT004", "report");
+    let (include, exclude) = config.scope();
 
     let (project, source_files, precomputed_clone_tokens) = if let Some(cdir) = cache_dir {
-        let file_paths = discover::discover_file_paths(root_dir, explicit_files);
+        let file_paths = discover::discover_file_paths(root_dir, explicit_files, &include, &exclude);
         let (proj, sfs, toks) = parser::parse_project_with_cache(
             file_paths,
             root_dir,
@@ -221,7 +222,7 @@ fn execute_analysis(
         );
         (proj, sfs, Some(toks))
     } else {
-        let sfs = discover::discover_files(root_dir, explicit_files);
+        let sfs = discover::discover_files(root_dir, explicit_files, &include, &exclude);
         let proj = parser::parse_project(&sfs);
         (proj, sfs, None)
     };
@@ -497,7 +498,7 @@ mod tests {
     fn self_analysis_produces_deterministic_facts() {
         let cat = Catalog::load();
         let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-        let files = discover::discover_files(&root, None);
+        let files = discover::discover_files(&root, None, &[], &[]);
         assert!(files.len() >= 5);
         let proj = parser::parse_project(&files);
         assert!(proj.files.iter().all(|f| f.parsed));
