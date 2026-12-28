@@ -3,7 +3,7 @@
 Этот документ содержит воспроизводимые сценарии приёмочных испытаний для всех компонентов **Iris** *(ранее Iris)*:
 - VS Code-расширения (`extension/` — `Iris (All In Eye)` + 8 языковых пакетов на 9 языков)
 - Встроенного MCP-сервера и чат-участников (`@iris-review`, `@iris-perf`, `@iris-arch`)
-- Платформонезависимого Zero-SDK CLI и опционального SDK (`sdk/` — `iris`, `iris-cli`, `iris-cli`, `@aine/iris-sdk`)
+- Платформонезависимого Zero-SDK CLI и опционального SDK (`sdk/` — `iris`, `iris-cli`, `iris-cli`, `@all-in-eye/iris-sdk`)
 - Сквозной интеграции `Iris CLI ↔ All In Eye (AINE)`
 - Headless CI-раннера (`ci/` — `iris-ci`, `iris-ci` и `action.yml`)
 
@@ -104,7 +104,7 @@ npm.cmd test
 
 ---
 
-## 3. Сценарии испытаний `iris-cli` и `@aine/iris-sdk` (`sdk/`)
+## 3. Сценарии испытаний `iris-cli` и `@all-in-eye/iris-sdk` (`sdk/`)
 
 ### TS-06. Zero-SDK сканирование (`scan`) и валидация `iris-facts.schema.json` (`1.0.0`)
 - **Предусловие:** Собран пакет `sdk/` (`npm run build`), локально доступны анализаторы (`extension/bundle` или `--analyzers-dir` / `--download-packs`).

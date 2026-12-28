@@ -173,7 +173,7 @@ node ci/src/cli.ts --workspace iris.json --out .iris --baseline baseline.json   
 
 Сравнение идёт по `partialFingerprints["iris/v1"]`, результат — `diff.json` и раздел отчёта: новые, исчезнувшие, неизменные. Код возврата: 0 — отчёты полные, в том числе при частичном результате анализатора; 1 — анализатор не завершился, отчёт это показывает; 2 — ошибка использования; 3 — нет файла рабочей области. Число находок и появление новых находок на код не влияют (D-021).
 
-2. **`sdk/` (`iris` / `iris-cli` и опциональный `@aine/iris-sdk`, D-078; см. [sdk/README.ru.md](../sdk/README.ru.md))** — Zero-SDK standalone CLI и опциональная TypeScript-библиотека: экспортирует строго фактический `facts.json` (`iris-facts.schema.json`, `schemaVersion: "1.0.0"`, без Score) с модулями, слоями, связями, типами и `resourceBindings`, а также публикует снапшоты в **All In Eye (AINE)** (`POST /api/services/{serviceId}/snapshot`, конфиг `iris.aine.json` или переменные `AINE_URL` / `AINE_TOKEN`).
+2. **`sdk/` (`iris` / `iris-cli` и опциональный `@all-in-eye/iris-sdk`, D-078; см. [sdk/README.ru.md](../sdk/README.ru.md))** — Zero-SDK standalone CLI и опциональная TypeScript-библиотека: экспортирует строго фактический `facts.json` (`iris-facts.schema.json`, `schemaVersion: "1.0.0"`, без Score) с модулями, слоями, связями, типами и `resourceBindings`, а также публикует снапшоты в **All In Eye (AINE)** (`POST /api/services/{serviceId}/snapshot`, конфиг `iris.aine.json` или переменные `AINE_URL` / `AINE_TOKEN`).
 
 ## Расширение VS Code
 

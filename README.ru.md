@@ -40,7 +40,7 @@
 
 Общие `contracts/` (форматы данных), `spec/` (формулы, правила, парадигмы) и `conformance/` (эталонные случаи, которые проходит каждый анализатор) — один закон для всех языков.
 
-Рядом — `ci/` (`iris-ci` для конвейеров) и `sdk/` (автономный Zero-SDK CLI `iris` / `iris-cli` и опциональная библиотека `@aine/iris-sdk` для экспорта `facts.json` (`1.0.0`) и публикации в All In Eye (AINE)).
+Рядом — `ci/` (`iris-ci` для конвейеров) и `sdk/` (автономный Zero-SDK CLI `iris` / `iris-cli` и опциональная библиотека `@all-in-eye/iris-sdk` для экспорта `facts.json` (`1.0.0`) и публикации в All In Eye (AINE)).
 
 ### Документация
 
@@ -145,13 +145,13 @@ npm run build
 node dist/cli.js --root <папка-проекта> --download-packs --out .iris --locale ru
 ```
 
-## Zero-SDK CLI и SDK для All In Eye (`iris` / `@aine/iris-sdk`)
+## Zero-SDK CLI и SDK для All In Eye (`iris` / `@all-in-eye/iris-sdk`)
 
 Экспорт строго фактического `facts.json` (`iris-facts.schema.json`, `1.0.0`, без Score) и публикация снапшотов сервисов в **[All In Eye (AINE)](https://github.com/HonestArchitector/All-In-Eye)** без единой зависимости в runtime-коде сервиса — плюс автономный `iris mcp` сервер и опциональный TypeScript API. Полная документация: [sdk/README.ru.md](sdk/README.ru.md).
 
 ```bash
-npx -y @aine/iris-sdk scan ./src --out facts.json --download-packs
-npx -y @aine/iris-sdk scan ./src --upload --aine-url https://aine.internal --service svc:orders --version v1.0.0 --token "$AINE_TOKEN" --download-packs
+npx -y @all-in-eye/iris-sdk scan ./src --out facts.json --download-packs
+npx -y @all-in-eye/iris-sdk scan ./src --upload --aine-url https://aine.internal --service svc:orders --version v1.0.0 --token "$AINE_TOKEN" --download-packs
 ```
 
 ## Протокол анализатора

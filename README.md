@@ -38,7 +38,7 @@ Iris ships in three parts (D-056, D-062):
 
 The shared `contracts/` (data formats), `spec/` (formulas, rules, paradigms) and `conformance/` (reference cases every analyzer passes) are one law for all languages.
 
-Next to them are `ci/` (`iris-ci` for pipelines) and `sdk/` (standalone Zero-SDK `iris` / `iris-cli` CLI and optional `@aine/iris-sdk` library for exporting `facts.json` (`1.0.0`) and publishing to All In Eye (AINE)).
+Next to them are `ci/` (`iris-ci` for pipelines) and `sdk/` (standalone Zero-SDK `iris` / `iris-cli` CLI and optional `@all-in-eye/iris-sdk` library for exporting `facts.json` (`1.0.0`) and publishing to All In Eye (AINE)).
 
 ### Documentation
 
@@ -145,13 +145,13 @@ npm run build
 node dist/cli.js --root <project-dir> --download-packs --out .iris --locale en
 ```
 
-## Zero-SDK CLI & All In Eye (AINE) SDK (`iris` / `@aine/iris-sdk`)
+## Zero-SDK CLI & All In Eye (AINE) SDK (`iris` / `@all-in-eye/iris-sdk`)
 
 Export strictly factual `facts.json` (`iris-facts.schema.json`, `1.0.0`, zero Score) and publish service snapshots to **[All In Eye (AINE)](https://github.com/HonestArchitector/All-In-Eye)** without adding any dependency to your service runtime code — plus a standalone `iris mcp` server and optional TypeScript API. Full documentation: [sdk/README.md](sdk/README.md).
 
 ```bash
-npx -y @aine/iris-sdk scan ./src --out facts.json --download-packs
-npx -y @aine/iris-sdk scan ./src --upload --aine-url https://aine.internal --service svc:orders --version v1.0.0 --token "$AINE_TOKEN" --download-packs
+npx -y @all-in-eye/iris-sdk scan ./src --out facts.json --download-packs
+npx -y @all-in-eye/iris-sdk scan ./src --upload --aine-url https://aine.internal --service svc:orders --version v1.0.0 --token "$AINE_TOKEN" --download-packs
 ```
 
 ## Analyzer protocol

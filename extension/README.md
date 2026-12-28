@@ -100,7 +100,7 @@ The gear on the side bar (**Iris: Settings**) controls `iris.codeLens` (`notable
 
 - **Analysis runs when you ask.** Cached snapshots restore immediately on reopen; `iris.analyzeChanged` refreshes only modified languages with incremental caching.
 - **`iris.json`** in the folder root replaces the defaults: which analyzers run and how, rule overrides, layers, paradigms.
-- **Headless CI & Zero-SDK CLI:** Run Iris outside VS Code with `iris-ci` (GitHub Action `HonestArchitector/Iris@v0.1.0`) or export `facts.json` to All In Eye (AINE) via `@aine/iris-sdk` (`iris` / `iris-cli`).
+- **Headless CI & Zero-SDK CLI:** Run Iris outside VS Code with `iris-ci` (GitHub Action `HonestArchitector/Iris@v0.1.0`) or export `facts.json` to All In Eye (AINE) via `@all-in-eye/iris-sdk` (`iris` / `iris-cli`).
 
 ## Good to know
 

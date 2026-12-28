@@ -1,10 +1,10 @@
-# `iris` / `iris-cli` и `@aine/iris-sdk` — Zero-SDK CLI и опциональный SDK
+# `iris` / `iris-cli` и `@all-in-eye/iris-sdk` — Zero-SDK CLI и опциональный SDK
 
 [English](README.md) · **Русский**
 
 Платформонезависимый CLI и опциональный SDK для **Iris** *(экосистема All In Eye, ранее Iris; D-078, D-079)* — команды `iris`, `iris-cli` для экспорта [`iris-facts.schema.json`](contracts/iris-facts.schema.json) (`1.0.0`) и публикации архитектурных снапшотов сервисов в **[All In Eye (AINE)](https://github.com/HonestArchitector/All-In-Eye)** из любого репозитория или CI/CD-пайплайна (GitHub Actions, GitLab CI, Jenkins, Azure DevOps) — **без единой зависимости в runtime-коде сервиса**, без IDE и строго без субъективных оценок и вердиктов (D-021).
 
-> **Сначала Zero-SDK:** в CI/CD запускайте автономный `iris` / `iris-cli` (через `npx` или Docker) — ваш сервис не импортирует ни одной библиотеки. Программный API `@aine/iris-sdk` ниже полностью опционален и нужен только командам, которые хотят писать архитектурные тесты прямо на TypeScript/Node.
+> **Сначала Zero-SDK:** в CI/CD запускайте автономный `iris` / `iris-cli` (через `npx` или Docker) — ваш сервис не импортирует ни одной библиотеки. Программный API `@all-in-eye/iris-sdk` ниже полностью опционален и нужен только командам, которые хотят писать архитектурные тесты прямо на TypeScript/Node.
 
 Поддерживаемые языки из коробки (через нативные анализаторы Iris): **Go, C#, TypeScript, JavaScript, Python, Java, Kotlin, Ruby, Rust**, а также точка расширения `LanguageAdapter` для дополнительных языков.
 
@@ -14,18 +14,18 @@
 
 ### 1. Просканировать сервис и записать `facts.json`
 ```bash
-npx -y @aine/iris-sdk scan ./src --out facts.json --download-packs
+npx -y @all-in-eye/iris-sdk scan ./src --out facts.json --download-packs
 ```
 (Либо через глобальный бинарник / Docker: `iris scan ./src --out facts.json --download-packs`.)
 
 ### 2. Проверить `facts.json` по JSON Schema `iris-facts.schema.json` (`1.0.0`)
 ```bash
-npx -y @aine/iris-sdk validate facts.json
+npx -y @all-in-eye/iris-sdk validate facts.json
 ```
 
 ### 3. Просканировать и опубликовать в All In Eye (AINE) одной командой
 ```bash
-npx -y @aine/iris-sdk scan ./src \
+npx -y @all-in-eye/iris-sdk scan ./src \
   --upload \
   --aine-url https://aine.internal \
   --service svc:orders \
@@ -150,7 +150,7 @@ npx -y @aine/iris-sdk scan ./src \
   "mcpServers": {
     "iris": {
       "command": "npx",
-      "args": ["-y", "@aine/iris-sdk", "mcp", "--root", ".", "--download-packs"]
+      "args": ["-y", "@all-in-eye/iris-sdk", "mcp", "--root", ".", "--download-packs"]
     }
   }
 }
@@ -162,7 +162,7 @@ npx -y @aine/iris-sdk scan ./src \
   "mcpServers": {
     "iris": {
       "command": "npx",
-      "args": ["-y", "@aine/iris-sdk", "mcp", "--snapshot", ".iris", "--profile", "facts-readonly"]
+      "args": ["-y", "@all-in-eye/iris-sdk", "mcp", "--snapshot", ".iris", "--profile", "facts-readonly"]
     }
   }
 }
@@ -206,7 +206,7 @@ npx -y @aine/iris-sdk scan ./src \
     AINE_URL: ${{ secrets.AINE_URL }}
     AINE_TOKEN: ${{ secrets.AINE_TOKEN }}
   run: |
-    npx -y @aine/iris-sdk scan . \
+    npx -y @all-in-eye/iris-sdk scan . \
       --upload \
       --service svc:orders \
       --version "${{ github.sha }}" \
@@ -227,7 +227,7 @@ aine-publish:
 
 ---
 
-## Опциональный программный API `@aine/iris-sdk` (для архитектурных тестов)
+## Опциональный программный API `@all-in-eye/iris-sdk` (для архитектурных тестов)
 
 Если вы хотите запускать проверки архитектуры внутри собственного TypeScript/Node-набора тестов:
 
@@ -236,7 +236,7 @@ import {
   analyzeService,
   AineClient,
   buildAineDeepLinks,
-} from "@aine/iris-sdk";
+} from "@all-in-eye/iris-sdk";
 
 const { facts, language } = await analyzeService({
   root: "./services/orders",

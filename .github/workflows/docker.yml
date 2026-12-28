@@ -1,6 +1,6 @@
 name: SDK Docker Image
 
-# Builds and publishes the @aine/iris-sdk Docker image to GHCR independently of macOS VSIX runners.
+# Builds and publishes the @all-in-eye/iris-sdk Docker image to GHCR independently of macOS VSIX runners.
 on:
   workflow_dispatch:
     inputs:
@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Build @aine/iris-sdk Docker image
+      - name: Build @all-in-eye/iris-sdk Docker image
         run: docker build -t ghcr.io/honestarchitector/iris-sdk:latest ./sdk
       - name: Determine release tag
         id: meta
@@ -37,7 +37,7 @@ jobs:
             echo "tag=" >> "$GITHUB_OUTPUT"
           fi
       - if: ${{ steps.meta.outputs.tag != '' }}
-        name: Push @aine/iris-sdk Docker image to GHCR
+        name: Push @all-in-eye/iris-sdk Docker image to GHCR
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.meta.outputs.tag }}

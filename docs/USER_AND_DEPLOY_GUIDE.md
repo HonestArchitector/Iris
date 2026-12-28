@@ -52,19 +52,19 @@
 
 ---
 
-## 2. Работа с Zero-SDK CLI (`iris` / `iris-cli`) и опциональным `@aine/iris-sdk`
+## 2. Работа с Zero-SDK CLI (`iris` / `iris-cli`) и опциональным `@all-in-eye/iris-sdk`
 
 Пакет `sdk/` работает **без IDE**, **без Score** и **без единой зависимости в runtime-коде сервиса** — он экспортирует строго объективные архитектурные факты по контракту `iris-facts.schema.json` (`1.0.0`) и публикует их в **All In Eye (AINE)** (`HonestArchitector/All-In-Eye`, бинарники `aine`, `aine-pr`, `aine-mcp`). Прежние команды `iris-cli` и `iris` работают как полные алиасы `iris` / `iris-cli`.
 
-> Программный API `@aine/iris-sdk` остаётся опциональным режимом для команд, которые хотят писать архитектурные тесты прямо в коде.
+> Программный API `@all-in-eye/iris-sdk` остаётся опциональным режимом для команд, которые хотят писать архитектурные тесты прямо в коде.
 
 ### Локальное сканирование и проверка `facts.json`
 ```bash
 # С использованием локальных анализаторов или автозагрузки паков
-npx -y @aine/iris-sdk scan ./src --out facts.json --download-packs
+npx -y @all-in-eye/iris-sdk scan ./src --out facts.json --download-packs
 
 # Проверка по JSON Schema (1.0.0)
-npx -y @aine/iris-sdk validate facts.json
+npx -y @all-in-eye/iris-sdk validate facts.json
 ```
 
 ### Конфигурация `iris.aine.json`
@@ -107,7 +107,7 @@ npx -y @aine/iris-sdk validate facts.json
 
 ### Сканирование и публикация в All In Eye (AINE) одной командой
 ```bash
-npx -y @aine/iris-sdk scan ./src \
+npx -y @all-in-eye/iris-sdk scan ./src \
   --upload \
   --aine-url https://aine.internal \
   --version v1.4.2 \

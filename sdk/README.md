@@ -1,10 +1,10 @@
-# `iris` / `iris-cli` & `@aine/iris-sdk` — Zero-SDK Static Architecture CLI & SDK
+# `iris` / `iris-cli` & `@all-in-eye/iris-sdk` — Zero-SDK Static Architecture CLI & SDK
 
 **English** · [Русский](README.ru.md)
 
 Platform-independent static architecture CLI and optional SDK for **Iris** *(by All In Eye, formerly Iris; D-078, D-079)* — binaries `iris`, `iris-cli` for exporting [`iris-facts.schema.json`](contracts/iris-facts.schema.json) (`1.0.0`) and publishing service snapshots to **[All In Eye (AINE)](https://github.com/HonestArchitector/All-In-Eye)** from any repository or CI/CD pipeline (GitHub Actions, GitLab CI, Jenkins, Azure DevOps) — **with zero dependencies in your service runtime code**, without an IDE, and strictly without subjective scores or pass/fail verdicts (D-021).
 
-> **Zero-SDK first:** In CI/CD, run standalone `iris` / `iris-cli` (via `npx` or Docker) — your service never imports any library. The programmatic `@aine/iris-sdk` API below is strictly optional for teams that want to write architecture tests directly in TypeScript/Node.
+> **Zero-SDK first:** In CI/CD, run standalone `iris` / `iris-cli` (via `npx` or Docker) — your service never imports any library. The programmatic `@all-in-eye/iris-sdk` API below is strictly optional for teams that want to write architecture tests directly in TypeScript/Node.
 
 Supported languages out of the box (via Iris native analyzers): **Go, C#, TypeScript, JavaScript, Python, Java, Kotlin, Ruby, Rust**, plus a clean `LanguageAdapter` extension point for additional languages.
 
@@ -14,18 +14,18 @@ Supported languages out of the box (via Iris native analyzers): **Go, C#, TypeSc
 
 ### 1. Scan a service and write `facts.json`
 ```bash
-npx -y @aine/iris-sdk scan ./src --out facts.json --download-packs
+npx -y @all-in-eye/iris-sdk scan ./src --out facts.json --download-packs
 ```
 (Or with global/Docker binary: `iris scan ./src --out facts.json --download-packs`.)
 
 ### 2. Validate `facts.json` against `iris-facts.schema.json` (`1.0.0`)
 ```bash
-npx -y @aine/iris-sdk validate facts.json
+npx -y @all-in-eye/iris-sdk validate facts.json
 ```
 
 ### 3. Scan & Upload to All In Eye (AINE) in one CI command
 ```bash
-npx -y @aine/iris-sdk scan ./src \
+npx -y @all-in-eye/iris-sdk scan ./src \
   --upload \
   --aine-url https://aine.internal \
   --service svc:orders \
@@ -150,7 +150,7 @@ Run `iris mcp` in **Claude Code, Cursor, Windsurf, Zed, or Neovim** to give any 
   "mcpServers": {
     "iris": {
       "command": "npx",
-      "args": ["-y", "@aine/iris-sdk", "mcp", "--root", ".", "--download-packs"]
+      "args": ["-y", "@all-in-eye/iris-sdk", "mcp", "--root", ".", "--download-packs"]
     }
   }
 }
@@ -162,7 +162,7 @@ Or against a pre-generated multi-language snapshot directory (e.g. `.iris/`) or 
   "mcpServers": {
     "iris": {
       "command": "npx",
-      "args": ["-y", "@aine/iris-sdk", "mcp", "--snapshot", ".iris", "--profile", "facts-readonly"]
+      "args": ["-y", "@all-in-eye/iris-sdk", "mcp", "--snapshot", ".iris", "--profile", "facts-readonly"]
     }
   }
 }
@@ -206,7 +206,7 @@ When pointing `--snapshot <dir>` at a full `.iris/` snapshot containing `<lang>.
     AINE_URL: ${{ secrets.AINE_URL }}
     AINE_TOKEN: ${{ secrets.AINE_TOKEN }}
   run: |
-    npx -y @aine/iris-sdk scan . \
+    npx -y @all-in-eye/iris-sdk scan . \
       --upload \
       --service svc:orders \
       --version "${{ github.sha }}" \
@@ -236,7 +236,7 @@ import {
   analyzeService,
   AineClient,
   buildAineDeepLinks,
-} from "@aine/iris-sdk";
+} from "@all-in-eye/iris-sdk";
 
 const { facts, language } = await analyzeService({
   root: "./services/orders",

@@ -4,7 +4,7 @@
 
 Общее ограничение всех этапов: платформа даёт статистику. Пороги приёмки и вердикты не вводятся.
 
-Состояние: этапы 1–36 завершены (см. `AGENTS.md` и `docs/roadmap-done.md`). Ядро VS Code (`extension/`, `0.1.0`, **Iris (All In Eye)** — мягкий ребрендинг D-079) оформлено по дизайн-системе All In Eye (Technical Blueprint Dark / Crisp Daylight Light) и включает встроенные панели **Structural Metrics** (D-072), чат-участников (`@iris-review`, `@iris-perf`, `@iris-arch`) и zero-dependency MCP-сервер (D-073), Вид архитектуры с 6 паттернами и `ARCH001` (D-076), цветные зоны Архитектуры типов, матрицу DSM, конкурентность `CON001–CON006` (D-075), умное исключение сторонних пакетов и пропуск минифицированных JS/TS-ассетов (`0.4.1`). Рядом развиваются `ci/` (`iris-ci` + `action.yml`, D-074) и платформонезависимый `sdk/` (Zero-SDK CLI `iris` / `iris-cli` + опциональный `@aine/iris-sdk` + автономный `iris mcp` для интеграции с **All In Eye (AINE)**, D-078). Все 8 нативных анализаторов (9 языков) проходят `conformance/runner`.
+Состояние: этапы 1–36 завершены (см. `AGENTS.md` и `docs/roadmap-done.md`). Ядро VS Code (`extension/`, `0.1.0`, **Iris (All In Eye)** — мягкий ребрендинг D-079) оформлено по дизайн-системе All In Eye (Technical Blueprint Dark / Crisp Daylight Light) и включает встроенные панели **Structural Metrics** (D-072), чат-участников (`@iris-review`, `@iris-perf`, `@iris-arch`) и zero-dependency MCP-сервер (D-073), Вид архитектуры с 6 паттернами и `ARCH001` (D-076), цветные зоны Архитектуры типов, матрицу DSM, конкурентность `CON001–CON006` (D-075), умное исключение сторонних пакетов и пропуск минифицированных JS/TS-ассетов (`0.4.1`). Рядом развиваются `ci/` (`iris-ci` + `action.yml`, D-074) и платформонезависимый `sdk/` (Zero-SDK CLI `iris` / `iris-cli` + опциональный `@all-in-eye/iris-sdk` + автономный `iris mcp` для интеграции с **All In Eye (AINE)**, D-078). Все 8 нативных анализаторов (9 языков) проходят `conformance/runner`.
 
 Порядок (D-049, D-050): сначала всё, что меняет контракты (этапы 9–11), потом языки. Тогда каждый новый анализатор с первого дня реализует практики, ключи сообщений и члены типов, и не приходится догонять старые. Языки идут по отношению аудитории к стоимости: TypeScript и JavaScript не требуют от пользователя своей среды, Ruby — меньшая аудитория; C++ отменён (D-060). Выпуск — последним, когда всё это готово.
 
@@ -285,11 +285,11 @@
 
 Готово, когда: `cargo test` в `analyzers/rust/`, `npm run validate` и `npm run all` (с Rust) в `conformance/runner`, `check-boundary` и `check-l10n` в `extension/` проходят; пакет `iris-rust` собирается и работает без `iris.json`.
 
-## Этап 37 (`0.1.1`). Публикация `@aine/iris-sdk` в npm и контракт полноты анализа (`completeness`, D-082) — 37a: workflow готов, ждёт настройки npm OIDC; 37b: сделано
+## Этап 37 (`0.1.1`). Публикация `@all-in-eye/iris-sdk` в npm и контракт полноты анализа (`completeness`, D-082) — 37a: workflow готов, ждёт настройки npm OIDC; 37b: сделано
 
-Цель: закрыть 404 при установке через `npx @aine/iris-sdk` и гарантировать, что `sdk/` (`iris` / `iris-cli`) и `ci/` (`iris-ci`) не маскируют пропущенные, частичные или упавшие анализаторы молчаливым кодом выхода `0` (строго в рамках D-021 — находки и баллы код выхода не меняют).
+Цель: закрыть 404 при установке через `npx @all-in-eye/iris-sdk` и гарантировать, что `sdk/` (`iris` / `iris-cli`) и `ci/` (`iris-ci`) не маскируют пропущенные, частичные или упавшие анализаторы молчаливым кодом выхода `0` (строго в рамках D-021 — находки и баллы код выхода не меняют).
 
-- **37a — Поставка `@aine/iris-sdk` в npm:**
+- **37a — Поставка `@all-in-eye/iris-sdk` в npm:**
   - `.github/workflows/npm.yml`: `typecheck`, `build`, `test`, smoke-проверка упакованного `.tgz` (`iris --help`, `iris-cli --help`) и публикация `--provenance --access public` по тегам `v*` и `workflow_dispatch`.
   - Синхронное обновление `sdk/README.md` и `sdk/README.ru.md` (добавлен Rust, убрана опечатка `iris.aine.json`, задокументированы `completeness`, `--allow-partial`, операционные коды выхода и npm provenance / offline `--analyzers-dir`).
 - **37b — Контракт `completeness` и операционные коды выхода (D-082):**

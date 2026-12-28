@@ -175,7 +175,7 @@ node ci/src/cli.ts --workspace iris.json --out .iris --baseline baseline.json   
 
 The comparison goes by `partialFingerprints["iris/v1"]`; the result is `diff.json` and a report section: new, gone, unchanged. Exit code: 0 — the reports are complete, including when an analyzer gave a partial result; 1 — an analyzer did not finish, and the report says so; 2 — a usage error; 3 — no workspace file. The number of findings and new findings do not affect the code (D-021).
 
-2. **`sdk/` (`iris` / `iris-cli` and optional `@aine/iris-sdk`, D-078; see [sdk/README.md](../sdk/README.md))** — Zero-SDK standalone CLI and optional TypeScript library that exports strictly factual `facts.json` (`iris-facts.schema.json`, `schemaVersion: "1.0.0"`, zero Score) with modules, layers, edges, types, and `resourceBindings`, and publishes snapshots to **All In Eye (AINE)** (`POST /api/services/{serviceId}/snapshot`, configured via `iris.aine.json` or `AINE_URL` / `AINE_TOKEN`).
+2. **`sdk/` (`iris` / `iris-cli` and optional `@all-in-eye/iris-sdk`, D-078; see [sdk/README.md](../sdk/README.md))** — Zero-SDK standalone CLI and optional TypeScript library that exports strictly factual `facts.json` (`iris-facts.schema.json`, `schemaVersion: "1.0.0"`, zero Score) with modules, layers, edges, types, and `resourceBindings`, and publishes snapshots to **All In Eye (AINE)** (`POST /api/services/{serviceId}/snapshot`, configured via `iris.aine.json` or `AINE_URL` / `AINE_TOKEN`).
 
 ## The VS Code extension
 
