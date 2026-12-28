@@ -17,6 +17,7 @@ import {
   resolveServiceTargets,
   validateAineFacts,
   type AineFacts,
+  type AnalysisCompleteness,
   type IrisAineConfig,
 } from "../index.ts";
 
@@ -42,7 +43,15 @@ Common options:
   --cache-dir <dir>         Cache directory for downloaded packs
   --no-types                Omit types and typeEdges from exported facts.json
   --no-bindings             Disable static resourceBindings source scanner
-  --json                    Print machine-readable JSON summary
+  --allow-partial           Exit 0 when completeness is partial or incomplete (no failures)
+  --json                    Print machine-readable JSON summary (includes completeness)
+
+Exit codes (operational completeness only — findings never change exit code, D-021/D-082):
+  0  complete analysis (or partial/incomplete with --allow-partial and no failures)
+  1  analyzer execution failure or invalid output
+  2  invalid CLI arguments
+  3  missing input file or root directory
+  4  incomplete or partial analysis (skipped/partial analyzers)
 
 Scan / Export options:
   --out <file>              Output path for facts.json (default for export/scan without --upload: facts.json, or '-' for stdout)
@@ -79,7 +88,7 @@ const VALUE_FLAGS = new Set([
 ]);
 
 const BOOL_FLAGS = new Set([
-  "download-packs", "no-types", "no-bindings", "snapshot-release", "dry-run", "json", "help", "upload",
+  "download-packs", "no-types", "no-bindings", "snapshot-release", "dry-run", "json", "help", "upload", "allow-partial",
 ]);
 
 function parseArgs(argv: string[]): ParsedArgs | undefined {
@@ -161,6 +170,28 @@ function writeFactsOutput(outPath: string, facts: AineFacts, language: string, s
   }
 }
 
+/** Emits completeness warnings/errors to stderr and returns the operational exit code (D-082). */
+function reportCompleteness(completeness: AnalysisCompleteness, allowPartial: boolean): number {
+  if (completeness.partialLanguages.length > 0) {
+    console.error(`warning: partial analysis for ${completeness.partialLanguages.join(", ")} (some files could not be parsed)`);
+  }
+  for (const s of completeness.skipped) {
+    console.error(`warning: skipped ${s.language}: ${s.reason}`);
+  }
+  for (const f of completeness.failures) {
+    console.error(`error: ${f.language}: ${f.message}`);
+  }
+  if (completeness.failures.length > 0) return 1;
+  if (!allowPartial && completeness.status !== "complete") return 4;
+  return 0;
+}
+
+function mergeExitCode(current: number, next: number): number {
+  if (current === 1 || next === 1) return 1;
+  if (current === 4 || next === 4) return 4;
+  return 0;
+}
+
 async function runExport(args: ParsedArgs, deprecations: DeprecationReporter): Promise<number> {
   const { config, baseDir } = loadConfigWithWarning(args.values.config, deprecations);
   const rootOverride = args.values.root ?? args.positional[0];
@@ -177,6 +208,8 @@ async function runExport(args: ParsedArgs, deprecations: DeprecationReporter): P
   const downloadPacks = args.flags.has("download-packs") || config.downloadPacks === true;
   const release = args.values.release ?? config.release;
   const cacheDir = args.values["cache-dir"] ?? config.cacheDir;
+  const asJson = args.flags.has("json");
+  const allowPartial = args.flags.has("allow-partial");
 
   const target = targets[0];
   const result = await analyzeService({
@@ -195,8 +228,19 @@ async function runExport(args: ParsedArgs, deprecations: DeprecationReporter): P
   });
 
   const outPath = args.values.out ?? "facts.json";
-  writeFactsOutput(outPath, result.facts, result.language, false);
-  return 0;
+  writeFactsOutput(outPath, result.facts, result.language, asJson);
+  if (asJson && outPath !== "-") {
+    console.log(JSON.stringify({
+      out: outPath,
+      language: result.language,
+      modules: result.facts.modules.length,
+      edges: result.facts.edges?.length ?? 0,
+      types: result.facts.types?.length ?? 0,
+      bindings: result.facts.resourceBindings?.length ?? 0,
+      completeness: result.completeness,
+    }, null, 2));
+  }
+  return reportCompleteness(result.completeness, allowPartial);
 }
 
 async function runScan(args: ParsedArgs, deprecations: DeprecationReporter): Promise<number> {
@@ -209,6 +253,7 @@ async function runScan(args: ParsedArgs, deprecations: DeprecationReporter): Pro
   const version = args.values.version ?? process.env.IRIS_VERSION ?? "latest";
   const dryRun = args.flags.has("dry-run");
   const asJson = args.flags.has("json");
+  const allowPartial = args.flags.has("allow-partial");
   const outPath = args.values.out;
 
   if (!aineUrl) {
@@ -242,7 +287,9 @@ async function runScan(args: ParsedArgs, deprecations: DeprecationReporter): Pro
     architectureUrl: string;
     focusUrl: string;
     dryRun: boolean;
+    completeness: AnalysisCompleteness;
   }[] = [];
+  let exitCode = 0;
 
   for (let i = 0; i < targets.length; i++) {
     const target = targets[i];
@@ -260,6 +307,7 @@ async function runScan(args: ParsedArgs, deprecations: DeprecationReporter): Pro
       layerRules: target.layerRules,
       explicitBindings: target.resourceBindings,
     });
+    exitCode = mergeExitCode(exitCode, reportCompleteness(result.completeness, allowPartial));
 
     let writtenOut: string | undefined;
     if (outPath && outPath !== "-") {
@@ -288,6 +336,7 @@ async function runScan(args: ParsedArgs, deprecations: DeprecationReporter): Pro
       architectureUrl: links.architectureUrl,
       focusUrl: links.focusUrl,
       dryRun,
+      completeness: result.completeness,
     });
   }
 
@@ -312,7 +361,7 @@ async function runScan(args: ParsedArgs, deprecations: DeprecationReporter): Pro
       console.log(`recorded release topology snapshot: ${version}`);
     }
   }
-  return 0;
+  return exitCode;
 }
 
 async function runPublish(args: ParsedArgs, deprecations: DeprecationReporter): Promise<number> {
@@ -321,6 +370,7 @@ async function runPublish(args: ParsedArgs, deprecations: DeprecationReporter): 
   const version = args.values.version ?? process.env.IRIS_VERSION ?? "latest";
   const dryRun = args.flags.has("dry-run");
   const asJson = args.flags.has("json");
+  const allowPartial = args.flags.has("allow-partial");
 
   if (!aineUrl) {
     console.error("error: --aine-url (or AINE_URL / aineUrl in iris.aine.json) is required");
@@ -337,7 +387,9 @@ async function runPublish(args: ParsedArgs, deprecations: DeprecationReporter): 
     architectureUrl: string;
     focusUrl: string;
     dryRun: boolean;
+    completeness?: AnalysisCompleteness;
   }[] = [];
+  let exitCode = 0;
 
   if (args.values.facts) {
     const factsPath = path.resolve(args.values.facts);
@@ -401,6 +453,7 @@ async function runPublish(args: ParsedArgs, deprecations: DeprecationReporter): 
         layerRules: target.layerRules,
         explicitBindings: target.resourceBindings,
       });
+      exitCode = mergeExitCode(exitCode, reportCompleteness(result.completeness, allowPartial));
 
       if (!dryRun) {
         await client.publishServiceSnapshot(target.id, {
@@ -420,6 +473,7 @@ async function runPublish(args: ParsedArgs, deprecations: DeprecationReporter): 
         architectureUrl: links.architectureUrl,
         focusUrl: links.focusUrl,
         dryRun,
+        completeness: result.completeness,
       });
     }
   }
@@ -445,7 +499,7 @@ async function runPublish(args: ParsedArgs, deprecations: DeprecationReporter): 
       console.log(`recorded release topology snapshot: ${version}`);
     }
   }
-  return 0;
+  return exitCode;
 }
 
 async function runSnapshot(args: ParsedArgs, deprecations: DeprecationReporter): Promise<number> {
@@ -532,6 +586,7 @@ async function runMcp(args: ParsedArgs, deprecations: DeprecationReporter): Prom
       layerRules: target.layerRules,
       explicitBindings: target.resourceBindings,
     });
+    reportCompleteness(result.completeness, true);
     return result.facts;
   };
 

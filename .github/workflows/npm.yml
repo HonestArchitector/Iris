@@ -1,0 +1,56 @@
+name: Publish SDK to npm
+
+# Publishes @aine/iris-sdk (binaries: iris, iris-cli) to npm with provenance on release tags v*
+# or manually via workflow_dispatch (with optional dry_run).
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build, test, and smoke-test tarball without publishing to npm
+        type: boolean
+        required: false
+        default: false
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish-npm:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sdk
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22.18
+          registry-url: https://registry.npmjs.org
+      - name: Install dependencies
+        run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Build
+        run: npm run build
+      - name: Test
+        run: npm test
+      - name: Smoke-test packed tarball
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/npm-pack" "$RUNNER_TEMP/smoke"
+          npm pack --pack-destination "$RUNNER_TEMP/npm-pack"
+          tarball=$(ls "$RUNNER_TEMP/npm-pack"/*.tgz)
+          echo "Packed: $tarball"
+          cd "$RUNNER_TEMP/smoke"
+          npm init -y >/dev/null
+          npm install "$tarball"
+          npx --no-install iris --help
+          npx --no-install iris-cli --help
+      - if: ${{ github.event_name != 'workflow_dispatch' || !inputs.dry_run }}
+        name: Publish @aine/iris-sdk to npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --provenance --access public

@@ -9,6 +9,7 @@ import {
   AtlasClient,
   buildAineDeepLinks,
   buildAtlasDeepLinks,
+  buildCompleteness,
   buildFocusUrl,
   buildServiceArchitectureUrl,
   classifyModuleLayer,
@@ -320,6 +321,112 @@ describe("aine/deeplinks & client & CLI", () => {
       }
     } finally {
       server.close();
+    }
+  });
+});
+
+describe("completeness contract (D-082)", () => {
+  it("classifies complete, partial, and incomplete analysis outcomes deterministically", () => {
+    const goFacts = sampleRawFacts();
+    const goRun = { language: "go", facts: goFacts, partial: false };
+    const pyPartial = { language: "python", facts: goFacts, partial: true };
+
+    const complete = buildCompleteness([goRun], [], []);
+    assert.equal(complete.status, "complete");
+    assert.deepEqual(complete.detectedLanguages, ["go"]);
+    assert.deepEqual(complete.analyzedLanguages, ["go"]);
+    assert.deepEqual(complete.partialLanguages, []);
+
+    const fromPartial = buildCompleteness([goRun, pyPartial], [], []);
+    assert.equal(fromPartial.status, "partial");
+    assert.deepEqual(fromPartial.detectedLanguages, ["go", "python"]);
+    assert.deepEqual(fromPartial.partialLanguages, ["python"]);
+
+    const fromSkipped = buildCompleteness([goRun], [{ language: "python", reason: "pack missing" }], []);
+    assert.equal(fromSkipped.status, "partial");
+    assert.deepEqual(fromSkipped.detectedLanguages, ["go", "python"]);
+    assert.deepEqual(fromSkipped.analyzedLanguages, ["go"]);
+
+    const fromFailure = buildCompleteness([goRun], [], [{ language: "typescript", message: "boom" }]);
+    assert.equal(fromFailure.status, "partial");
+    assert.deepEqual(fromFailure.detectedLanguages, ["go", "typescript"]);
+
+    const incomplete = buildCompleteness([], [{ language: "go", reason: "pack missing" }], [{ language: "*", message: "missing" }]);
+    assert.equal(incomplete.status, "incomplete");
+    assert.deepEqual(incomplete.detectedLanguages, ["go"]);
+    assert.deepEqual(incomplete.analyzedLanguages, []);
+  });
+
+  it("reports partial exit code 4, honors --allow-partial, and returns 1 on analyzer failures in CLI export", async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "iris-sdk-comp-"));
+    try {
+      const okFacts = JSON.stringify(sampleRawFacts());
+      const writeMock = (file: string, body: string, code: number, errText = "") => {
+        fs.writeFileSync(
+          path.join(tmpDir, file),
+          `if (${JSON.stringify(errText)}) console.error(${JSON.stringify(errText)});\n` +
+          (code === 0 || code === 4 ? `console.log(${JSON.stringify(body)});\n` : "") +
+          `process.exitCode = ${code};\n`,
+        );
+      };
+
+      const runExportWithMock = async (analyzers: { language: string; command: string[] }[], extraArgs: string[] = []) => {
+        fs.writeFileSync(path.join(tmpDir, "iris.json"), JSON.stringify({ schemaVersion: "1.0.0", analyzers }));
+        const outFile = path.join(tmpDir, "facts.json");
+        const stdoutLines: string[] = [];
+        const stderrLines: string[] = [];
+        const origLog = console.log;
+        const origErr = console.error;
+        console.log = (...a: unknown[]) => { stdoutLines.push(a.join(" ")); };
+        console.error = (...a: unknown[]) => { stderrLines.push(a.join(" ")); };
+        let code: number;
+        try {
+          code = await cliMain(["export", tmpDir, "--out", outFile, "--json", ...extraArgs]);
+        } finally {
+          console.log = origLog;
+          console.error = origErr;
+        }
+        return {
+          code,
+          stdout: stdoutLines.join("\n"),
+          stderr: stderrLines.join("\n"),
+        };
+      };
+
+      // Partial analyzer (exit code 4) -> CLI exit code 4 + warning on stderr + completeness in JSON
+      writeMock("partial.mjs", okFacts, 4);
+      const partialRes = await runExportWithMock([{ language: "go", command: [process.execPath, path.join(tmpDir, "partial.mjs")] }]);
+      assert.equal(partialRes.code, 4);
+      assert.match(partialRes.stderr, /warning: partial analysis for go/);
+      const partialJson = JSON.parse(partialRes.stdout);
+      assert.equal(partialJson.completeness.status, "partial");
+      assert.deepEqual(partialJson.completeness.partialLanguages, ["go"]);
+
+      // Same partial analyzer with --allow-partial -> CLI exit code 0, completeness remains partial
+      const allowRes = await runExportWithMock(
+        [{ language: "go", command: [process.execPath, path.join(tmpDir, "partial.mjs")] }],
+        ["--allow-partial"],
+      );
+      assert.equal(allowRes.code, 0);
+      assert.match(allowRes.stderr, /warning: partial analysis for go/);
+      assert.equal(JSON.parse(allowRes.stdout).completeness.status, "partial");
+
+      // One healthy analyzer + one failing analyzer -> CLI exit code 1 + failure recorded in completeness
+      writeMock("ok.mjs", okFacts, 0);
+      writeMock("fail.mjs", "", 1, "boom");
+      const failRes = await runExportWithMock([
+        { language: "go", command: [process.execPath, path.join(tmpDir, "ok.mjs")] },
+        { language: "python", command: [process.execPath, path.join(tmpDir, "fail.mjs")] },
+      ]);
+      assert.equal(failRes.code, 1);
+      assert.match(failRes.stderr, /error: python:/);
+      const failJson = JSON.parse(failRes.stdout);
+      assert.equal(failJson.completeness.status, "partial");
+      assert.deepEqual(failJson.completeness.analyzedLanguages, ["go"]);
+      assert.equal(failJson.completeness.failures.length, 1);
+      assert.equal(failJson.completeness.failures[0].language, "python");
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
 });

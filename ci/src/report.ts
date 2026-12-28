@@ -2,6 +2,7 @@
 // shown with its derivation, and the output is deterministic.
 import type { Comparison, Finding } from "./baseline.ts";
 import { findingsOf } from "./baseline.ts";
+import type { SkippedAnalyzer } from "./discover.ts";
 import { findingText } from "./l10n.ts";
 import type { Translate } from "./l10n.ts";
 import { translator } from "./l10n.ts";
@@ -33,7 +34,7 @@ function word(value: string, t: Translate): string {
   return words[value] ?? value;
 }
 
-function sections(runs: Run[], failures: RunFailure[], comparison: Comparison | undefined, t: Translate): Section[] {
+function sections(runs: Run[], failures: RunFailure[], comparison: Comparison | undefined, t: Translate, skipped: readonly SkippedAnalyzer[] = []): Section[] {
   const text = (f: Finding) => findingText(f.ruleId, f.template, f.message, t.locale);
   const result: Section[] = runs.map((run) => {
     const facts = run.facts;
@@ -75,14 +76,20 @@ function sections(runs: Run[], failures: RunFailure[], comparison: Comparison | 
       ],
     });
   }
+  if (runs.length === 0) {
+    result.push({ title: t("Iris — Architectural Summary"), lines: [t("No supported source files were analyzed.")], tables: [] });
+  }
+  if (skipped.length) {
+    result.push({ title: t("Skipped analyzers"), lines: skipped.map((s) => `${s.language}: ${s.reason}`), tables: [] });
+  }
   if (failures.length) result.push({ title: t("Analyzers that did not finish"), lines: failures.map((f) => `${f.language}: ${f.message}`), tables: [] });
   return result;
 }
 
-export function renderMarkdown(runs: Run[], failures: RunFailure[], comparison?: Comparison, t: Translate = translator("en")): string {
+export function renderMarkdown(runs: Run[], failures: RunFailure[], comparison?: Comparison, t: Translate = translator("en"), skipped: readonly SkippedAnalyzer[] = []): string {
   const cell = (text: string) => text.replaceAll("|", "\\|").replaceAll("\n", " ");
   const out = [`# ${t("Iris report")}`, ""];
-  for (const section of sections(runs, failures, comparison, t)) {
+  for (const section of sections(runs, failures, comparison, t, skipped)) {
     out.push(`## ${section.title}`, "", ...section.lines.flatMap((line) => [line, ""]));
     for (const table of section.tables) {
       if (!table.rows.length) continue;
@@ -96,9 +103,9 @@ export function renderMarkdown(runs: Run[], failures: RunFailure[], comparison?:
 
 const escape = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
-export function renderHtml(runs: Run[], failures: RunFailure[], comparison?: Comparison, t: Translate = translator("en")): string {
+export function renderHtml(runs: Run[], failures: RunFailure[], comparison?: Comparison, t: Translate = translator("en"), skipped: readonly SkippedAnalyzer[] = []): string {
   const body: string[] = [];
-  for (const section of sections(runs, failures, comparison, t)) {
+  for (const section of sections(runs, failures, comparison, t, skipped)) {
     body.push(`<h2>${escape(section.title)}</h2>`, ...section.lines.map((line) => `<p>${escape(line)}</p>`));
     for (const table of section.tables) {
       if (!table.rows.length) continue;

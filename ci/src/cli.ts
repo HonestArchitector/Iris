@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // iris-ci: runs Iris analyzers without an IDE (with or without iris.json, D-074) and writes facts, SARIF,
 // Markdown/HTML reports, architectural summary and PR comment.
-// The exit code never depends on findings or on the score (D-021): 0 means the reports are complete.
+// The exit code never depends on findings or on the score (D-021): it reflects only operational completeness (D-082).
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,13 +19,13 @@ import { summarizeArchitecture } from "./score.ts";
 const usage =
   "Usage: iris-ci [--workspace iris.json] [--root <dir>] [--out .iris] [--baseline <file>] " +
   "[--write-baseline <file>] [--pr-comment <file>] [--analyzers-dir <dir>] [--download-packs] " +
-  "[--release <tag>] [--cache-dir <dir>] [--locale en|ru]";
+  "[--release <tag>] [--cache-dir <dir>] [--locale en|ru] [--allow-partial]";
 
 const ValueFlags = new Set([
   "workspace", "root", "out", "baseline", "write-baseline", "pr-comment",
   "analyzers-dir", "release", "cache-dir", "locale",
 ]);
-const BoolFlags = new Set(["download-packs", "help"]);
+const BoolFlags = new Set(["download-packs", "allow-partial", "help"]);
 
 interface CliOptions {
   workspace?: string;
@@ -36,14 +36,59 @@ interface CliOptions {
   prComment?: string;
   analyzersDir?: string;
   downloadPacks: boolean;
+  allowPartial: boolean;
   release?: string;
   cacheDir?: string;
   locale: string;
   help: boolean;
 }
 
+export type CompletenessStatus = "complete" | "partial" | "incomplete";
+
+export interface AnalysisCompleteness {
+  status: CompletenessStatus;
+  detectedLanguages: string[];
+  analyzedLanguages: string[];
+  partialLanguages: string[];
+  skipped: SkippedAnalyzer[];
+  failures: RunFailure[];
+}
+
+function uniqueSorted(values: Iterable<string>): string[] {
+  return [...new Set(values)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+}
+
+export function buildCompleteness(
+  runs: readonly Run[],
+  skipped: readonly SkippedAnalyzer[],
+  failures: readonly RunFailure[],
+): AnalysisCompleteness {
+  const analyzedLanguages = uniqueSorted(runs.map((r) => r.language));
+  const partialLanguages = uniqueSorted(runs.filter((r) => r.partial).map((r) => r.language));
+  const detectedLanguages = uniqueSorted([
+    ...analyzedLanguages,
+    ...skipped.map((s) => s.language),
+    ...failures.map((f) => f.language),
+  ].filter((lang) => lang !== "*"));
+
+  const status: CompletenessStatus = analyzedLanguages.length === 0
+    ? "incomplete"
+    : partialLanguages.length === 0 && skipped.length === 0 && failures.length === 0
+      ? "complete"
+      : "partial";
+
+  return {
+    status,
+    detectedLanguages,
+    analyzedLanguages,
+    partialLanguages,
+    skipped: [...skipped],
+    failures: [...failures],
+  };
+}
+
 function parse(args: string[]): CliOptions | undefined {
-  const options: CliOptions = { root: ".", out: ".iris", locale: "en", downloadPacks: false, help: false };
+  const options: CliOptions = { root: ".", out: ".iris", locale: "en", downloadPacks: false, allowPartial: false, help: false };
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === "-h" || arg === "--help") {
@@ -54,6 +99,7 @@ function parse(args: string[]): CliOptions | undefined {
     const name = arg.slice(2);
     if (BoolFlags.has(name)) {
       if (name === "download-packs") options.downloadPacks = true;
+      if (name === "allow-partial") options.allowPartial = true;
       continue;
     }
     if (!ValueFlags.has(name) || args[i + 1] === undefined) return undefined;
@@ -141,8 +187,10 @@ export async function main(args: string[]): Promise<number> {
     : undefined;
   if (options.baseline && !comparison) console.error(`note: no baseline at ${options.baseline}, nothing to compare with`);
 
-  fs.writeFileSync(path.join(options.out, "report.md"), renderMarkdown(runs, failures, comparison, t));
-  fs.writeFileSync(path.join(options.out, "report.html"), renderHtml(runs, failures, comparison, t));
+  const completeness = buildCompleteness(runs, skipped, failures);
+
+  fs.writeFileSync(path.join(options.out, "report.md"), renderMarkdown(runs, failures, comparison, t, skipped));
+  fs.writeFileSync(path.join(options.out, "report.html"), renderHtml(runs, failures, comparison, t, skipped));
   const prComment = renderPrComment({ runs, architecture, failures, skipped, comparison }, t);
   fs.writeFileSync(path.join(options.out, "pr-comment.md"), prComment);
   if (options.prComment) {
@@ -151,7 +199,7 @@ export async function main(args: string[]): Promise<number> {
   }
   fs.writeFileSync(
     path.join(options.out, "summary.json"),
-    JSON.stringify({ architecture, skipped, ...(comparison ? { comparison } : {}) }, null, 2) + "\n",
+    JSON.stringify({ completeness, architecture, skipped, failures, ...(comparison ? { comparison } : {}) }, null, 2) + "\n",
   );
   if (comparison) fs.writeFileSync(path.join(options.out, "diff.json"), JSON.stringify(comparison, null, 2) + "\n");
   if (options.writeBaseline) {
@@ -168,7 +216,16 @@ export async function main(args: string[]): Promise<number> {
   for (const s of skipped) console.log(`skipped: ${s.language}: ${s.reason}`);
   if (comparison) console.log(`baseline: ${comparison.added.length} new, ${comparison.removed.length} gone, ${comparison.unchanged} unchanged`);
   for (const failure of failures) console.error(`error: ${failure.language}: ${failure.message}`);
-  return failures.length ? 1 : 0;
+  if (completeness.status !== "complete") {
+    const parts = [`status: ${completeness.status}`];
+    if (completeness.partialLanguages.length) parts.push(`partial: ${completeness.partialLanguages.join(", ")}`);
+    if (completeness.skipped.length) parts.push(`skipped: ${completeness.skipped.map((s) => s.language).join(", ")}`);
+    if (completeness.failures.length) parts.push(`failed: ${completeness.failures.map((f) => f.language).join(", ")}`);
+    console.error(`warning: incomplete analysis (${parts.join("; ")})`);
+  }
+  if (failures.length > 0) return 1;
+  if (!options.allowPartial && completeness.status !== "complete") return 4;
+  return 0;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

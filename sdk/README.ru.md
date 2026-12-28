@@ -6,7 +6,7 @@
 
 > **Сначала Zero-SDK:** в CI/CD запускайте автономный `iris` / `iris-cli` (через `npx` или Docker) — ваш сервис не импортирует ни одной библиотеки. Программный API `@aine/iris-sdk` ниже полностью опционален и нужен только командам, которые хотят писать архитектурные тесты прямо на TypeScript/Node.
 
-Поддерживаемые языки из коробки (через нативные анализаторы Iris): **Go, C#, TypeScript, JavaScript, Python, Java, Kotlin, Ruby**, а также точка расширения `LanguageAdapter` для дополнительных языков (например, Rust).
+Поддерживаемые языки из коробки (через нативные анализаторы Iris): **Go, C#, TypeScript, JavaScript, Python, Java, Kotlin, Ruby, Rust**, а также точка расширения `LanguageAdapter` для дополнительных языков.
 
 ---
 
@@ -42,7 +42,7 @@ npx -y @aine/iris-sdk scan ./src \
 - `https://aine.internal/?workspace=production&service=svc%3Aorders&view=architecture`
 - `https://aine.internal/?workspace=production&focus=svc%3Aorders`
 
-> **Обратная совместимость:** прежние флаги, имена конфигов и переменные окружения (`--atlas-url`, `ATLAS_URL`, `ATLAS_TOKEN`, `ATLAS_WORKSPACE`, `IRIS_ATLAS_*`, `iris.aine.json`, `iris.aine.json`) продолжают работать как алиасы (`ATLAS_*` выводят однократное предупреждение в `stderr`, оставляя `stdout` чистым для `--json`).
+> **Обратная совместимость:** прежние флаги, имена конфигов и переменные окружения (`--atlas-url`, `ATLAS_URL`, `ATLAS_TOKEN`, `ATLAS_WORKSPACE`, `IRIS_ATLAS_*`, `iris.aine.json`) продолжают работать как алиасы (`ATLAS_*` выводят однократное предупреждение в `stderr`, оставляя `stdout` чистым для `--json`).
 
 ---
 
@@ -66,7 +66,7 @@ npx -y @aine/iris-sdk scan ./src \
 | `--root <папка>` | — | Корень сервиса (по умолчанию `.` или позиционный `[dir]`). |
 | `--config <файл>` | — | Путь к `iris.aine.json`. |
 | `--workspace-config <файл>` | — | Необязательный путь к `iris.json`. |
-| `--language <язык>` | — | Явно указать основной язык (`go`, `csharp`, `typescript`, `java`, `python`, `kotlin`, `ruby`, `javascript`). |
+| `--language <язык>` | — | Явно указать основной язык (`go`, `csharp`, `typescript`, `java`, `python`, `kotlin`, `ruby`, `javascript`, `rust`). |
 | `--analyzers-dir <папка>` | — | Локальная папка с `analyzers.json`, распакованными пакетами или `.vsix` (offline / Air-Gapped). |
 | `--download-packs` | — | Скачивать недостающие языковые пакеты из GitHub Releases. |
 | `--release <тег>` | — | Тег релиза GitHub для `--download-packs` (по умолчанию `latest`). |
@@ -80,7 +80,22 @@ npx -y @aine/iris-sdk scan ./src \
 | `--token <token>` | `AINE_TOKEN` | Bearer / API-токен (`Authorization: Bearer ...` + `X-Atlas-Token`). |
 | `--snapshot-release` | — | Дополнительно вызвать `POST /api/snapshots` с `{ "label": "<version>" }`. |
 | `--dry-run` | — | Проанализировать и провалидировать без отправки HTTP-запросов. |
-| `--json` | — | Вывести машиночитаемую сводку в формате JSON в `stdout`. |
+| `--allow-partial` | — | Возвращать `0` при неполном анализе (`partial` или `incomplete`), сохраняя предупреждения в `stderr` и поле `completeness` в JSON. |
+| `--json` | — | Вывести машиночитаемую сводку (включая `completeness`) в формате JSON в `stdout`. |
+
+### Операционные коды выхода и `completeness` (D-021, D-082)
+
+Находки, серьёзность и баллы **никогда** не влияют на код возврата (D-021). Коды отражают только операционную полноту выполнения:
+
+- `0` — анализ завершён полностью (`completeness.status: "complete"`), либо передан `--allow-partial` и нет упавших анализаторов.
+- `4` — неполный или частичный анализ (`partial` или `incomplete`: пропущены языковые анализаторы, нет проанализированных языков или частичный разбор файлов). Предупреждения выводятся в `stderr`.
+- `1` — сбой выполнения анализатора (`failures.length > 0`) или невалидный вывод.
+- `2` — ошибка аргументов CLI.
+- `3` — не найден входной файл или папка корня.
+
+С флагом `--json` команды `export`, `scan --upload` и `publish` возвращают объект `completeness`: `{ status, detectedLanguages, analyzedLanguages, partialLanguages, skipped, failures }`. Все предупреждения выводятся в `stderr`, не нарушая валидность JSON на `stdout` (и JSON-RPC в `iris mcp`).
+
+Релизные публикации через `.github/workflows/npm.yml` подписываются npm provenance (`--provenance`). Для закрытых (air-gapped) контуров заранее скачайте `.vsix`-пакеты, проверьте их SHA-256 и передайте `--analyzers-dir <dir>` без `--download-packs`.
 
 ---
 

@@ -285,6 +285,75 @@
 
 Готово, когда: `cargo test` в `analyzers/rust/`, `npm run validate` и `npm run all` (с Rust) в `conformance/runner`, `check-boundary` и `check-l10n` в `extension/` проходят; пакет `iris-rust` собирается и работает без `iris.json`.
 
+## Этап 37 (`0.1.1`). Публикация `@aine/iris-sdk` в npm и контракт полноты анализа (`completeness`, D-082) — 37a: workflow готов, ждёт настройки npm OIDC; 37b: сделано
+
+Цель: закрыть 404 при установке через `npx @aine/iris-sdk` и гарантировать, что `sdk/` (`iris` / `iris-cli`) и `ci/` (`iris-ci`) не маскируют пропущенные, частичные или упавшие анализаторы молчаливым кодом выхода `0` (строго в рамках D-021 — находки и баллы код выхода не меняют).
+
+- **37a — Поставка `@aine/iris-sdk` в npm:**
+  - `.github/workflows/npm.yml`: `typecheck`, `build`, `test`, smoke-проверка упакованного `.tgz` (`iris --help`, `iris-cli --help`) и публикация `--provenance --access public` по тегам `v*` и `workflow_dispatch`.
+  - Синхронное обновление `sdk/README.md` и `sdk/README.ru.md` (добавлен Rust, убрана опечатка `iris.aine.json`, задокументированы `completeness`, `--allow-partial`, операционные коды выхода и npm provenance / offline `--analyzers-dir`).
+- **37b — Контракт `completeness` и операционные коды выхода (D-082):**
+  - `sdk/src/index.ts`, `sdk/src/cli/index.ts`: типы и функция `buildCompleteness()`, поле `completeness` в `AnalyzeServiceResult` и `--json`-выводе (`export`/`scan`/`publish`), предупреждения в `stderr` (в том числе в `iris mcp`), код `4` при `partial`/`incomplete`, код `1` при `failures`, флаг `--allow-partial`.
+  - `ci/src/cli.ts`, `ci/src/report.ts`, `ci/src/github-pr.ts`, `ci/l10n/bundle.l10n.ru.json`: `completeness` и `failures` в `summary.json`, секция `Skipped analyzers` в `report.md`/`report.html`, предупреждение в `stderr`, код `4` при `partial`/`incomplete`, `--allow-partial`, построение базовой линии PR при коде `0` или `4`.
+
+Готово, когда: workflow публикации в npm собран и проверен локально (публикация активируется после настройки npm OIDC / `NPM_TOKEN`); при пропущенном или частичном анализаторе и `sdk/`, и `ci/` явно пишут предупреждение в `stderr`, заполняют `completeness` в JSON/отчётах и возвращают `4` (или `0` с `--allow-partial`); число находок не влияет на код выхода.
+
+## Этап 38 (`0.2.0`, часть 1). Одновременный мультиязычный standalone `iris mcp` и пагинация
+
+Цель: сделать standalone MCP-сервер (`sdk/`) полноценным для смешанных проектов (Go + TypeScript + Python и др.) и устойчивым к крупным репозиториям без изменения контракта `iris-facts.schema.json` (`1.0.0`).
+
+- **`analyzeWorkspace()` в `sdk/src/index.ts`:** возвращает все успешные языковые прогоны (`runs[]`), `skipped`, `failures` и `completeness`, сохраняя обратную совместимость `analyzeService()` / `iris export` / `iris publish`.
+- **Мультиязычный `IrisMcpServer` (`sdk/src/mcp/`):** работа поверх `WorkspaceSnapshot` (с адаптером для `FactsLoader`), поддержка `iris mcp --snapshot <dir>`, фильтр `language` и поле `language` во всех инструментах (`iris_overview`, `iris_modules`, `iris_dependencies`, `iris_cycles`, `iris_types`, `iris_resource_bindings`), блок `completeness` в `iris_overview`.
+- **Пагинация и выравнивание ошибок:** аргументы `limit`/`offset` и поля `total`/`hasMore` в списочных инструментах; возврат пользовательских ошибок через `isError: true` (единообразно с `extension/src/ai/mcp/server.ts`).
+
+Готово, когда: на смешанном проекте Go + TS + Python один `iris mcp` показывает все 3 языка и их циклы одновременно, поддерживает фильтрацию по `language` и пагинацию, отражает `completeness`, а `iris export` по-прежнему валиден по `iris-facts.schema.json` (`1.0.0`).
+
+## Этап 39 (`0.2.0`, часть 2). Ограниченные read-only профили MCP (`facts-readonly` / `workspace-live` / `full`, D-083)
+
+Цель: предоставить гарантированный read-only профиль MCP для AI-студий и сред с жёсткими требованиями безопасности — доступ к архитектурным фактам без произвольного чтения исходников и без побочного запуска процессов.
+
+- **Единые профили для `sdk/src/mcp/` и `extension/src/ai/mcp/`:**
+  - `--profile facts-readonly`: только готовые снимки (`--facts` / `--snapshot`); скрыты и заблокированы `iris_source`, `iris_changes`, `scanBindings` и subprocess-вызовы.
+  - `--profile workspace-live` (дефолт для `iris mcp <dir>`): архитектурные факты + инкрементальный пересчёт, без `iris_source`.
+  - `--profile full` (интерактивный VS Code или явный opt-in в CLI `extension/out/mcp/server.js`): полный набор инструментов.
+- **Прозрачность и аннотации протокола:** явная декларация активного профиля и ограничений в ответе `initialize`, MCP tool annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`), настройка `iris.mcp.profile` в `extension/package.json`.
+
+Готово, когда: в `--profile facts-readonly` оба сервера не показывают и блокируют `iris_source`/`iris_changes`, автотест подтверждает отсутствие чтения файлов вне каталога снимка и отсутствие `spawn`, `check-boundary` и `check-l10n` проходят.
+
+## Этап 40 (`0.3.0`, часть 1). Автоматический инкрементальный MCP refresh, свежесть и Git-метаданные (D-084)
+
+Цель: превратить standalone `iris mcp` в живой фоновый сервер для AI-агентов с автоматическим инкрементальным обновлением при правках файлов и явными метаданными свежести и Git-ревизии.
+
+- **Асинхронный инкрементальный запуск в `sdk/src/adapters/nativeAdapter.ts`:** переход с `spawnSync` на параллельный `spawn` с ограничением конкурентности, проверка `manifest.capabilities.incremental === true`, передача `--cache` / `--changed` по D-071 с прозрачным откатом к полному прогону.
+- **Watcher и политики обновления в `sdk/src/mcp/`:** debounce (300–500 мс), single-flight lock, `--refresh-policy lazy|eager|manual` (`lazy` по умолчанию в `workspace-live`), неблокирующий ответ на `ping` во время анализа.
+- **Метаданные свежести (`freshness`):** `analyzedAt`, `stale`, `staleLanguages`, `incremental`, `git: { commitSha, branch, dirty } | null` (синхронизировано со `snapshot.json` в `extension/` и `ci/`).
+
+Готово, когда: правка одного `.go` файла в смешанном проекте перезапускает только Go с `--cache`/`--changed`, серия быстрых сохранений схлопывается в один прогон, `ping` отвечает `<50 мс` во время анализа, а в `facts-readonly` watcher и `git` отключены.
+
+## Этап 41 (`0.3.0`, часть 2). Масштабируемость на крупных репозиториях и инкрементальный кэш Rust
+
+Цель: подтвердить стабильность и скорость Iris на крупных реальных полиглотных репозиториях (5k–50k файлов) и довести покрытие инкрементального кэша (D-071) до 8/8 анализаторов.
+
+- **`analyzers/rust/` (`capabilities.incremental: true`):** реализация `--cache` / `--changed` с побайтной идентичностью вывода относительно чистого прогона.
+- **Оптимизации `sdk/` и `ci/`:** учёт `.gitignore` и `BuiltInExcludes` в `walkProjectFiles()` (`sdk/`), параллельный запуск анализаторов в `ci/src/run.ts`, проверка SHA-256 при `--download-packs` (по `SHA256SUMS` релиза).
+- **Бенчмарки:** воспроизводимый прогон на крупных открытых полиглотных репозиториях (холодный и инкрементальный p50/p95, пиковая RAM, размер пагинированных ответов MCP).
+
+Готово, когда: Rust проходит conformance-тесты инкрементального кэша; `sdk/` учитывает `.gitignore`; `--download-packs` проверяет SHA-256 при наличии манифеста; на крупном репо (≥5 000 файлов) инкрементальный refresh по 1 файлу `<2s`, а пагинированный ответ MCP по умолчанию `≤64 КБ`.
+
+## Этап 42 (`0.4.0`). Консолидация контракта MCP (`sdk/` + `extension/`)
+
+Цель: устранить расхождение двух MCP-реализаций и открыть в standalone `iris mcp` богатые факты из `.iris/`-снимков (`iris_findings` с `confidence`, `iris_functions`, `iris_hotspots`, `iris_paradigms`) в рамках единых профилей безопасности.
+
+- Общая спецификация и conformance-тесты протокола MCP (единые имена аргументов, пагинация, `isError: true`, профили доступа).
+- Чтение полных `.iris/`-снимков (`facts` + `sarif`) в standalone `iris mcp` без добавления `iris_source` в `facts-readonly`.
+
+## Этап 43+ (Backlog)
+
+- Согласование или объединение npm-дистрибуции `iris` (`sdk/`) и `iris-ci` (`ci/`).
+- Docker-образы с предзагруженными популярными языковыми пакетами (например, Go + TS + Python) для мгновенного air-gapped старта.
+- Кросс-языковые связи (IPC / HTTP / Protobuf / `resourceBindings`) внутри одного полиглотного репозитория.
+- Подача `iris mcp` в публичные каталоги MCP (после закрытия этапов 37–39).
+
 ## Отложено
 
 Записано, чтобы не потерять; в этапы не входит, пока пользователь не решит иначе.

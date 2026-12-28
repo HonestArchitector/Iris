@@ -6,7 +6,7 @@ Platform-independent static architecture CLI and optional SDK for **Iris** *(by 
 
 > **Zero-SDK first:** In CI/CD, run standalone `iris` / `iris-cli` (via `npx` or Docker) — your service never imports any library. The programmatic `@aine/iris-sdk` API below is strictly optional for teams that want to write architecture tests directly in TypeScript/Node.
 
-Supported languages out of the box (via Iris native analyzers): **Go, C#, TypeScript, JavaScript, Python, Java, Kotlin, Ruby**, plus a clean `LanguageAdapter` extension point for additional languages (such as Rust).
+Supported languages out of the box (via Iris native analyzers): **Go, C#, TypeScript, JavaScript, Python, Java, Kotlin, Ruby, Rust**, plus a clean `LanguageAdapter` extension point for additional languages.
 
 ---
 
@@ -42,7 +42,7 @@ Output includes canonical deep-link URLs for PR comments and CI logs:
 - `https://aine.internal/?workspace=production&service=svc%3Aorders&view=architecture`
 - `https://aine.internal/?workspace=production&focus=svc%3Aorders`
 
-> **Backward compatibility:** Legacy flags, config filenames, and environment variables (`--atlas-url`, `ATLAS_URL`, `ATLAS_TOKEN`, `ATLAS_WORKSPACE`, `IRIS_ATLAS_*`, `iris.aine.json`, `iris.aine.json`) remain supported as aliases (`ATLAS_*` emit a one-time warning on `stderr`, keeping `stdout` clean for `--json`).
+> **Backward compatibility:** Legacy flags, config filenames, and environment variables (`--atlas-url`, `ATLAS_URL`, `ATLAS_TOKEN`, `ATLAS_WORKSPACE`, `IRIS_ATLAS_*`, `iris.aine.json`) remain supported as aliases (`ATLAS_*` emit a one-time warning on `stderr`, keeping `stdout` clean for `--json`).
 
 ---
 
@@ -66,7 +66,7 @@ Output includes canonical deep-link URLs for PR comments and CI logs:
 | `--root <dir>` | — | Service root directory (default: `.` or positional `[dir]`). |
 | `--config <file>` | — | Path to `iris.aine.json`. |
 | `--workspace-config <file>` | — | Optional path to `iris.json`. |
-| `--language <lang>` | — | Override primary language (`go`, `csharp`, `typescript`, `java`, `python`, `kotlin`, `ruby`, `javascript`). |
+| `--language <lang>` | — | Override primary language (`go`, `csharp`, `typescript`, `java`, `python`, `kotlin`, `ruby`, `javascript`, `rust`). |
 | `--analyzers-dir <dir>` | — | Local directory with `analyzers.json`, unpacked packs, or `.vsix` files (offline / Air-Gapped). |
 | `--download-packs` | — | Download missing language packs from GitHub Releases. |
 | `--release <tag>` | — | GitHub release tag for `--download-packs` (default: `latest`). |
@@ -80,7 +80,22 @@ Output includes canonical deep-link URLs for PR comments and CI logs:
 | `--token <token>` | `AINE_TOKEN` | Bearer / API token (`Authorization: Bearer ...` + `X-Atlas-Token`). |
 | `--snapshot-release` | — | Also call `POST /api/snapshots` with `{ "label": "<version>" }`. |
 | `--dry-run` | — | Analyze and validate without sending HTTP requests. |
-| `--json` | — | Print machine-readable JSON summary to `stdout`. |
+| `--allow-partial` | — | Exit `0` when analysis completeness is `partial` or `incomplete` (still reports warnings on `stderr` and `completeness` in JSON). |
+| `--json` | — | Print machine-readable JSON summary (including `completeness`) to `stdout`. |
+
+### Operational Exit Codes & Completeness (D-021, D-082)
+
+Findings, severity, and scores **never** change the exit code (D-021). Exit codes reflect only operational execution completeness:
+
+- `0` — analysis completed (`completeness.status: "complete"`), or `--allow-partial` was passed with no analyzer failures.
+- `4` — incomplete or partial analysis (`partial` or `incomplete`: skipped language analyzers, zero analyzed languages, or parser-level partial result). Warnings are printed to `stderr`.
+- `1` — analyzer execution failure (`failures.length > 0`) or invalid output.
+- `2` — invalid CLI arguments.
+- `3` — missing input file or root directory.
+
+With `--json`, `export`, `scan --upload`, and `publish` include a `completeness` object: `{ status, detectedLanguages, analyzedLanguages, partialLanguages, skipped, failures }`. All warnings go to `stderr` so `stdout` stays valid JSON (and clean JSON-RPC for `iris mcp`).
+
+Package releases published via `.github/workflows/npm.yml` include npm provenance (`--provenance`). For offline / air-gapped environments, pre-download `.vsix` packs, verify their SHA-256 checksums, and pass `--analyzers-dir <dir>` without `--download-packs`.
 
 ---
 

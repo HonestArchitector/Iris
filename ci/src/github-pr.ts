@@ -98,7 +98,7 @@ function buildBaseBaseline(root: string, baseRef: string, commonArgs: string[], 
 
     try {
       const code = await runCli([...commonArgs, "--root", worktreeDir, "--out", baseOutDir, "--write-baseline", baselineFile]);
-      return code === 0 && fs.existsSync(baselineFile);
+      return (code === 0 || code === 4) && fs.existsSync(baselineFile);
     } finally {
       git(["worktree", "remove", "--force", worktreeDir], root);
       fs.rmSync(tmp, { recursive: true, force: true });

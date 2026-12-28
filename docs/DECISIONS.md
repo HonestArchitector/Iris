@@ -84,6 +84,7 @@
 - [D-079](decisions/D-079.md) Мягкий ребрендинг Nomos → Iris (`v0.5.0`) и принятие дизайн-системы All In Eye (AINE)
 - [D-080](decisions/D-080.md) Этап 36: нативный анализатор Rust (`analyzers/rust/`)
 - [D-081](decisions/D-081.md) Полный ребрендинг на Iris перед v0.1.0, удаление legacy-алиасов и стиль Swiss Telemetry + Graphite CAD
+- [D-082](decisions/D-082.md) Контракт полноты анализа (`completeness`), операционный код выхода `4` и `--allow-partial` в `sdk/` и `ci/`
 
 ## Отложено
 

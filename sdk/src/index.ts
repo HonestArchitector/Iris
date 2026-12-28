@@ -2,6 +2,7 @@ import { AdapterRegistry, selectPrimaryRun } from "./adapters/registry.ts";
 import type {
   AdapterFailure,
   AdapterOptions,
+  AdapterRun,
   LanguageAdapter,
   SkippedLanguage,
 } from "./adapters/types.ts";
@@ -109,6 +110,51 @@ export interface AnalyzeServiceOptions extends AdapterOptions {
   adapters?: LanguageAdapter[];
 }
 
+export type CompletenessStatus = "complete" | "partial" | "incomplete";
+
+export interface AnalysisCompleteness {
+  status: CompletenessStatus;
+  detectedLanguages: string[];
+  analyzedLanguages: string[];
+  partialLanguages: string[];
+  skipped: SkippedLanguage[];
+  failures: AdapterFailure[];
+}
+
+function uniqueSorted(values: Iterable<string>): string[] {
+  return [...new Set(values)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+}
+
+/** Builds a deterministic operational completeness report (D-082, independent of findings/scores per D-021). */
+export function buildCompleteness(
+  runs: readonly AdapterRun[],
+  skipped: readonly SkippedLanguage[],
+  failures: readonly AdapterFailure[],
+): AnalysisCompleteness {
+  const analyzedLanguages = uniqueSorted(runs.map((r) => r.language));
+  const partialLanguages = uniqueSorted(runs.filter((r) => r.partial).map((r) => r.language));
+  const detectedLanguages = uniqueSorted([
+    ...analyzedLanguages,
+    ...skipped.map((s) => s.language),
+    ...failures.map((f) => f.language),
+  ].filter((lang) => lang !== "*"));
+
+  const status: CompletenessStatus = analyzedLanguages.length === 0
+    ? "incomplete"
+    : partialLanguages.length === 0 && skipped.length === 0 && failures.length === 0
+      ? "complete"
+      : "partial";
+
+  return {
+    status,
+    detectedLanguages,
+    analyzedLanguages,
+    partialLanguages,
+    skipped: [...skipped],
+    failures: [...failures],
+  };
+}
+
 export interface AnalyzeServiceResult {
   facts: AineFacts;
   rawFacts: IrisFacts;
@@ -116,6 +162,7 @@ export interface AnalyzeServiceResult {
   partial: boolean;
   skipped: SkippedLanguage[];
   failures: AdapterFailure[];
+  completeness: AnalysisCompleteness;
 }
 
 /**
@@ -126,6 +173,7 @@ export interface AnalyzeServiceResult {
 export async function analyzeService(options: AnalyzeServiceOptions): Promise<AnalyzeServiceResult> {
   const registry = new AdapterRegistry(options.adapters);
   const { runs, skipped, failures } = await registry.analyze(options);
+  const completeness = buildCompleteness(runs, skipped, failures);
 
   const primary = selectPrimaryRun(runs, options.language);
   if (!primary) {
@@ -160,5 +208,6 @@ export async function analyzeService(options: AnalyzeServiceOptions): Promise<An
     partial: primary.partial,
     skipped,
     failures,
+    completeness,
   };
 }

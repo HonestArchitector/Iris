@@ -52,6 +52,7 @@
   "Security": "Безопасность",
   "Severity": "Серьёзность",
   "Shown {0} of {1} high-confidence findings.": "Показано {0} из {1} находок с высокой уверенностью.",
+  "Skipped analyzers": "Пропущенные анализаторы",
   "Skipped analyzers: {0}": "Пропущенные анализаторы: {0}",
   "Skipped rules": "Пропущенные правила",
   "Stability": "Устойчивость",

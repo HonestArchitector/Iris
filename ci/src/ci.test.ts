@@ -82,11 +82,48 @@ fs.writeFileSync(args[args.indexOf("--sarif") + 1], ${JSON.stringify(JSON.string
 console.log(${JSON.stringify(JSON.stringify(facts))});
 process.exitCode = ${code};`;
 
-test("many findings and a low score do not change the exit code, a partial result is not a failure", () => {
-  const { dir, run: ci } = workspace(analyzer(Array.from({ length: 50 }, (_, i) => result(String(i), "x", "critical")), 4));
+test("many findings and a low score do not change the exit code", () => {
+  const { dir, run: ci } = workspace(analyzer(Array.from({ length: 50 }, (_, i) => result(String(i), "x", "critical")), 0));
   const outcome = ci();
   assert.equal(outcome.status, 0, String(outcome.stderr));
-  for (const file of ["toy.facts.json", "toy.sarif", "report.md", "report.html"]) assert.ok(fs.existsSync(path.join(dir, ".iris", file)), file);
+  for (const file of ["toy.facts.json", "toy.sarif", "report.md", "report.html", "summary.json"]) assert.ok(fs.existsSync(path.join(dir, ".iris", file)), file);
+  const summary = JSON.parse(fs.readFileSync(path.join(dir, ".iris", "summary.json"), "utf8"));
+  assert.equal(summary.completeness.status, "complete");
+  assert.deepEqual(summary.completeness.analyzedLanguages, ["toy"]);
+});
+
+test("partial analyzer result returns operational exit code 4, or 0 with --allow-partial, and records completeness", () => {
+  const { dir, run: ci } = workspace(analyzer([result("a", "x")], 4));
+  const outcome = ci();
+  assert.equal(outcome.status, 4, String(outcome.stderr));
+  assert.match(String(outcome.stderr), /incomplete analysis/);
+  for (const file of ["toy.facts.json", "toy.sarif", "report.md", "report.html", "summary.json"]) assert.ok(fs.existsSync(path.join(dir, ".iris", file)), file);
+  const summary = JSON.parse(fs.readFileSync(path.join(dir, ".iris", "summary.json"), "utf8"));
+  assert.equal(summary.completeness.status, "partial");
+  assert.deepEqual(summary.completeness.partialLanguages, ["toy"]);
+
+  const allowed = ci("--allow-partial");
+  assert.equal(allowed.status, 0, String(allowed.stderr));
+  assert.match(String(allowed.stderr), /incomplete analysis/);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, ".iris", "summary.json"), "utf8")).completeness.status, "partial");
+});
+
+test("skipped analyzers with zero runs return exit code 4 and appear in summary and reports", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "iris-ci-skip-"));
+  const projDir = path.join(dir, "project");
+  const outDir = path.join(dir, "out");
+  fs.mkdirSync(projDir, { recursive: true });
+  fs.writeFileSync(path.join(projDir, "main.py"), "x = 1\n");
+  const cli = path.join(here, "cli.ts");
+  const emptyAnalyzers = path.join(dir, "empty-analyzers");
+  fs.mkdirSync(emptyAnalyzers, { recursive: true });
+  const res = spawnSync("node", [cli, "--root", projDir, "--analyzers-dir", emptyAnalyzers, "--out", outDir], { encoding: "utf8" });
+  assert.equal(res.status, 4, String(res.stderr));
+  const summary = JSON.parse(fs.readFileSync(path.join(outDir, "summary.json"), "utf8"));
+  assert.equal(summary.completeness.status, "incomplete");
+  assert.ok(summary.skipped.some((s: { language: string }) => s.language === "python"));
+  assert.match(fs.readFileSync(path.join(outDir, "report.md"), "utf8"), /Skipped analyzers/);
+  assert.match(fs.readFileSync(path.join(outDir, "report.html"), "utf8"), /Skipped analyzers/);
 });
 
 test("a baseline written by one run is read by the next", () => {
