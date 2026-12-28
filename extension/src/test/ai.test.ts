@@ -9,7 +9,7 @@ import { GitError, changes, parseUnifiedDiff } from "../ai/core/git";
 import type { Facts, Finding, Snapshot } from "../ai/core/model";
 import { changedFunctions, performanceCandidates, allFunctions, timeEstimate } from "../ai/core/select";
 import { flattenSarif, readSnapshot, writeSnapshot } from "../ai/core/snapshot";
-import { handle } from "../ai/mcp/server";
+import { handle, parseArgs } from "../ai/mcp/server";
 
 function temp(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), "iris-agents-"));
@@ -298,4 +298,37 @@ test("MCP architecture tools, diff, resources and architecture prompt work deter
   const scoreRes = handle({ jsonrpc: "2.0", id: 10, method: "resources/read", params: { uri: "iris://score" } }, options) as any;
   assert.equal(scoreRes.result.contents[0].uri, "iris://score");
   assert.equal(JSON.parse(scoreRes.result.contents[0].text).languages[0].language, "fake");
+});
+
+test("facts-readonly MCP profile hides and blocks source/git tools and prompts and exposes annotations (D-083)", () => {
+  const root = temp();
+  const dir = path.join(root, ".snap");
+  writeSnapshot(dir, snapshot(root));
+  const parsed = parseArgs(["--snapshot", dir, "--profile", "facts-readonly"]);
+  assert.equal(parsed.profile, "facts-readonly");
+
+  const init = handle({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } }, parsed) as any;
+  assert.deepEqual(init.result.capabilities.experimental.irisProfile, {
+    profile: "facts-readonly",
+    sourceAccess: false,
+    subprocessExecution: false,
+  });
+  assert.equal(init.result.capabilities.prompts, undefined);
+
+  const list = handle({ jsonrpc: "2.0", id: 2, method: "tools/list" }, parsed) as any;
+  assert.ok(!list.result.tools.some((t: any) => t.name === "iris_source" || t.name === "iris_changes"));
+  assert.ok(list.result.tools.every((t: any) => t.annotations?.readOnlyHint === true && t.annotations?.openWorldHint === false));
+
+  for (const blockedName of ["iris_source", "iris_changes"]) {
+    const res = handle({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: blockedName, arguments: {} } }, parsed) as any;
+    assert.equal(res.result.isError, true);
+    assert.match(res.result.content[0].text, /facts-readonly/);
+  }
+
+  const prompts = handle({ jsonrpc: "2.0", id: 4, method: "prompts/list" }, parsed) as any;
+  assert.deepEqual(prompts.result.prompts, []);
+
+  const promptGet = handle({ jsonrpc: "2.0", id: 5, method: "prompts/get", params: { name: "review" } }, parsed) as any;
+  assert.equal(promptGet.error.code, -32602);
+  assert.match(promptGet.error.message, /facts-readonly/);
 });

@@ -11,14 +11,20 @@ import { fileURLToPath } from "node:url";
 import {
   AineClient,
   analyzeService,
+  analyzeWorkspace,
   buildAineDeepLinks,
   createMcpServer,
   loadAineConfig,
+  mapIrisToAineFacts,
   resolveServiceTargets,
   validateAineFacts,
   type AineFacts,
   type AnalysisCompleteness,
   type IrisAineConfig,
+  type IrisFacts,
+  type McpProfile,
+  type WorkspaceMcpRun,
+  type WorkspaceMcpSnapshot,
 } from "../index.ts";
 
 const USAGE = `Iris (by All In Eye) — Static Architecture CLI
@@ -72,6 +78,12 @@ Snapshot options:
   --label <version>         Release snapshot label (required)
   --workspace <ws>          Enterprise workspace ID (or AINE_WORKSPACE)
   --token <token>           Bearer / API token (or AINE_TOKEN)
+
+MCP options:
+  --facts <file>            Serve a single pre-generated facts.json (1.0.0)
+  --snapshot <dir>          Serve all *.facts.json files from a snapshot directory (e.g. .iris)
+  --profile <mode>          MCP access profile: facts-readonly | workspace-live
+                            (defaults to facts-readonly with --facts/--snapshot, else workspace-live)
 `;
 
 interface ParsedArgs {
@@ -84,7 +96,7 @@ interface ParsedArgs {
 const VALUE_FLAGS = new Set([
   "root", "out", "config", "workspace-config", "language", "analyzers-dir",
   "release", "cache-dir", "aine-url", "atlas-url", "service", "version", "workspace",
-  "token", "facts", "label",
+  "token", "facts", "label", "snapshot", "profile",
 ]);
 
 const BOOL_FLAGS = new Set([
@@ -543,18 +555,106 @@ function runValidate(args: ParsedArgs): number {
   return 0;
 }
 
+function snapshotSignature(factsFile: string | undefined, snapshotDir: string | undefined): string {
+  try {
+    if (factsFile) {
+      const stat = fs.statSync(path.resolve(factsFile));
+      return `f:${stat.mtimeMs}:${stat.size}`;
+    }
+    if (snapshotDir) {
+      const dir = path.resolve(snapshotDir);
+      const files = fs.readdirSync(dir)
+        .filter((f) => f.endsWith(".facts.json") || f === "summary.json")
+        .sort();
+      return files.map((f) => {
+        const stat = fs.statSync(path.join(dir, f));
+        return `${f}:${stat.mtimeMs}:${stat.size}`;
+      }).join("|");
+    }
+  } catch {
+    return "missing";
+  }
+  return "";
+}
+
+function loadFactsDocumentAsRun(filePath: string, fallbackLanguage: string): WorkspaceMcpRun {
+  const raw = JSON.parse(fs.readFileSync(filePath, "utf8").replace(/^\uFEFF/, "")) as Record<string, unknown>;
+  if (raw.schemaVersion === "1.0.0" && Array.isArray(raw.modules) && !("analyzer" in raw)) {
+    const invalid = validateAineFacts(raw);
+    if (invalid) throw new Error(`${filePath}: ${invalid}`);
+    const facts = raw as unknown as AineFacts;
+    return { language: facts.language ?? fallbackLanguage, facts, partial: false };
+  }
+  const irisFacts = raw as unknown as IrisFacts;
+  const language = irisFacts.analyzer?.language ?? fallbackLanguage;
+  const mapped = mapIrisToAineFacts(irisFacts, { scanBindings: false });
+  const invalid = validateAineFacts(mapped);
+  if (invalid) throw new Error(`${filePath}: ${invalid}`);
+  return { language, facts: mapped, partial: false };
+}
+
+function loadSnapshotDir(dirPath: string): WorkspaceMcpSnapshot {
+  const resolved = path.resolve(dirPath);
+  if (!fs.existsSync(resolved)) throw new Error(`snapshot directory not found: ${dirPath}`);
+  const entries = fs.readdirSync(resolved)
+    .filter((name) => name.endsWith(".facts.json"))
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  if (entries.length === 0) throw new Error(`no *.facts.json files found in snapshot directory: ${dirPath}`);
+
+  const runs = entries.map((name) => {
+    const fallbackLanguage = name.slice(0, -".facts.json".length);
+    return loadFactsDocumentAsRun(path.join(resolved, name), fallbackLanguage);
+  });
+
+  let completeness: AnalysisCompleteness | undefined;
+  const summaryPath = path.join(resolved, "summary.json");
+  if (fs.existsSync(summaryPath)) {
+    try {
+      const summary = JSON.parse(fs.readFileSync(summaryPath, "utf8")) as { completeness?: AnalysisCompleteness };
+      if (summary.completeness && typeof summary.completeness.status === "string") {
+        completeness = summary.completeness;
+      }
+    } catch {
+      // ignore malformed optional summary metadata
+    }
+  }
+  return { runs, ...(completeness ? { completeness } : {}) };
+}
+
 async function runMcp(args: ParsedArgs, deprecations: DeprecationReporter): Promise<number> {
   const factsFile = args.values.facts;
-  const loadFacts = async (): Promise<AineFacts> => {
+  const snapshotDir = args.values.snapshot;
+  const hasStaticSource = Boolean(factsFile || snapshotDir);
+
+  const requestedProfile = args.values.profile;
+  if (requestedProfile && requestedProfile !== "facts-readonly" && requestedProfile !== "workspace-live") {
+    console.error(`error: invalid --profile "${requestedProfile}" (expected facts-readonly or workspace-live)`);
+    return 2;
+  }
+  const profile: McpProfile = (requestedProfile as McpProfile | undefined)
+    ?? (hasStaticSource ? "facts-readonly" : "workspace-live");
+
+  if (profile === "facts-readonly" && !hasStaticSource) {
+    console.error("error: --profile facts-readonly requires --facts <file> or --snapshot <dir> (analyzer execution is disabled)");
+    return 2;
+  }
+
+  let lastSignature = hasStaticSource ? snapshotSignature(factsFile, snapshotDir) : "";
+
+  const loadWorkspace = async (): Promise<WorkspaceMcpSnapshot> => {
     if (factsFile) {
       const resolved = path.resolve(factsFile);
       if (!fs.existsSync(resolved)) {
         throw new Error(`facts file not found: ${factsFile}`);
       }
-      const doc = JSON.parse(fs.readFileSync(resolved, "utf8")) as AineFacts;
-      const invalid = validateAineFacts(doc);
-      if (invalid) throw new Error(invalid);
-      return doc;
+      lastSignature = snapshotSignature(factsFile, undefined);
+      const run = loadFactsDocumentAsRun(resolved, path.basename(resolved, ".json"));
+      return { runs: [run] };
+    }
+
+    if (snapshotDir) {
+      lastSignature = snapshotSignature(undefined, snapshotDir);
+      return loadSnapshotDir(snapshotDir);
     }
 
     const { config, baseDir } = loadConfigWithWarning(args.values.config, deprecations);
@@ -572,7 +672,7 @@ async function runMcp(args: ParsedArgs, deprecations: DeprecationReporter): Prom
     const release = args.values.release ?? config.release;
     const cacheDir = args.values["cache-dir"] ?? config.cacheDir;
 
-    const result = await analyzeService({
+    const result = await analyzeWorkspace({
       root: target.root,
       language: target.language,
       workspaceConfig: target.workspaceConfig,
@@ -587,10 +687,21 @@ async function runMcp(args: ParsedArgs, deprecations: DeprecationReporter): Prom
       explicitBindings: target.resourceBindings,
     });
     reportCompleteness(result.completeness, true);
-    return result.facts;
+    return {
+      runs: result.runs.map((r) => ({ language: r.language, facts: r.facts, partial: r.partial })),
+      completeness: result.completeness,
+    };
   };
 
-  const server = createMcpServer(loadFacts);
+  const server = createMcpServer(loadWorkspace, {
+    profile,
+    hasChanged: hasStaticSource
+      ? () => {
+        const current = snapshotSignature(factsFile, snapshotDir);
+        return current !== lastSignature;
+      }
+      : undefined,
+  });
   await server.serveStdio();
   return 0;
 }

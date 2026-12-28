@@ -12,9 +12,16 @@ import { diffSnapshot } from "../core/snapshot";
 import type { AnalysisRun as ScoreRun } from "../../score/core/model";
 import { analyse as analyseScore, hubs as scoreHubs } from "../../score/core/score";
 
-export interface ToolDefinition { name: string; description: string; inputSchema: Record<string, unknown> }
+export type McpProfile = "full" | "facts-readonly";
+export interface ToolAnnotations { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean; openWorldHint: boolean }
+export interface ToolDefinition { name: string; description: string; inputSchema: Record<string, unknown>; annotations: ToolAnnotations }
 export interface PromptDefinition { name: string; description: string; arguments: { name: string; description: string; required?: boolean }[] }
 export interface ResourceDefinition { uri: string; name: string; description: string; mimeType: string }
+
+const ReadAnnotations: ToolAnnotations = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+
+/** Tools that read source files directly or invoke git; excluded in facts-readonly (D-083). */
+export const SourceAccessTools = new Set(["iris_source", "iris_changes"]);
 
 type Args = Record<string, unknown>;
 
@@ -28,6 +35,7 @@ export const tools: ToolDefinition[] = [
     name: "iris_overview",
     description: "Languages, sizes, health scores (statistics, not verdicts) and finding counts per rule of the last Iris analysis.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: ReadAnnotations,
   },
   {
     name: "iris_findings",
@@ -45,11 +53,13 @@ export const tools: ToolDefinition[] = [
       },
       additionalProperties: false,
     },
+    annotations: ReadAnnotations,
   },
   {
     name: "iris_functions",
     description: "Functions with their metrics (cyclomatic, maxNesting, lines, static time and memory estimates, and others), largest value of a metric first.",
     inputSchema: { type: "object", properties: { file: fileProperty, sortBy: { type: "string", description: "Metric to sort by, cyclomatic by default" }, limit: limitProperty }, additionalProperties: false },
+    annotations: ReadAnnotations,
   },
   {
     name: "iris_types",
@@ -64,6 +74,7 @@ export const tools: ToolDefinition[] = [
       },
       additionalProperties: false,
     },
+    annotations: ReadAnnotations,
   },
   {
     name: "iris_dependencies",
@@ -79,6 +90,7 @@ export const tools: ToolDefinition[] = [
       required: ["target"],
       additionalProperties: false,
     },
+    annotations: ReadAnnotations,
   },
   {
     name: "iris_cycles",
@@ -91,6 +103,7 @@ export const tools: ToolDefinition[] = [
       },
       additionalProperties: false,
     },
+    annotations: ReadAnnotations,
   },
   {
     name: "iris_diff",
@@ -103,21 +116,25 @@ export const tools: ToolDefinition[] = [
       },
       additionalProperties: false,
     },
+    annotations: ReadAnnotations,
   },
   {
     name: "iris_paradigms",
     description: "Paradigms active in each module with the evidence found, and the rules skipped because their paradigm is absent.",
     inputSchema: { type: "object", properties: { module: { type: "string", description: "Module id; all modules when absent" } }, additionalProperties: false },
+    annotations: ReadAnnotations,
   },
   {
     name: "iris_changes",
     description: "Files and line ranges changed against the base commit, and the analyzed functions they touch.",
     inputSchema: { type: "object", properties: { base: baseProperty }, additionalProperties: false },
+    annotations: ReadAnnotations,
   },
   {
     name: "iris_hotspots",
     description: "Functions whose static estimates point at a cost: superlinear or exponential time, growing memory, allocation in loops. Estimates from code shape, not measurements.",
     inputSchema: { type: "object", properties: { scope: scopeProperty, base: baseProperty, limit: limitProperty }, additionalProperties: false },
+    annotations: ReadAnnotations,
   },
   {
     name: "iris_score",
@@ -131,13 +148,20 @@ export const tools: ToolDefinition[] = [
       },
       additionalProperties: false,
     },
+    annotations: ReadAnnotations,
   },
   {
     name: "iris_source",
     description: "Lines of a source file under the analyzed root, numbered.",
     inputSchema: { type: "object", properties: { file: fileProperty, startLine: { type: "integer", minimum: 1 }, endLine: { type: "integer", minimum: 1 } }, required: ["file"], additionalProperties: false },
+    annotations: ReadAnnotations,
   },
 ];
+
+/** Returns tools permitted under the requested MCP access profile (D-083). */
+export function toolsForProfile(profile: McpProfile): ToolDefinition[] {
+  return profile === "facts-readonly" ? tools.filter((t) => !SourceAccessTools.has(t.name)) : tools;
+}
 
 const agentArguments = [
   { name: "scope", description: "\"changes\" (default for review) or \"all\" (default for performance)" },

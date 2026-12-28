@@ -156,26 +156,30 @@ Run `iris mcp` in **Claude Code, Cursor, Windsurf, Zed, or Neovim** to give any 
 }
 ```
 
-Or against a pre-generated `facts.json`:
+Or against a pre-generated multi-language snapshot directory (e.g. `.iris/`) or a single `facts.json` (defaults to `--profile facts-readonly` — zero source-file access, zero subprocess execution):
 ```json
 {
   "mcpServers": {
     "iris": {
       "command": "npx",
-      "args": ["-y", "@aine/iris-sdk", "mcp", "--facts", "facts.json"]
+      "args": ["-y", "@aine/iris-sdk", "mcp", "--snapshot", ".iris", "--profile", "facts-readonly"]
     }
   }
 }
 ```
 
-Available tools (strictly factual, no verdicts):
-- `iris_overview` — language, layer counts, module/edge/type/binding counts, cycle count.
-- `iris_modules` — modules filtered by `layer` or `query` with incoming/outgoing counts.
-- `iris_dependencies` — incoming/outgoing edges and transitive `blastRadius` for a module.
-- `iris_cycles` — all module dependency cycles (Tarjan SCC).
-- `iris_types` — types and `typeEdges` filtered by `moduleId` or `query`.
+Profiles (D-083):
+- `facts-readonly` (default with `--facts` / `--snapshot`) — serves precomputed architecture facts only, hides `iris_refresh`, disables analyzer execution and source scanning, and auto-reloads when snapshot files change on disk.
+- `workspace-live` (default with `--root` / directory) — multi-language live analysis with `iris_refresh` and zero unrestricted source-file access.
+
+Available tools (strictly factual, no verdicts; all list tools support `language`, `limit` (default `100`, max `500`), and `offset` pagination):
+- `iris_overview` — multi-language summary, layer counts, module/edge/type/binding/cycle counts, and `completeness`.
+- `iris_modules` — modules filtered by `language`, `layer`, or `query` with incoming/outgoing counts.
+- `iris_dependencies` — incoming/outgoing edges and paginated transitive `blastRadius` for a module (accepts `language` when ids collide across languages).
+- `iris_cycles` — all module dependency cycles (Tarjan SCC) across all analyzed languages.
+- `iris_types` — types and `typeEdges` filtered by `language`, `moduleId`, or `query`.
 - `iris_resource_bindings` — Kafka/RabbitMQ/SQL/Redis links to modules/files/symbols.
-- `iris_refresh` — re-analyze the codebase or reload `facts.json` after edits.
+- `iris_refresh` — re-analyze the codebase after edits (`workspace-live` only).
 
 ---
 

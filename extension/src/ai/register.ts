@@ -197,10 +197,15 @@ export function registerAi(context: vscode.ExtensionContext, api: AiHostApi): vo
     const version = String(context.extension.packageJSON.version ?? "0.0.0");
     context.subscriptions.push(lm.registerMcpServerDefinitionProvider(McpProviderId, {
       onDidChangeMcpServerDefinitions: mcpChanged.event,
-      provideMcpServerDefinitions: () => (vscode.workspace.workspaceFolders ?? []).map((folder) =>
-        new vscode.McpStdioServerDefinition(`Iris (${folder.name})`, process.execPath,
-          [server, "--snapshot", snapshotFolder(folder.uri.fsPath), "--root", folder.uri.fsPath, "--locale", locale()],
-          { ELECTRON_RUN_AS_NODE: "1" }, version)),
+      provideMcpServerDefinitions: () => {
+        const profile = vscode.workspace.getConfiguration("iris.mcp").get<string>("profile", "full") === "facts-readonly"
+          ? "facts-readonly"
+          : "full";
+        return (vscode.workspace.workspaceFolders ?? []).map((folder) =>
+          new vscode.McpStdioServerDefinition(`Iris (${folder.name})`, process.execPath,
+            [server, "--snapshot", snapshotFolder(folder.uri.fsPath), "--root", folder.uri.fsPath, "--locale", locale(), "--profile", profile],
+            { ELECTRON_RUN_AS_NODE: "1" }, version));
+      },
     }));
   }
 
@@ -216,6 +221,9 @@ export function registerAi(context: vscode.ExtensionContext, api: AiHostApi): vo
   context.subscriptions.push(
     mcpChanged,
     api.onDidAnalyze(() => saveSnapshots()),
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration("iris.mcp.profile")) mcpChanged.fire();
+    }),
     vscode.commands.registerCommand("iris.ai.review", () => runCommand("review")),
     vscode.commands.registerCommand("iris.ai.performance", () => runCommand("performance")),
     vscode.commands.registerCommand("iris.ai.architecture", () => runCommand("architecture")),

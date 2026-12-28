@@ -96,10 +96,17 @@ export {
   createMcpServer,
   MCP_PROTOCOL_VERSION,
   IrisMcpServer,
+  McpToolInputError,
   type FactsLoader,
   type JsonRpcRequest,
   type JsonRpcResponse,
+  type McpProfile,
+  type McpServerOptions,
+  type McpToolAnnotations,
   type McpToolDefinition,
+  type WorkspaceFactsLoader,
+  type WorkspaceMcpRun,
+  type WorkspaceMcpSnapshot,
 } from "./mcp/server.ts";
 
 export interface AnalyzeServiceOptions extends AdapterOptions {
@@ -153,6 +160,55 @@ export function buildCompleteness(
     skipped: [...skipped],
     failures: [...failures],
   };
+}
+
+export interface WorkspaceLanguageRun {
+  language: string;
+  facts: AineFacts;
+  rawFacts: IrisFacts;
+  partial: boolean;
+}
+
+export interface WorkspaceAnalysisResult {
+  runs: WorkspaceLanguageRun[];
+  skipped: SkippedLanguage[];
+  failures: AdapterFailure[];
+  completeness: AnalysisCompleteness;
+}
+
+/**
+ * Multi-language workspace entry point: discovers and runs all matching language
+ * analyzers on `root`, maps every successful run to `iris-facts.schema.json` (1.0.0),
+ * and returns all languages alongside operational completeness (D-082, D-083).
+ */
+export async function analyzeWorkspace(options: AnalyzeServiceOptions): Promise<WorkspaceAnalysisResult> {
+  const registry = new AdapterRegistry(options.adapters);
+  const { runs, skipped, failures } = await registry.analyze(options);
+  const completeness = buildCompleteness(runs, skipped, failures);
+
+  const mapped: WorkspaceLanguageRun[] = [];
+  for (const run of runs) {
+    const facts = mapIrisToAineFacts(run.facts, {
+      root: options.root,
+      includeTypes: options.includeTypes,
+      scanBindings: options.scanBindings,
+      layerRules: options.layerRules,
+      explicitBindings: options.explicitBindings,
+    });
+    const invalid = validateAineFacts(facts);
+    if (invalid) {
+      throw new Error(`generated facts for ${run.language} failed schema validation: ${invalid}`);
+    }
+    mapped.push({
+      language: run.language,
+      facts,
+      rawFacts: run.facts,
+      partial: run.partial,
+    });
+  }
+
+  mapped.sort((a, b) => (a.language < b.language ? -1 : a.language > b.language ? 1 : 0));
+  return { runs: mapped, skipped, failures, completeness };
 }
 
 export interface AnalyzeServiceResult {

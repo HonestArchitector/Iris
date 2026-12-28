@@ -553,6 +553,19 @@
           ],
           "default": "auto",
           "description": "%config.ai.uiButtons%"
+        },
+        "iris.mcp.profile": {
+          "type": "string",
+          "enum": [
+            "full",
+            "facts-readonly"
+          ],
+          "enumDescriptions": [
+            "%config.mcp.profile.full%",
+            "%config.mcp.profile.factsReadonly%"
+          ],
+          "default": "full",
+          "description": "%config.mcp.profile%"
         }
       }
     }

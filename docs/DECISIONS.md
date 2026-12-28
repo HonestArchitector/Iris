@@ -85,6 +85,7 @@
 - [D-080](decisions/D-080.md) Этап 36: нативный анализатор Rust (`analyzers/rust/`)
 - [D-081](decisions/D-081.md) Полный ребрендинг на Iris перед v0.1.0, удаление legacy-алиасов и стиль Swiss Telemetry + Graphite CAD
 - [D-082](decisions/D-082.md) Контракт полноты анализа (`completeness`), операционный код выхода `4` и `--allow-partial` в `sdk/` и `ci/`
+- [D-083](decisions/D-083.md) Ограниченные профили доступа MCP (`facts-readonly`, `workspace-live`, `full`) и аннотации инструментов
 
 ## Отложено
 

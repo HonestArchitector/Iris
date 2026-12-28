@@ -1,13 +1,24 @@
 import { createInterface } from "node:readline";
 import type { AineFacts } from "../domain/aineFacts.ts";
+import type { AnalysisCompleteness } from "../index.ts";
 import { computeModuleDependencies, findModuleCycles, summarizeOverview } from "./graph.ts";
 
 export const MCP_PROTOCOL_VERSION = "2025-06-18";
+
+export type McpProfile = "facts-readonly" | "workspace-live";
+
+export interface McpToolAnnotations {
+  readOnlyHint: boolean;
+  destructiveHint: boolean;
+  idempotentHint: boolean;
+  openWorldHint: boolean;
+}
 
 export interface McpToolDefinition {
   name: string;
   description: string;
   inputSchema: Record<string, unknown>;
+  annotations: McpToolAnnotations;
 }
 
 export interface JsonRpcRequest {
@@ -24,91 +35,333 @@ export interface JsonRpcResponse {
   error?: { code: number; message: string };
 }
 
+export interface WorkspaceMcpRun {
+  language: string;
+  facts: AineFacts;
+  partial?: boolean;
+}
+
+export interface WorkspaceMcpSnapshot {
+  runs: WorkspaceMcpRun[];
+  completeness?: AnalysisCompleteness;
+}
+
 export type FactsLoader = () => Promise<AineFacts>;
+export type WorkspaceFactsLoader = () => Promise<WorkspaceMcpSnapshot>;
+
+export interface McpServerOptions {
+  version?: string;
+  profile?: McpProfile;
+  /** Returns true when a backing snapshot file/folder changed on disk (facts-readonly auto-reload). */
+  hasChanged?: () => boolean;
+}
+
+export class McpToolInputError extends Error {}
+
+const DEFAULT_LIMIT = 100;
+const MAX_LIMIT = 500;
+
+const READ_ANNOTATIONS: McpToolAnnotations = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+};
+
+const REFRESH_ANNOTATIONS: McpToolAnnotations = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: false,
+  openWorldHint: false,
+};
+
+const languageProperty = {
+  type: "string",
+  description: "Optional language filter (e.g. go, typescript, python, rust).",
+};
+
+const limitProperty = {
+  type: "integer",
+  minimum: 1,
+  maximum: MAX_LIMIT,
+  description: `Maximum number of items to return (default ${DEFAULT_LIMIT}, max ${MAX_LIMIT}).`,
+};
+
+const offsetProperty = {
+  type: "integer",
+  minimum: 0,
+  description: "Zero-based item offset for pagination (default 0).",
+};
 
 const TOOLS: readonly McpToolDefinition[] = [
   {
     name: "iris_overview",
-    description: "Returns a factual architectural summary of the service: language, layer distribution, module/edge/type/binding counts, and cycle count (no scores or verdicts).",
-    inputSchema: { type: "object", properties: {}, additionalProperties: false },
-  },
-  {
-    name: "iris_modules",
-    description: "Lists architectural modules with layer, file count, LOC, and incoming/outgoing edge counts. Optionally filter by layer or substring query.",
+    description: "Returns a factual architectural summary across all analyzed languages (or one filtered language): layer distribution, module/edge/type/binding/cycle counts, and operational completeness (no scores or verdicts).",
     inputSchema: {
       type: "object",
       properties: {
-        layer: { type: "string", description: "Filter by layer name (e.g. api, application, domain, infrastructure)." },
-        query: { type: "string", description: "Case-insensitive substring filter on module id." },
+        language: languageProperty,
       },
       additionalProperties: false,
     },
+    annotations: READ_ANNOTATIONS,
+  },
+  {
+    name: "iris_modules",
+    description: "Lists architectural modules with language, layer, file count, LOC, and incoming/outgoing edge counts. Supports filtering by language, layer, substring query, and pagination.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        language: languageProperty,
+        layer: { type: "string", description: "Filter by layer name (e.g. api, application, domain, infrastructure)." },
+        query: { type: "string", description: "Case-insensitive substring filter on module id." },
+        limit: limitProperty,
+        offset: offsetProperty,
+      },
+      additionalProperties: false,
+    },
+    annotations: READ_ANNOTATIONS,
   },
   {
     name: "iris_dependencies",
-    description: "Returns direct incoming/outgoing module dependencies and transitive blast radius (all modules that depend on the target) for a given moduleId.",
+    description: "Returns direct incoming/outgoing module dependencies and paginated transitive blast radius (all modules that depend on the target) for a given moduleId.",
     inputSchema: {
       type: "object",
       required: ["moduleId"],
       properties: {
         moduleId: { type: "string", description: "Exact module id from iris_modules." },
+        language: languageProperty,
+        limit: limitProperty,
+        offset: offsetProperty,
       },
       additionalProperties: false,
     },
+    annotations: READ_ANNOTATIONS,
   },
   {
     name: "iris_cycles",
-    description: "Lists all module dependency cycles (strongly connected components with more than one module).",
-    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    description: "Lists all module dependency cycles (strongly connected components with more than one module) across all analyzed languages. Supports language filter and pagination.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        language: languageProperty,
+        limit: limitProperty,
+        offset: offsetProperty,
+      },
+      additionalProperties: false,
+    },
+    annotations: READ_ANNOTATIONS,
   },
   {
     name: "iris_types",
-    description: "Lists types/classes/interfaces/structs and their inter-type edges. Optionally filter by moduleId or name query.",
+    description: "Lists types/classes/interfaces/structs and their inter-type edges across analyzed languages. Supports filtering by language, moduleId, name query, and pagination.",
     inputSchema: {
       type: "object",
       properties: {
+        language: languageProperty,
         moduleId: { type: "string", description: "Exact module id to inspect." },
         query: { type: "string", description: "Case-insensitive substring filter on type name or id." },
+        limit: limitProperty,
+        offset: offsetProperty,
       },
       additionalProperties: false,
     },
+    annotations: READ_ANNOTATIONS,
   },
   {
     name: "iris_resource_bindings",
-    description: "Lists links between infrastructure resources (Kafka topics, RabbitMQ queues, SQL tables, Redis key prefixes) and code modules/files/symbols.",
+    description: "Lists links between infrastructure resources (Kafka topics, RabbitMQ queues, SQL tables, Redis key prefixes) and code modules/files/symbols. Supports filtering and pagination.",
     inputSchema: {
       type: "object",
       properties: {
+        language: languageProperty,
         moduleId: { type: "string", description: "Filter bindings by module id." },
         resourceName: { type: "string", description: "Case-insensitive substring filter on resource name." },
+        limit: limitProperty,
+        offset: offsetProperty,
       },
       additionalProperties: false,
     },
+    annotations: READ_ANNOTATIONS,
   },
   {
     name: "iris_refresh",
-    description: "Re-runs the static analysis (or reloads facts.json) after code changes and returns the updated architectural overview.",
+    description: "Re-runs the static analysis after code changes and returns the updated multi-language overview (workspace-live profile only).",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: REFRESH_ANNOTATIONS,
   },
 ];
 
-/**
- * Zero-dependency MCP server exposing strictly factual architectural data
- * from `iris-facts.schema.json` (1.0.0) over stdio JSON-RPC 2.0.
- */
-export class IrisMcpServer {
-  private readonly loadFacts: FactsLoader;
-  private cached: AineFacts | undefined;
-  private readonly serverInfo: { name: string; version: string };
+function ordinal(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
 
-  constructor(loadFacts: FactsLoader, version: string = "0.1.0") {
-    this.loadFacts = loadFacts;
-    this.serverInfo = { name: "iris-sdk", version };
+function isWorkspaceSnapshot(value: AineFacts | WorkspaceMcpSnapshot): value is WorkspaceMcpSnapshot {
+  return "runs" in value && Array.isArray(value.runs);
+}
+
+function normalizeSnapshot(value: AineFacts | WorkspaceMcpSnapshot): WorkspaceMcpSnapshot {
+  if (isWorkspaceSnapshot(value)) {
+    const sortedRuns = [...value.runs].sort((a, b) => ordinal(a.language, b.language));
+    return { runs: sortedRuns, ...(value.completeness ? { completeness: value.completeness } : {}) };
+  }
+  const language = value.language ?? "unknown";
+  return {
+    runs: [{ language, facts: value, partial: false }],
+  };
+}
+
+function deriveCompleteness(snapshot: WorkspaceMcpSnapshot): AnalysisCompleteness {
+  if (snapshot.completeness) return snapshot.completeness;
+  const analyzedLanguages = [...new Set(snapshot.runs.map((r) => r.language))].sort(ordinal);
+  const partialLanguages = [...new Set(snapshot.runs.filter((r) => r.partial).map((r) => r.language))].sort(ordinal);
+  const status = analyzedLanguages.length === 0
+    ? "incomplete"
+    : partialLanguages.length === 0
+      ? "complete"
+      : "partial";
+  return {
+    status,
+    detectedLanguages: analyzedLanguages,
+    analyzedLanguages,
+    partialLanguages,
+    skipped: [],
+    failures: [],
+  };
+}
+
+function parseOptionalString(args: Record<string, unknown>, key: string): string | undefined {
+  const raw = args[key];
+  if (raw === undefined || raw === null || raw === "") return undefined;
+  if (typeof raw !== "string") throw new McpToolInputError(`${key} must be a string`);
+  return raw.trim();
+}
+
+function parsePagination(args: Record<string, unknown>): { limit: number; offset: number } {
+  const rawLimit = args.limit;
+  const rawOffset = args.offset;
+  let limit = DEFAULT_LIMIT;
+  let offset = 0;
+
+  if (rawLimit !== undefined && rawLimit !== null) {
+    if (typeof rawLimit !== "number" || !Number.isInteger(rawLimit) || rawLimit < 1 || rawLimit > MAX_LIMIT) {
+      throw new McpToolInputError(`limit must be an integer between 1 and ${MAX_LIMIT}`);
+    }
+    limit = rawLimit;
+  }
+  if (rawOffset !== undefined && rawOffset !== null) {
+    if (typeof rawOffset !== "number" || !Number.isInteger(rawOffset) || rawOffset < 0) {
+      throw new McpToolInputError("offset must be a non-negative integer");
+    }
+    offset = rawOffset;
+  }
+  return { limit, offset };
+}
+
+function paginate<T>(items: readonly T[], args: Record<string, unknown>): {
+  total: number;
+  count: number;
+  offset: number;
+  limit: number;
+  hasMore: boolean;
+  items: T[];
+} {
+  const { limit, offset } = parsePagination(args);
+  const slice = items.slice(offset, offset + limit);
+  return {
+    total: items.length,
+    count: slice.length,
+    offset,
+    limit,
+    hasMore: offset + slice.length < items.length,
+    items: slice,
+  };
+}
+
+function filterRuns(snapshot: WorkspaceMcpSnapshot, language: string | undefined): WorkspaceMcpRun[] {
+  if (!language) return snapshot.runs;
+  const wanted = language.toLowerCase();
+  return snapshot.runs.filter((r) => r.language.toLowerCase() === wanted);
+}
+
+function buildOverview(snapshot: WorkspaceMcpSnapshot, language?: string) {
+  const selected = filterRuns(snapshot, language);
+  const languages = selected.map((run) => ({
+    ...summarizeOverview(run.facts),
+    language: run.language,
+    ...(run.partial ? { partial: true } : {}),
+  }));
+
+  const counts = {
+    modules: 0,
+    edges: 0,
+    types: 0,
+    typeEdges: 0,
+    resourceBindings: 0,
+    cycles: 0,
+  };
+  const layerMap = new Map<string, number>();
+
+  for (const item of languages) {
+    counts.modules += item.counts.modules;
+    counts.edges += item.counts.edges;
+    counts.types += item.counts.types;
+    counts.typeEdges += item.counts.typeEdges;
+    counts.resourceBindings += item.counts.resourceBindings;
+    counts.cycles += item.counts.cycles;
+    for (const [k, v] of Object.entries(item.layers)) {
+      layerMap.set(k, (layerMap.get(k) ?? 0) + v);
+    }
   }
 
-  private async getFacts(forceRefresh: boolean = false): Promise<AineFacts> {
-    if (!this.cached || forceRefresh) {
-      this.cached = await this.loadFacts();
+  const layers: Record<string, number> = {};
+  for (const key of [...layerMap.keys()].sort(ordinal)) {
+    layers[key] = layerMap.get(key)!;
+  }
+
+  return {
+    schemaVersion: selected[0]?.facts.schemaVersion ?? "1.0.0",
+    language: selected.length === 1 ? selected[0].language : null,
+    languages,
+    counts,
+    layers,
+    completeness: deriveCompleteness(snapshot),
+  };
+}
+
+function toolsForProfile(profile: McpProfile): McpToolDefinition[] {
+  if (profile === "facts-readonly") {
+    return TOOLS.filter((tool) => tool.name !== "iris_refresh");
+  }
+  return [...TOOLS];
+}
+
+/**
+ * Zero-dependency MCP server exposing strictly factual architectural data
+ * from `iris-facts.schema.json` (1.0.0) across one or more languages over stdio JSON-RPC 2.0.
+ */
+export class IrisMcpServer {
+  private readonly loadFacts: FactsLoader | WorkspaceFactsLoader;
+  private cached: WorkspaceMcpSnapshot | undefined;
+  private readonly serverInfo: { name: string; version: string };
+  private readonly profile: McpProfile;
+  private readonly hasChanged?: () => boolean;
+
+  constructor(loadFacts: FactsLoader | WorkspaceFactsLoader, optionsOrVersion: string | McpServerOptions = "0.1.0") {
+    const opts: McpServerOptions = typeof optionsOrVersion === "string"
+      ? { version: optionsOrVersion }
+      : optionsOrVersion;
+    this.loadFacts = loadFacts;
+    this.serverInfo = { name: "iris-sdk", version: opts.version ?? "0.1.0" };
+    this.profile = opts.profile ?? "workspace-live";
+    this.hasChanged = opts.hasChanged;
+  }
+
+  private async getSnapshot(forceRefresh: boolean = false): Promise<WorkspaceMcpSnapshot> {
+    const changed = !forceRefresh && this.cached !== undefined && Boolean(this.hasChanged?.());
+    if (!this.cached || forceRefresh || changed) {
+      const loaded = await this.loadFacts();
+      this.cached = normalizeSnapshot(loaded);
     }
     return this.cached;
   }
@@ -127,8 +380,20 @@ export class IrisMcpServer {
             id,
             result: {
               protocolVersion: MCP_PROTOCOL_VERSION,
-              capabilities: { tools: {} },
+              capabilities: {
+                tools: {},
+                experimental: {
+                  irisProfile: {
+                    profile: this.profile,
+                    sourceAccess: false,
+                    subprocessExecution: this.profile === "workspace-live",
+                  },
+                },
+              },
               serverInfo: this.serverInfo,
+              instructions: this.profile === "facts-readonly"
+                ? "Iris MCP server (profile: facts-readonly). Exposes strictly factual multi-language architecture data from pre-generated snapshots with zero source-file access and zero subprocess execution."
+                : "Iris MCP server (profile: workspace-live). Exposes strictly factual multi-language architecture data with analyzer refresh and zero unrestricted source-file access.",
             },
           };
 
@@ -142,7 +407,7 @@ export class IrisMcpServer {
 
         case "tools/list":
           if (isNotification) return undefined;
-          return { jsonrpc: "2.0", id, result: { tools: TOOLS } };
+          return { jsonrpc: "2.0", id, result: { tools: toolsForProfile(this.profile) } };
 
         case "tools/call": {
           if (isNotification) return undefined;
@@ -151,14 +416,28 @@ export class IrisMcpServer {
           const args = (params.arguments && typeof params.arguments === "object"
             ? params.arguments
             : {}) as Record<string, unknown>;
-          const payload = await this.callTool(name, args);
-          return {
-            jsonrpc: "2.0",
-            id,
-            result: {
-              content: [{ type: "text", text: JSON.stringify(payload, null, 2) }],
-            },
-          };
+          try {
+            const payload = await this.callTool(name, args);
+            return {
+              jsonrpc: "2.0",
+              id,
+              result: {
+                content: [{ type: "text", text: JSON.stringify(payload, null, 2) }],
+              },
+            };
+          } catch (err) {
+            if (err instanceof McpToolInputError) {
+              return {
+                jsonrpc: "2.0",
+                id,
+                result: {
+                  content: [{ type: "text", text: err.message }],
+                  isError: true,
+                },
+              };
+            }
+            throw err;
+          }
         }
 
         default:
@@ -184,73 +463,184 @@ export class IrisMcpServer {
 
   private async callTool(name: string, args: Record<string, unknown>): Promise<unknown> {
     if (name === "iris_refresh") {
-      const refreshed = await this.getFacts(true);
-      return { refreshed: true, overview: summarizeOverview(refreshed) };
+      if (this.profile === "facts-readonly") {
+        throw new McpToolInputError("Tool iris_refresh is disabled in MCP profile facts-readonly");
+      }
+      const refreshed = await this.getSnapshot(true);
+      return { refreshed: true, overview: buildOverview(refreshed) };
     }
 
-    const facts = await this.getFacts(false);
+    const snapshot = await this.getSnapshot(false);
+    const language = parseOptionalString(args, "language");
+    const runs = filterRuns(snapshot, language);
 
     switch (name) {
       case "iris_overview":
-        return summarizeOverview(facts);
+        return buildOverview(snapshot, language);
 
       case "iris_modules": {
-        const layer = typeof args.layer === "string" ? args.layer.trim().toLowerCase() : "";
-        const query = typeof args.query === "string" ? args.query.trim().toLowerCase() : "";
-        const inCounts = new Map<string, number>();
-        const outCounts = new Map<string, number>();
-        for (const e of facts.edges ?? []) {
-          outCounts.set(e.from, (outCounts.get(e.from) ?? 0) + 1);
-          inCounts.set(e.to, (inCounts.get(e.to) ?? 0) + 1);
+        const layer = parseOptionalString(args, "layer")?.toLowerCase() ?? "";
+        const query = parseOptionalString(args, "query")?.toLowerCase() ?? "";
+        const allModules: Record<string, unknown>[] = [];
+
+        for (const run of runs) {
+          const inCounts = new Map<string, number>();
+          const outCounts = new Map<string, number>();
+          for (const e of run.facts.edges ?? []) {
+            outCounts.set(e.from, (outCounts.get(e.from) ?? 0) + 1);
+            inCounts.set(e.to, (inCounts.get(e.to) ?? 0) + 1);
+          }
+          for (const m of run.facts.modules) {
+            if (layer && (m.layer ?? "unassigned").toLowerCase() !== layer) continue;
+            if (query && !m.id.toLowerCase().includes(query)) continue;
+            allModules.push({
+              language: run.language,
+              ...m,
+              incomingEdges: inCounts.get(m.id) ?? 0,
+              outgoingEdges: outCounts.get(m.id) ?? 0,
+            });
+          }
         }
-        const modules = facts.modules
-          .filter((m) => (!layer || (m.layer ?? "unassigned").toLowerCase() === layer))
-          .filter((m) => (!query || m.id.toLowerCase().includes(query)))
-          .map((m) => ({
-            ...m,
-            incomingEdges: inCounts.get(m.id) ?? 0,
-            outgoingEdges: outCounts.get(m.id) ?? 0,
-          }));
-        return { count: modules.length, modules };
+
+        allModules.sort((a, b) => ordinal(String(a.language), String(b.language)) || ordinal(String(a.id), String(b.id)));
+        const page = paginate(allModules, args);
+        return {
+          total: page.total,
+          count: page.count,
+          offset: page.offset,
+          limit: page.limit,
+          hasMore: page.hasMore,
+          modules: page.items,
+        };
       }
 
       case "iris_dependencies": {
-        const moduleId = typeof args.moduleId === "string" ? args.moduleId.trim() : "";
-        if (!moduleId) throw new Error("moduleId is required");
-        const report = computeModuleDependencies(facts, moduleId);
-        if (!report) throw new Error(`module not found: ${moduleId}`);
-        return report;
+        const moduleId = parseOptionalString(args, "moduleId");
+        if (!moduleId) throw new McpToolInputError("moduleId is required");
+
+        const matches = runs
+          .map((run) => ({ language: run.language, report: computeModuleDependencies(run.facts, moduleId) }))
+          .filter((m): m is { language: string; report: NonNullable<ReturnType<typeof computeModuleDependencies>> } => Boolean(m.report));
+
+        if (matches.length === 0) {
+          throw new McpToolInputError(
+            language ? `module not found in language ${language}: ${moduleId}` : `module not found: ${moduleId}`,
+          );
+        }
+        if (matches.length > 1) {
+          const langs = matches.map((m) => m.language).join(", ");
+          throw new McpToolInputError(`module ${moduleId} exists in multiple languages (${langs}); specify the language argument`);
+        }
+
+        const { language: matchedLanguage, report } = matches[0];
+        const blastPage = paginate(report.blastRadiusModules, args);
+        return {
+          language: matchedLanguage,
+          module: report.module,
+          outgoing: report.outgoing,
+          incoming: report.incoming,
+          blastRadiusCount: report.blastRadiusCount,
+          blastRadiusTotal: blastPage.total,
+          offset: blastPage.offset,
+          limit: blastPage.limit,
+          hasMore: blastPage.hasMore,
+          blastRadiusModules: blastPage.items,
+        };
       }
 
       case "iris_cycles": {
-        const cycles = findModuleCycles(facts);
-        return { count: cycles.length, cycles };
+        const allCycles: { language: string; size: number; modules: string[] }[] = [];
+        for (const run of runs) {
+          for (const cycle of findModuleCycles(run.facts)) {
+            allCycles.push({ language: run.language, size: cycle.length, modules: cycle });
+          }
+        }
+        allCycles.sort(
+          (a, b) => (b.size - a.size) || ordinal(a.language, b.language) || ordinal(a.modules[0] ?? "", b.modules[0] ?? ""),
+        );
+        const page = paginate(allCycles, args);
+        return {
+          total: page.total,
+          count: page.count,
+          offset: page.offset,
+          limit: page.limit,
+          hasMore: page.hasMore,
+          cycles: page.items,
+        };
       }
 
       case "iris_types": {
-        const moduleId = typeof args.moduleId === "string" ? args.moduleId.trim() : "";
-        const query = typeof args.query === "string" ? args.query.trim().toLowerCase() : "";
-        const types = (facts.types ?? [])
-          .filter((t) => (!moduleId || t.moduleId === moduleId))
-          .filter((t) => (!query || t.name.toLowerCase().includes(query) || t.id.toLowerCase().includes(query)));
-        const matchedIds = new Set(types.map((t) => t.id));
-        const typeEdges = (facts.typeEdges ?? []).filter(
-          (e) => matchedIds.has(e.from) || matchedIds.has(e.to),
+        const moduleId = parseOptionalString(args, "moduleId") ?? "";
+        const query = parseOptionalString(args, "query")?.toLowerCase() ?? "";
+        const allTypes: { language: string; id: string; name: string; kind?: string; moduleId: string }[] = [];
+
+        for (const run of runs) {
+          for (const t of run.facts.types ?? []) {
+            if (moduleId && t.moduleId !== moduleId) continue;
+            if (query && !t.name.toLowerCase().includes(query) && !t.id.toLowerCase().includes(query)) continue;
+            allTypes.push({ language: run.language, ...t });
+          }
+        }
+
+        allTypes.sort((a, b) => ordinal(a.language, b.language) || ordinal(a.id, b.id));
+        const page = paginate(allTypes, args);
+        const pageKeys = new Set(page.items.map((t) => `${t.language}\0${t.id}`));
+        const typeEdges: { language: string; from: string; to: string; kind?: string }[] = [];
+        for (const run of runs) {
+          for (const e of run.facts.typeEdges ?? []) {
+            if (pageKeys.has(`${run.language}\0${e.from}`) || pageKeys.has(`${run.language}\0${e.to}`)) {
+              typeEdges.push({ language: run.language, ...e });
+            }
+          }
+        }
+        typeEdges.sort(
+          (a, b) => ordinal(a.language, b.language) || ordinal(a.from, b.from) || ordinal(a.to, b.to),
         );
-        return { count: types.length, types, typeEdges };
+
+        return {
+          total: page.total,
+          count: page.count,
+          offset: page.offset,
+          limit: page.limit,
+          hasMore: page.hasMore,
+          types: page.items,
+          typeEdges,
+        };
       }
 
       case "iris_resource_bindings": {
-        const moduleId = typeof args.moduleId === "string" ? args.moduleId.trim() : "";
-        const resourceName = typeof args.resourceName === "string" ? args.resourceName.trim().toLowerCase() : "";
-        const bindings = (facts.resourceBindings ?? [])
-          .filter((b) => (!moduleId || b.moduleId === moduleId))
-          .filter((b) => (!resourceName || b.resourceName.toLowerCase().includes(resourceName)));
-        return { count: bindings.length, resourceBindings: bindings };
+        const moduleId = parseOptionalString(args, "moduleId") ?? "";
+        const resourceName = parseOptionalString(args, "resourceName")?.toLowerCase() ?? "";
+        const allBindings: Record<string, unknown>[] = [];
+
+        for (const run of runs) {
+          for (const b of run.facts.resourceBindings ?? []) {
+            if (moduleId && b.moduleId !== moduleId) continue;
+            if (resourceName && !b.resourceName.toLowerCase().includes(resourceName)) continue;
+            allBindings.push({ language: run.language, ...b });
+          }
+        }
+
+        allBindings.sort(
+          (a, b) =>
+            ordinal(String(a.language), String(b.language)) ||
+            ordinal(String(a.resourceName), String(b.resourceName)) ||
+            ordinal(String(a.moduleId), String(b.moduleId)) ||
+            ordinal(String(a.filePath ?? ""), String(b.filePath ?? "")),
+        );
+        const page = paginate(allBindings, args);
+        return {
+          total: page.total,
+          count: page.count,
+          offset: page.offset,
+          limit: page.limit,
+          hasMore: page.hasMore,
+          resourceBindings: page.items,
+        };
       }
 
       default:
-        throw new Error(`unknown tool: ${name}`);
+        throw new McpToolInputError(`unknown tool: ${name}`);
     }
   }
 
@@ -280,6 +670,9 @@ export class IrisMcpServer {
   }
 }
 
-export function createMcpServer(loadFacts: FactsLoader, version?: string): IrisMcpServer {
-  return new IrisMcpServer(loadFacts, version);
+export function createMcpServer(
+  loadFacts: FactsLoader | WorkspaceFactsLoader,
+  optionsOrVersion?: string | McpServerOptions,
+): IrisMcpServer {
+  return new IrisMcpServer(loadFacts, optionsOrVersion);
 }
