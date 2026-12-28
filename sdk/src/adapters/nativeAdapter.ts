@@ -1,4 +1,5 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -37,12 +38,120 @@ export interface BundledAnalyzer {
   timeoutSeconds?: number;
 }
 
-const DEFAULT_IGNORED_DIRS = new Set([
+export const DEFAULT_IGNORED_DIRS: ReadonlySet<string> = new Set([
   ".git", ".hg", ".svn", ".iris", "node_modules", "dist", "out", "build", "target",
   "bin", "obj", "vendor", ".venv", "venv", "__pycache__", ".idea", ".vscode", "packages",
 ]);
 
 const DEFAULT_REPO = "HonestArchitector/Iris";
+const DEFAULT_MAX_CONCURRENCY = 4;
+const MANIFEST_TIMEOUT_MS = 15_000;
+
+export interface AnalyzerManifestInfo {
+  incremental: boolean;
+  files?: string[];
+}
+
+interface SpawnAsyncResult {
+  code: number | null;
+  stdout: string;
+  stderr: string;
+  error?: Error;
+}
+
+function ordinal(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function normalizeRelative(filePath: string): string {
+  return filePath.replaceAll("\\", "/").replace(/^\.\//, "");
+}
+
+function spawnAsync(
+  command: string,
+  args: readonly string[],
+  options: { cwd: string; env?: NodeJS.ProcessEnv; timeoutMs: number },
+): Promise<SpawnAsyncResult> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (result: SpawnAsyncResult) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(result);
+    };
+
+    const mergedEnv: NodeJS.ProcessEnv = { ...process.env, ...options.env };
+    if (process.env.NODE_OPTIONS && options.env?.NODE_OPTIONS) {
+      mergedEnv.NODE_OPTIONS = process.env.NODE_OPTIONS.includes("--max-old-space-size")
+        ? process.env.NODE_OPTIONS
+        : `${process.env.NODE_OPTIONS} ${options.env.NODE_OPTIONS}`;
+    }
+
+    let child;
+    try {
+      child = spawn(command, args, {
+        cwd: options.cwd,
+        env: mergedEnv,
+        windowsHide: true,
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+    } catch (err) {
+      finish({ code: null, stdout: "", stderr: "", error: err instanceof Error ? err : new Error(String(err)) });
+      return;
+    }
+
+    const stdout: Buffer[] = [];
+    const stderr: Buffer[] = [];
+    const timer = setTimeout(() => {
+      try {
+        child.kill();
+      } catch {
+        // ignore kill errors
+      }
+      finish({ code: null, stdout: Buffer.concat(stdout).toString("utf8"), stderr: Buffer.concat(stderr).toString("utf8"), error: new Error(`timed out after ${options.timeoutMs}ms`) });
+    }, options.timeoutMs);
+
+    child.stdout?.on("data", (chunk: Buffer) => stdout.push(chunk));
+    child.stderr?.on("data", (chunk: Buffer) => stderr.push(chunk));
+    child.on("error", (err) => {
+      finish({ code: null, stdout: Buffer.concat(stdout).toString("utf8"), stderr: Buffer.concat(stderr).toString("utf8"), error: err });
+    });
+    child.on("close", (code) => {
+      finish({ code, stdout: Buffer.concat(stdout).toString("utf8"), stderr: Buffer.concat(stderr).toString("utf8") });
+    });
+  });
+}
+
+/**
+ * Deterministic analyzer cache directory kept outside the analyzed repository (D-071, D-084).
+ */
+export function defaultAnalyzerCacheDir(root: string, baseCacheDir?: string): string {
+  const hash = createHash("sha256").update(path.resolve(root)).digest("hex").slice(0, 16);
+  if (baseCacheDir) {
+    const resolvedBase = path.resolve(baseCacheDir);
+    const parent = path.basename(resolvedBase) === "packs" ? path.dirname(resolvedBase) : resolvedBase;
+    return path.join(parent, "analyzer-cache", hash);
+  }
+  const packsDir = defaultCacheDir();
+  return path.join(path.dirname(packsDir), "analyzer-cache", hash);
+}
+
+/**
+ * Formats `--changed` as an inline comma-separated list when short, or `@<file>` inside cacheDir.
+ */
+export function changedArgument(cacheDir: string, language: string, files: readonly string[]): string {
+  const sorted = [...new Set(files.map(normalizeRelative))].filter(Boolean).sort(ordinal);
+  const inline = sorted.join(",");
+  if (sorted.length <= 20 && inline.length <= 1024 && !sorted.some((f) => f.includes(",") || f.startsWith("@"))) {
+    return inline;
+  }
+  const dir = path.join(cacheDir, "changed");
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, `${language.replace(/[^a-zA-Z0-9._-]+/g, "_")}.txt`);
+  fs.writeFileSync(file, sorted.join("\n") + "\n", "utf8");
+  return `@${file}`;
+}
 
 function resolvePackageRoot(): string {
   const here = path.dirname(fileURLToPath(import.meta.url));
@@ -264,7 +373,7 @@ async function downloadPack(
   return readPackManifest(extDir);
 }
 
-function resolveRuntime(req?: RuntimeRequirement, folder?: string): string {
+async function resolveRuntimeAsync(req?: RuntimeRequirement, folder?: string): Promise<string> {
   if (!req) return "dotnet";
   for (const envName of req.environment ?? []) {
     const base = process.env[envName];
@@ -276,15 +385,15 @@ function resolveRuntime(req?: RuntimeRequirement, folder?: string): string {
   const candidates = req.path?.length ? req.path : req.name.toLowerCase().includes(".net") ? ["dotnet"] : [];
   for (const bin of candidates) {
     const checkArgs = (req.check ?? ["--version"]).map((p) => (folder ? p.replaceAll("${bundle}", folder) : p));
-    const probe = spawnSync(bin, checkArgs, { encoding: "utf8" });
-    if (!probe.error && probe.status === 0) return bin;
+    const probe = await spawnAsync(bin, checkArgs, { cwd: folder ?? process.cwd(), timeoutMs: 10_000 });
+    if (!probe.error && probe.code === 0) return bin;
   }
   return candidates[0] ?? "dotnet";
 }
 
-function resolveCommand(entry: BundledAnalyzer): string[] {
+async function resolveCommandAsync(entry: BundledAnalyzer): Promise<string[]> {
   const runtimeBin = entry.command.some((p) => p.includes("${runtime}"))
-    ? resolveRuntime(entry.runtime, entry.folder)
+    ? await resolveRuntimeAsync(entry.runtime, entry.folder)
     : "";
   return entry.command.map((part, idx) => {
     let resolved = part
@@ -318,11 +427,63 @@ function readWorkspaceAnalyzers(configPath: string): BundledAnalyzer[] {
 }
 
 /**
- * Runs Iris native language analyzers (Go, C#, TS/JS, Python, Java, Kotlin, Ruby)
- * in headless facts-only mode (no SARIF, no Score).
+ * Runs Iris native language analyzers asynchronously with bounded parallelism
+ * and optional D-071 incremental caching (`--cache` / `--changed`).
  */
 export class NativeIrisAdapter implements LanguageAdapter {
   readonly name = "iris-native";
+  private readonly manifestCache = new Map<string, AnalyzerManifestInfo>();
+  private readonly manifestFilesByLanguage = new Map<string, string[]>();
+
+  clearManifestCache(): void {
+    this.manifestCache.clear();
+    this.manifestFilesByLanguage.clear();
+  }
+
+  getCachedManifestFiles(language: string): string[] | undefined {
+    return this.manifestFilesByLanguage.get(language);
+  }
+
+  private async probeManifest(
+    entry: BundledAnalyzer,
+    command: readonly string[],
+    cwd: string,
+  ): Promise<AnalyzerManifestInfo> {
+    const key = JSON.stringify([entry.language, command, cwd]);
+    const cached = this.manifestCache.get(key);
+    if (cached) return cached;
+
+    const res = await spawnAsync(command[0], [...command.slice(1), "manifest"], {
+      cwd,
+      env: entry.env,
+      timeoutMs: MANIFEST_TIMEOUT_MS,
+    });
+
+    let info: AnalyzerManifestInfo = { incremental: false };
+    if (!res.error && res.code === 0 && res.stdout.trim()) {
+      try {
+        const parsed = JSON.parse(res.stdout) as {
+          capabilities?: { incremental?: unknown };
+          files?: unknown;
+        };
+        const files = Array.isArray(parsed.files)
+          ? parsed.files.filter((f): f is string => typeof f === "string")
+          : undefined;
+        info = {
+          incremental: parsed.capabilities?.incremental === true,
+          ...(files && files.length > 0 ? { files } : {}),
+        };
+        if (info.files) {
+          this.manifestFilesByLanguage.set(entry.language, info.files);
+        }
+      } catch {
+        info = { incremental: false };
+      }
+    }
+
+    this.manifestCache.set(key, info);
+    return info;
+  }
 
   async analyze(options: AdapterOptions): Promise<AdapterResult> {
     const resolvedRoot = path.resolve(options.root);
@@ -334,11 +495,28 @@ export class NativeIrisAdapter implements LanguageAdapter {
       return { runs, skipped, failures: [{ language: options.language ?? "*", message: `root folder not found: ${options.root}` }] };
     }
 
-    const candidates = await this.resolveAnalyzers(resolvedRoot, options, skipped);
+    const allowedLanguages = options.languages && options.languages.length > 0
+      ? new Set(options.languages)
+      : undefined;
+    const isWanted = (lang: string): boolean => {
+      if (options.language && lang !== options.language) return false;
+      if (allowedLanguages && !allowedLanguages.has(lang)) return false;
+      return true;
+    };
 
-    for (const entry of candidates) {
-      if (options.language && entry.language !== options.language) continue;
-      const command = resolveCommand(entry);
+    const candidates = (await this.resolveAnalyzers(resolvedRoot, options, skipped, isWanted))
+      .filter((entry) => isWanted(entry.language));
+
+    if (candidates.length === 0) {
+      skipped.sort((a, b) => ordinal(a.language, b.language));
+      return { runs, skipped, failures };
+    }
+
+    const concurrency = Math.max(1, Math.min(options.maxConcurrency ?? DEFAULT_MAX_CONCURRENCY, candidates.length));
+    let nextIndex = 0;
+
+    const runOne = async (entry: BundledAnalyzer): Promise<void> => {
+      const command = await resolveCommandAsync(entry);
       const cwd = entry.cwd ? path.resolve(entry.folder, entry.cwd) : resolvedRoot;
       const args = [
         ...command.slice(1),
@@ -350,33 +528,65 @@ export class NativeIrisAdapter implements LanguageAdapter {
           : []),
       ];
 
-      const result = spawnSync(command[0], args, {
+      let usedIncremental = false;
+      if (options.incrementalCacheDir) {
+        const manifest = await this.probeManifest(entry, command, cwd);
+        if (manifest.incremental) {
+          const langCacheDir = path.join(options.incrementalCacheDir, entry.language);
+          fs.mkdirSync(langCacheDir, { recursive: true });
+          args.push("--cache", langCacheDir);
+          usedIncremental = true;
+
+          const changed = options.changedFilesByLanguage?.[entry.language] ?? options.changedFiles;
+          if (changed && changed.length > 0) {
+            args.push("--changed", changedArgument(options.incrementalCacheDir, entry.language, changed));
+          }
+        }
+      }
+
+      const result = await spawnAsync(command[0], args, {
         cwd,
-        encoding: "utf8",
-        maxBuffer: 1024 * 1024 * 1024,
-        env: { ...process.env, ...entry.env },
-        timeout: (entry.timeoutSeconds ?? options.timeoutSeconds ?? 300) * 1000,
+        env: entry.env,
+        timeoutMs: (entry.timeoutSeconds ?? options.timeoutSeconds ?? 300) * 1000,
       });
 
-      if (result.error || (result.status !== 0 && result.status !== 4)) {
-        const firstErr = (result.stderr ?? "").trim().split("\n")[0];
+      if (result.error || (result.code !== 0 && result.code !== 4)) {
+        const firstErr = result.stderr.trim().split("\n")[0];
         failures.push({
           language: entry.language,
-          message: result.error?.message ?? `exit code ${result.status}${firstErr ? `: ${firstErr}` : ""}`,
+          message: result.error?.message ?? `exit code ${result.code}${firstErr ? `: ${firstErr}` : ""}`,
         });
-        continue;
+        return;
       }
 
       try {
         const facts = JSON.parse(result.stdout) as IrisFacts;
-        runs.push({ language: entry.language, facts, partial: result.status === 4 });
+        runs.push({
+          language: entry.language,
+          facts,
+          partial: result.code === 4,
+          ...(usedIncremental ? { incremental: true } : {}),
+        });
       } catch (err) {
         failures.push({
           language: entry.language,
           message: `invalid facts JSON: ${err instanceof Error ? err.message : String(err)}`,
         });
       }
-    }
+    };
+
+    const workers = Array.from({ length: concurrency }, async () => {
+      while (true) {
+        const idx = nextIndex++;
+        if (idx >= candidates.length) break;
+        await runOne(candidates[idx]);
+      }
+    });
+    await Promise.all(workers);
+
+    runs.sort((a, b) => ordinal(a.language, b.language));
+    skipped.sort((a, b) => ordinal(a.language, b.language));
+    failures.sort((a, b) => ordinal(a.language, b.language));
 
     return { runs, skipped, failures };
   }
@@ -385,6 +595,7 @@ export class NativeIrisAdapter implements LanguageAdapter {
     resolvedRoot: string,
     options: AdapterOptions,
     skipped: SkippedLanguage[],
+    isWanted: (language: string) => boolean,
   ): Promise<BundledAnalyzer[]> {
     // 1. Explicit analyzers[] inside iris.json
     const wsConfig = options.workspaceConfig ?? path.join(resolvedRoot, "iris.json");
@@ -399,7 +610,7 @@ export class NativeIrisAdapter implements LanguageAdapter {
     const matchedPacks = packs.filter((pack) =>
       pack.analyzers.some(
         (a) =>
-          (!options.language || a.language === options.language) &&
+          isWanted(a.language) &&
           hasMatchingFiles(projectFiles, a.files),
       ),
     );
@@ -426,7 +637,7 @@ export class NativeIrisAdapter implements LanguageAdapter {
     const selected: BundledAnalyzer[] = [];
     for (const pack of matchedPacks) {
       const neededLanguages = pack.analyzers
-        .filter((a) => (!options.language || a.language === options.language) && hasMatchingFiles(projectFiles, a.files))
+        .filter((a) => isWanted(a.language) && hasMatchingFiles(projectFiles, a.files))
         .map((a) => a.language);
 
       const missing = neededLanguages.filter((lang) => !available.has(lang));

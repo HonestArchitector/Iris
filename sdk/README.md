@@ -169,11 +169,19 @@ Or against a pre-generated multi-language snapshot directory (e.g. `.iris/`) or 
 ```
 
 Profiles (D-083):
-- `facts-readonly` (default with `--facts` / `--snapshot`) — serves precomputed architecture facts only, hides `iris_refresh`, disables analyzer execution and source scanning, and auto-reloads when snapshot files change on disk.
-- `workspace-live` (default with `--root` / directory) — multi-language live analysis with `iris_refresh` and zero unrestricted source-file access.
+- `facts-readonly` (default with `--facts` / `--snapshot`) — serves precomputed architecture facts only, hides `iris_refresh`, disables analyzer execution, file watching, git invocations, and source scanning, and auto-reloads when snapshot files change on disk.
+- `workspace-live` (default with `--root` / directory) — multi-language live analysis with `iris_refresh`, parallel async analyzer execution, per-language incremental refresh (`--cache` / `--changed` per D-071), file watcher, and zero unrestricted source-file access.
+
+Live refresh & freshness metadata (D-084):
+- `--refresh-policy lazy|eager|manual` (`lazy` default in `workspace-live`; only `manual` is allowed in `facts-readonly`):
+  - `lazy` — marks affected languages `stale` on file edits and runs an incremental refresh on the next tool call.
+  - `eager` — debounces rapid edits (`--debounce-ms <ms>`, default `400`) and refreshes only the affected languages in the background.
+  - `manual` — disables the file watcher; refreshes happen only on explicit `iris_refresh`.
+- `serveStdio()` dispatches requests concurrently so `ping`, `initialize`, and `tools/list` never block behind active analyzer runs.
+- Every tool response includes a `freshness` object: `{ analyzedAt, stale, staleLanguages, incremental, git: { commitSha, branch, dirty } | null }` (outside a git repo or in `facts-readonly` without pre-recorded metadata in `snapshot.json`/`summary.json`, `git` is `null`).
 
 Available tools (strictly factual, no verdicts; all list tools support `language`, `limit` (default `100`, max `500`), and `offset` pagination):
-- `iris_overview` — multi-language summary, layer counts, module/edge/type/binding/cycle counts, and `completeness`.
+- `iris_overview` — multi-language summary, layer counts, module/edge/type/binding/cycle counts, `completeness`, and `freshness`.
 - `iris_modules` — modules filtered by `language`, `layer`, or `query` with incoming/outgoing counts.
 - `iris_dependencies` — incoming/outgoing edges and paginated transitive `blastRadius` for a module (accepts `language` when ids collide across languages).
 - `iris_cycles` — all module dependency cycles (Tarjan SCC) across all analyzed languages.

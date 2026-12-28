@@ -2,6 +2,7 @@
 // iris-ci: runs Iris analyzers without an IDE (with or without iris.json, D-074) and writes facts, SARIF,
 // Markdown/HTML reports, architectural summary and PR comment.
 // The exit code never depends on findings or on the score (D-021): it reflects only operational completeness (D-082).
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -41,6 +42,49 @@ interface CliOptions {
   cacheDir?: string;
   locale: string;
   help: boolean;
+}
+
+export interface GitRevisionInfo {
+  commitSha: string;
+  branch: string | null;
+  dirty: boolean;
+}
+
+export interface FreshnessInfo {
+  analyzedAt: string;
+  stale: boolean;
+  staleLanguages: string[];
+  incremental: boolean;
+  git: GitRevisionInfo | null;
+}
+
+function readGitRevision(root: string): GitRevisionInfo | null {
+  try {
+    const out = execFileSync(
+      "git",
+      ["-c", "core.fsmonitor=false", "-c", "core.quotepath=off", "status", "--porcelain=v2", "--branch"],
+      { cwd: root, encoding: "utf8", windowsHide: true, timeout: 5_000, stdio: ["ignore", "pipe", "pipe"] },
+    );
+    let commitSha: string | undefined;
+    let branch: string | null = null;
+    let dirty = false;
+    for (const rawLine of out.split(/\r?\n/)) {
+      const line = rawLine.trimEnd();
+      if (!line) continue;
+      if (line.startsWith("# branch.oid ")) {
+        const value = line.slice("# branch.oid ".length).trim();
+        commitSha = value === "(initial)" ? "" : value;
+      } else if (line.startsWith("# branch.head ")) {
+        const value = line.slice("# branch.head ".length).trim();
+        branch = value === "(detached)" ? null : value;
+      } else if (!line.startsWith("# ")) {
+        dirty = true;
+      }
+    }
+    return commitSha === undefined ? null : { commitSha, branch, dirty };
+  } catch {
+    return null;
+  }
 }
 
 export type CompletenessStatus = "complete" | "partial" | "incomplete";
@@ -146,8 +190,10 @@ export async function main(args: string[]): Promise<number> {
   const candidateWorkspace = explicitWorkspace ?? path.join(path.resolve(options.root), "iris.json");
   const hasWorkspace = fs.existsSync(candidateWorkspace);
 
+  let analyzedRoot = path.resolve(options.root);
   if (hasWorkspace) {
     const ws = readWorkspaceConfig(candidateWorkspace);
+    analyzedRoot = ws.root;
     if (ws.analyzers.length > 0) {
       ({ runs, failures } = runAnalyzers(ws.root, ws.analyzers, options.out, { configFile: ws.path, baseFolder: ws.folder }));
     } else {
@@ -188,6 +234,13 @@ export async function main(args: string[]): Promise<number> {
   if (options.baseline && !comparison) console.error(`note: no baseline at ${options.baseline}, nothing to compare with`);
 
   const completeness = buildCompleteness(runs, skipped, failures);
+  const freshness: FreshnessInfo = {
+    analyzedAt: new Date().toISOString(),
+    stale: false,
+    staleLanguages: [],
+    incremental: false,
+    git: readGitRevision(analyzedRoot),
+  };
 
   fs.writeFileSync(path.join(options.out, "report.md"), renderMarkdown(runs, failures, comparison, t, skipped));
   fs.writeFileSync(path.join(options.out, "report.html"), renderHtml(runs, failures, comparison, t, skipped));
@@ -199,7 +252,7 @@ export async function main(args: string[]): Promise<number> {
   }
   fs.writeFileSync(
     path.join(options.out, "summary.json"),
-    JSON.stringify({ completeness, architecture, skipped, failures, ...(comparison ? { comparison } : {}) }, null, 2) + "\n",
+    JSON.stringify({ completeness, freshness, architecture, skipped, failures, ...(comparison ? { comparison } : {}) }, null, 2) + "\n",
   );
   if (comparison) fs.writeFileSync(path.join(options.out, "diff.json"), JSON.stringify(comparison, null, 2) + "\n");
   if (options.writeBaseline) {

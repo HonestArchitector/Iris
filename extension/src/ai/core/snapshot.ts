@@ -3,7 +3,7 @@
 // on every call, so it always sees the last analysis.
 import fs from "node:fs";
 import path from "node:path";
-import type { Facts, Finding, LanguageRun, PracticeText, RuleText, Snapshot } from "./model";
+import type { Facts, Finding, GitRevisionInfo, LanguageRun, PracticeText, RuleText, Snapshot } from "./model";
 
 export const SnapshotFileName = "snapshot.json";
 const FactsSuffix = ".facts.json";
@@ -77,6 +77,20 @@ function readRunsFrom(folder: string): LanguageRun[] {
   });
 }
 
+const SummaryFileName = "summary.json";
+
+function normalizeGit(raw: unknown): GitRevisionInfo | null | undefined {
+  if (raw === null) return null;
+  if (!raw || typeof raw !== "object") return undefined;
+  const g = raw as Record<string, unknown>;
+  if (typeof g.commitSha !== "string") return undefined;
+  return {
+    commitSha: g.commitSha,
+    branch: typeof g.branch === "string" ? g.branch : null,
+    dirty: g.dirty === true,
+  };
+}
+
 /** Reads a snapshot folder; `root` overrides the root written in snapshot.json. */
 export function readSnapshot(folder: string, root?: string): Snapshot {
   if (!fs.existsSync(folder)) throw new SnapshotError(`no analysis result in ${folder}: run the Iris analysis first (VS Code, or iris-ci --out ${folder})`);
@@ -84,16 +98,33 @@ export function readSnapshot(folder: string, root?: string): Snapshot {
   const runs = readRunsFrom(folder);
   if (!runs.length) throw new SnapshotError(`no *${FactsSuffix} in ${folder}: run the Iris analysis first`);
   const info = names.includes(SnapshotFileName) ? readJson(path.join(folder, SnapshotFileName)) : {};
+  const summaryFreshness = !names.includes(SnapshotFileName) && names.includes(SummaryFileName)
+    ? (() => {
+      try {
+        return readJson(path.join(folder, SummaryFileName))?.freshness ?? {};
+      } catch {
+        return {};
+      }
+    })()
+    : {};
+  const meta = Object.keys(info).length ? info : summaryFreshness;
   const previousRuns = readRunsFrom(path.join(folder, PreviousFolderName));
   const optional = <T>(file: string): T[] => (names.includes(file) ? readJson(path.join(folder, file)) : []);
+  const staleLanguages = Array.isArray(meta.staleLanguages)
+    ? meta.staleLanguages.filter((x: unknown): x is string => typeof x === "string")
+    : undefined;
+  const git = normalizeGit(meta.git);
   return {
     root: path.resolve(root ?? info.root ?? path.dirname(path.resolve(folder))),
     runs,
     ...(previousRuns.length ? { previousRuns } : {}),
     rules: optional<RuleText>(RulesFileName),
     practices: optional<PracticeText>(PracticesFileName),
-    ...(typeof info.analyzedAt === "string" ? { analyzedAt: info.analyzedAt } : {}),
-    ...(typeof info.stale === "boolean" ? { stale: info.stale } : {}),
+    ...(typeof meta.analyzedAt === "string" ? { analyzedAt: meta.analyzedAt } : {}),
+    ...(typeof meta.stale === "boolean" ? { stale: meta.stale } : {}),
+    ...(staleLanguages !== undefined ? { staleLanguages } : {}),
+    ...(typeof meta.incremental === "boolean" ? { incremental: meta.incremental } : {}),
+    ...(git !== undefined ? { git } : {}),
   };
 }
 
@@ -116,6 +147,9 @@ export function writeSnapshot(folder: string, snapshot: Snapshot): void {
     root: snapshot.root,
     ...(snapshot.analyzedAt ? { analyzedAt: snapshot.analyzedAt } : {}),
     ...(snapshot.stale !== undefined ? { stale: snapshot.stale } : {}),
+    ...(snapshot.staleLanguages !== undefined ? { staleLanguages: snapshot.staleLanguages } : {}),
+    ...(snapshot.incremental !== undefined ? { incremental: snapshot.incremental } : {}),
+    ...(snapshot.git !== undefined ? { git: snapshot.git } : {}),
   });
   const prevFolder = path.join(folder, PreviousFolderName);
   if (snapshot.previousRuns?.length) writeRunsTo(prevFolder, snapshot.previousRuns);

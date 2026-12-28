@@ -12,7 +12,7 @@ import type { IrisFacts } from "./domain/irisFacts.ts";
 import { mapIrisToAineFacts } from "./transform/mapper.ts";
 
 export { AdapterRegistry, selectPrimaryRun } from "./adapters/registry.ts";
-export { NativeIrisAdapter } from "./adapters/nativeAdapter.ts";
+export { DEFAULT_IGNORED_DIRS, defaultAnalyzerCacheDir, NativeIrisAdapter } from "./adapters/nativeAdapter.ts";
 export type {
   AdapterFailure,
   AdapterOptions,
@@ -98,16 +98,22 @@ export {
   IrisMcpServer,
   McpToolInputError,
   type FactsLoader,
+  type FreshnessInfo,
+  type GitRevisionInfo,
   type JsonRpcRequest,
   type JsonRpcResponse,
   type McpProfile,
   type McpServerOptions,
   type McpToolAnnotations,
   type McpToolDefinition,
+  type RefreshPolicy,
   type WorkspaceFactsLoader,
   type WorkspaceMcpRun,
   type WorkspaceMcpSnapshot,
 } from "./mcp/server.ts";
+
+export { parseGitStatusV2, readGitRevision } from "./mcp/git.ts";
+export { LiveWorkspaceManager, type LiveWorkspaceOptions } from "./mcp/watcher.ts";
 
 export interface AnalyzeServiceOptions extends AdapterOptions {
   includeTypes?: boolean;
@@ -167,6 +173,7 @@ export interface WorkspaceLanguageRun {
   facts: AineFacts;
   rawFacts: IrisFacts;
   partial: boolean;
+  incremental?: boolean;
 }
 
 export interface WorkspaceAnalysisResult {
@@ -204,6 +211,7 @@ export async function analyzeWorkspace(options: AnalyzeServiceOptions): Promise<
       facts,
       rawFacts: run.facts,
       partial: run.partial,
+      ...(run.incremental ? { incremental: true } : {}),
     });
   }
 

@@ -11,18 +11,22 @@ import { fileURLToPath } from "node:url";
 import {
   AineClient,
   analyzeService,
-  analyzeWorkspace,
   buildAineDeepLinks,
   createMcpServer,
+  defaultAnalyzerCacheDir,
+  LiveWorkspaceManager,
   loadAineConfig,
   mapIrisToAineFacts,
   resolveServiceTargets,
   validateAineFacts,
   type AineFacts,
   type AnalysisCompleteness,
+  type FreshnessInfo,
+  type GitRevisionInfo,
   type IrisAineConfig,
   type IrisFacts,
   type McpProfile,
+  type RefreshPolicy,
   type WorkspaceMcpRun,
   type WorkspaceMcpSnapshot,
 } from "../index.ts";
@@ -84,6 +88,9 @@ MCP options:
   --snapshot <dir>          Serve all *.facts.json files from a snapshot directory (e.g. .iris)
   --profile <mode>          MCP access profile: facts-readonly | workspace-live
                             (defaults to facts-readonly with --facts/--snapshot, else workspace-live)
+  --refresh-policy <mode>   Live refresh policy: lazy | eager | manual
+                            (defaults to lazy in workspace-live; disabled in facts-readonly)
+  --debounce-ms <ms>        File watcher debounce interval in milliseconds (default: 400)
 `;
 
 interface ParsedArgs {
@@ -96,7 +103,7 @@ interface ParsedArgs {
 const VALUE_FLAGS = new Set([
   "root", "out", "config", "workspace-config", "language", "analyzers-dir",
   "release", "cache-dir", "aine-url", "atlas-url", "service", "version", "workspace",
-  "token", "facts", "label", "snapshot", "profile",
+  "token", "facts", "label", "snapshot", "profile", "refresh-policy", "debounce-ms",
 ]);
 
 const BOOL_FLAGS = new Set([
@@ -564,7 +571,7 @@ function snapshotSignature(factsFile: string | undefined, snapshotDir: string | 
     if (snapshotDir) {
       const dir = path.resolve(snapshotDir);
       const files = fs.readdirSync(dir)
-        .filter((f) => f.endsWith(".facts.json") || f === "summary.json")
+        .filter((f) => f.endsWith(".facts.json") || f === "summary.json" || f === "snapshot.json")
         .sort();
       return files.map((f) => {
         const stat = fs.statSync(path.join(dir, f));
@@ -575,6 +582,32 @@ function snapshotSignature(factsFile: string | undefined, snapshotDir: string | 
     return "missing";
   }
   return "";
+}
+
+function normalizeGitInfo(raw: unknown): GitRevisionInfo | null {
+  if (!raw || typeof raw !== "object") return null;
+  const g = raw as Record<string, unknown>;
+  if (typeof g.commitSha !== "string") return null;
+  return {
+    commitSha: g.commitSha,
+    branch: typeof g.branch === "string" ? g.branch : null,
+    dirty: g.dirty === true,
+  };
+}
+
+function normalizeFreshness(raw: unknown, fallbackAnalyzedAt: string): FreshnessInfo | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const f = raw as Record<string, unknown>;
+  const staleLanguages = Array.isArray(f.staleLanguages)
+    ? f.staleLanguages.filter((x): x is string => typeof x === "string")
+    : [];
+  return {
+    analyzedAt: typeof f.analyzedAt === "string" ? f.analyzedAt : fallbackAnalyzedAt,
+    stale: f.stale === true,
+    staleLanguages,
+    incremental: f.incremental === true,
+    git: normalizeGitInfo(f.git),
+  };
 }
 
 function loadFactsDocumentAsRun(filePath: string, fallbackLanguage: string): WorkspaceMcpRun {
@@ -601,24 +634,62 @@ function loadSnapshotDir(dirPath: string): WorkspaceMcpSnapshot {
     .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   if (entries.length === 0) throw new Error(`no *.facts.json files found in snapshot directory: ${dirPath}`);
 
+  let latestMtimeMs = 0;
   const runs = entries.map((name) => {
+    const full = path.join(resolved, name);
+    try {
+      const m = fs.statSync(full).mtimeMs;
+      if (m > latestMtimeMs) latestMtimeMs = m;
+    } catch {
+      // ignore stat errors
+    }
     const fallbackLanguage = name.slice(0, -".facts.json".length);
-    return loadFactsDocumentAsRun(path.join(resolved, name), fallbackLanguage);
+    return loadFactsDocumentAsRun(full, fallbackLanguage);
   });
+  const fallbackAnalyzedAt = latestMtimeMs > 0 ? new Date(latestMtimeMs).toISOString() : new Date().toISOString();
 
   let completeness: AnalysisCompleteness | undefined;
+  let freshness: FreshnessInfo | undefined;
+
+  const snapshotMetaPath = path.join(resolved, "snapshot.json");
+  if (fs.existsSync(snapshotMetaPath)) {
+    try {
+      const info = JSON.parse(fs.readFileSync(snapshotMetaPath, "utf8")) as Record<string, unknown>;
+      freshness = normalizeFreshness(info.freshness ?? info, fallbackAnalyzedAt);
+    } catch {
+      // ignore malformed optional metadata
+    }
+  }
+
   const summaryPath = path.join(resolved, "summary.json");
   if (fs.existsSync(summaryPath)) {
     try {
-      const summary = JSON.parse(fs.readFileSync(summaryPath, "utf8")) as { completeness?: AnalysisCompleteness };
+      const summary = JSON.parse(fs.readFileSync(summaryPath, "utf8")) as {
+        completeness?: AnalysisCompleteness;
+        freshness?: unknown;
+      };
       if (summary.completeness && typeof summary.completeness.status === "string") {
         completeness = summary.completeness;
+      }
+      if (!freshness && summary.freshness) {
+        freshness = normalizeFreshness(summary.freshness, fallbackAnalyzedAt);
       }
     } catch {
       // ignore malformed optional summary metadata
     }
   }
-  return { runs, ...(completeness ? { completeness } : {}) };
+
+  if (!freshness) {
+    freshness = {
+      analyzedAt: fallbackAnalyzedAt,
+      stale: false,
+      staleLanguages: [],
+      incremental: false,
+      git: null,
+    };
+  }
+
+  return { runs, ...(completeness ? { completeness } : {}), freshness };
 }
 
 async function runMcp(args: ParsedArgs, deprecations: DeprecationReporter): Promise<number> {
@@ -634,46 +705,91 @@ async function runMcp(args: ParsedArgs, deprecations: DeprecationReporter): Prom
   const profile: McpProfile = (requestedProfile as McpProfile | undefined)
     ?? (hasStaticSource ? "facts-readonly" : "workspace-live");
 
-  if (profile === "facts-readonly" && !hasStaticSource) {
-    console.error("error: --profile facts-readonly requires --facts <file> or --snapshot <dir> (analyzer execution is disabled)");
+  const requestedPolicy = args.values["refresh-policy"];
+  if (requestedPolicy && requestedPolicy !== "lazy" && requestedPolicy !== "eager" && requestedPolicy !== "manual") {
+    console.error(`error: invalid --refresh-policy "${requestedPolicy}" (expected lazy, eager, or manual)`);
     return 2;
   }
 
-  let lastSignature = hasStaticSource ? snapshotSignature(factsFile, snapshotDir) : "";
+  let debounceMs = 400;
+  if (args.values["debounce-ms"] !== undefined) {
+    const parsed = Number(args.values["debounce-ms"]);
+    if (!Number.isInteger(parsed) || parsed < 0) {
+      console.error(`error: invalid --debounce-ms "${args.values["debounce-ms"]}" (expected non-negative integer)`);
+      return 2;
+    }
+    debounceMs = parsed;
+  }
 
-  const loadWorkspace = async (): Promise<WorkspaceMcpSnapshot> => {
-    if (factsFile) {
-      const resolved = path.resolve(factsFile);
-      if (!fs.existsSync(resolved)) {
-        throw new Error(`facts file not found: ${factsFile}`);
+  if (profile === "facts-readonly") {
+    if (!hasStaticSource) {
+      console.error("error: --profile facts-readonly requires --facts <file> or --snapshot <dir> (analyzer execution is disabled)");
+      return 2;
+    }
+    if (requestedPolicy && requestedPolicy !== "manual") {
+      console.error(`error: --refresh-policy ${requestedPolicy} is not allowed in MCP profile facts-readonly`);
+      return 2;
+    }
+
+    let lastSignature = snapshotSignature(factsFile, snapshotDir);
+    const loadStatic = async (): Promise<WorkspaceMcpSnapshot> => {
+      if (factsFile) {
+        const resolved = path.resolve(factsFile);
+        if (!fs.existsSync(resolved)) {
+          throw new Error(`facts file not found: ${factsFile}`);
+        }
+        lastSignature = snapshotSignature(factsFile, undefined);
+        const stat = fs.statSync(resolved);
+        const run = loadFactsDocumentAsRun(resolved, path.basename(resolved, ".json"));
+        return {
+          runs: [run],
+          freshness: {
+            analyzedAt: stat.mtime.toISOString(),
+            stale: false,
+            staleLanguages: [],
+            incremental: false,
+            git: null,
+          },
+        };
       }
-      lastSignature = snapshotSignature(factsFile, undefined);
-      const run = loadFactsDocumentAsRun(resolved, path.basename(resolved, ".json"));
-      return { runs: [run] };
-    }
-
-    if (snapshotDir) {
       lastSignature = snapshotSignature(undefined, snapshotDir);
-      return loadSnapshotDir(snapshotDir);
-    }
+      return loadSnapshotDir(snapshotDir!);
+    };
 
-    const { config, baseDir } = loadConfigWithWarning(args.values.config, deprecations);
-    const target = resolveServiceTargets(config, baseDir, {
-      root: args.values.root ?? args.positional[0],
-      serviceId: args.values.service,
-      language: args.values.language,
-      includeTypes: args.flags.has("no-types") ? false : undefined,
-      scanBindings: args.flags.has("no-bindings") ? false : undefined,
-      workspaceConfig: args.values["workspace-config"],
-    })[0];
+    const server = createMcpServer(loadStatic, {
+      profile: "facts-readonly",
+      refreshPolicy: "manual",
+      watcherEnabled: false,
+      hasChanged: () => snapshotSignature(factsFile, snapshotDir) !== lastSignature,
+    });
+    await server.serveStdio();
+    return 0;
+  }
 
-    const analyzersDir = args.values["analyzers-dir"] ?? config.analyzersDir;
-    const downloadPacks = args.flags.has("download-packs") || config.downloadPacks === true;
-    const release = args.values.release ?? config.release;
-    const cacheDir = args.values["cache-dir"] ?? config.cacheDir;
+  const refreshPolicy: RefreshPolicy = (requestedPolicy as RefreshPolicy | undefined) ?? "lazy";
+  const { config, baseDir } = loadConfigWithWarning(args.values.config, deprecations);
+  const target = resolveServiceTargets(config, baseDir, {
+    root: args.values.root ?? args.positional[0],
+    serviceId: args.values.service,
+    language: args.values.language,
+    includeTypes: args.flags.has("no-types") ? false : undefined,
+    scanBindings: args.flags.has("no-bindings") ? false : undefined,
+    workspaceConfig: args.values["workspace-config"],
+  })[0];
 
-    const result = await analyzeWorkspace({
-      root: target.root,
+  const analyzersDir = args.values["analyzers-dir"] ?? config.analyzersDir;
+  const downloadPacks = args.flags.has("download-packs") || config.downloadPacks === true;
+  const release = args.values.release ?? config.release;
+  const cacheDir = args.values["cache-dir"] ?? config.cacheDir;
+
+  let serverRef: ReturnType<typeof createMcpServer> | undefined;
+  const manager = new LiveWorkspaceManager({
+    root: target.root,
+    refreshPolicy,
+    debounceMs,
+    incrementalCacheDir: defaultAnalyzerCacheDir(target.root, cacheDir),
+    watch: refreshPolicy !== "manual",
+    analyzeOptions: {
       language: target.language,
       workspaceConfig: target.workspaceConfig,
       exclude: target.exclude,
@@ -685,24 +801,29 @@ async function runMcp(args: ParsedArgs, deprecations: DeprecationReporter): Prom
       scanBindings: target.scanBindings,
       layerRules: target.layerRules,
       explicitBindings: target.resourceBindings,
-    });
-    reportCompleteness(result.completeness, true);
-    return {
-      runs: result.runs.map((r) => ({ language: r.language, facts: r.facts, partial: r.partial })),
-      completeness: result.completeness,
-    };
-  };
-
-  const server = createMcpServer(loadWorkspace, {
-    profile,
-    hasChanged: hasStaticSource
-      ? () => {
-        const current = snapshotSignature(factsFile, snapshotDir);
-        return current !== lastSignature;
-      }
-      : undefined,
+    },
+    onSnapshotUpdated: (snapshot) => {
+      if (snapshot.completeness) reportCompleteness(snapshot.completeness, true);
+      serverRef?.updateSnapshot(snapshot);
+    },
   });
-  await server.serveStdio();
+
+  const server = createMcpServer(() => manager.getSnapshot(false), {
+    profile: "workspace-live",
+    refreshPolicy,
+    watcherEnabled: refreshPolicy !== "manual",
+    getFreshness: () => manager.getFreshness(),
+    refresh: (forceFull) => manager.getSnapshot(forceFull),
+    onClose: () => manager.close(),
+  });
+  serverRef = server;
+
+  manager.start();
+  try {
+    await server.serveStdio();
+  } finally {
+    manager.close();
+  }
   return 0;
 }
 

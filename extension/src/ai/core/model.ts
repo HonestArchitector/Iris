@@ -72,6 +72,8 @@ export interface PracticeText { id: string; title: string; description?: string;
 
 export interface LanguageRun { language: string; facts: Facts; findings: Finding[] }
 
+export interface GitRevisionInfo { commitSha: string; branch: string | null; dirty: boolean }
+
 /** Everything the agents know about one analyzed root. */
 export interface Snapshot {
   root: string;
@@ -81,6 +83,9 @@ export interface Snapshot {
   practices: PracticeText[];
   analyzedAt?: string;
   stale?: boolean;
+  staleLanguages?: string[];
+  incremental?: boolean;
+  git?: GitRevisionInfo | null;
 }
 
 /** Which code an agent looks at: what changed against git, or the whole root. */

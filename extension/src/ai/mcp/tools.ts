@@ -323,6 +323,13 @@ export function callTool(name: string, args: Args, snapshot: () => Snapshot): st
         root: path.basename(s.root),
         ...(s.analyzedAt ? { analyzedAt: s.analyzedAt } : {}),
         ...(s.stale !== undefined ? { stale: s.stale } : {}),
+        freshness: {
+          analyzedAt: s.analyzedAt ?? null,
+          stale: s.stale ?? false,
+          staleLanguages: s.staleLanguages ?? [],
+          incremental: s.incremental ?? false,
+          git: s.git ?? null,
+        },
         note: "Statistics and heuristic observations, not verdicts.",
         languages: s.runs.map((run) => {
           const byRule: Record<string, number> = {};

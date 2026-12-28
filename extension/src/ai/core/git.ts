@@ -11,7 +11,31 @@ export interface ChangedFile { file: string; ranges?: LineRange[] }
 
 export interface Changes { base: string; baseDescription: string; files: ChangedFile[] }
 
+export interface GitRevisionInfo { commitSha: string; branch: string | null; dirty: boolean }
+
 export class GitError extends Error {}
+
+/** Parses `git status --porcelain=v2 --branch` output into commit SHA, branch name, and dirty flag. */
+export function parseGitStatusV2(output: string): GitRevisionInfo | null {
+  let commitSha: string | undefined;
+  let branch: string | null = null;
+  let dirty = false;
+  for (const rawLine of output.split(/\r?\n/)) {
+    const line = rawLine.trimEnd();
+    if (!line) continue;
+    if (line.startsWith("# branch.oid ")) {
+      const value = line.slice("# branch.oid ".length).trim();
+      commitSha = value === "(initial)" ? "" : value;
+    } else if (line.startsWith("# branch.head ")) {
+      const value = line.slice("# branch.head ".length).trim();
+      branch = value === "(detached)" ? null : value;
+    } else if (!line.startsWith("# ")) {
+      dirty = true;
+    }
+  }
+  if (commitSha === undefined) return null;
+  return { commitSha, branch, dirty };
+}
 
 const BaseCandidates = ["origin/HEAD", "origin/main", "origin/master", "main", "master"];
 
@@ -29,6 +53,12 @@ function tryGit(cwd: string, args: string[]): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** Reads current Git revision metadata without running repository hooks/fsmonitor (D-069, D-084). */
+export function readGitRevision(root: string): GitRevisionInfo | null {
+  const output = tryGit(root, ["status", "--porcelain=v2", "--branch"]);
+  return output ? parseGitStatusV2(output) : null;
 }
 
 /**

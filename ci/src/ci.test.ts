@@ -90,6 +90,11 @@ test("many findings and a low score do not change the exit code", () => {
   const summary = JSON.parse(fs.readFileSync(path.join(dir, ".iris", "summary.json"), "utf8"));
   assert.equal(summary.completeness.status, "complete");
   assert.deepEqual(summary.completeness.analyzedLanguages, ["toy"]);
+  assert.equal(typeof summary.freshness.analyzedAt, "string");
+  assert.equal(summary.freshness.stale, false);
+  assert.deepEqual(summary.freshness.staleLanguages, []);
+  assert.equal(summary.freshness.incremental, false);
+  assert.ok(summary.freshness.git === null || typeof summary.freshness.git?.commitSha === "string");
 });
 
 test("partial analyzer result returns operational exit code 4, or 0 with --allow-partial, and records completeness", () => {

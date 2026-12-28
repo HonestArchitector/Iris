@@ -332,3 +332,55 @@ test("facts-readonly MCP profile hides and blocks source/git tools and prompts a
   assert.equal(promptGet.error.code, -32602);
   assert.match(promptGet.error.message, /facts-readonly/);
 });
+
+test("snapshot freshness and git metadata round-trip and fall back to iris-ci summary.json (D-084)", () => {
+  const root = temp();
+  const dir = path.join(root, ".snap");
+  const snap = snapshot(root);
+  snap.analyzedAt = "2026-12-28T12:00:00.000Z";
+  snap.stale = true;
+  snap.staleLanguages = ["fake"];
+  snap.incremental = true;
+  snap.git = { commitSha: "0123456789abcdef0123456789abcdef01234567", branch: "main", dirty: true };
+  writeSnapshot(dir, snap);
+
+  const loaded = readSnapshot(dir);
+  assert.equal(loaded.analyzedAt, "2026-12-28T12:00:00.000Z");
+  assert.equal(loaded.stale, true);
+  assert.deepEqual(loaded.staleLanguages, ["fake"]);
+  assert.equal(loaded.incremental, true);
+  assert.deepEqual(loaded.git, { commitSha: "0123456789abcdef0123456789abcdef01234567", branch: "main", dirty: true });
+
+  const overview = JSON.parse(
+    (handle({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "iris_overview", arguments: {} } }, { snapshot: dir, locale: "en", profile: "facts-readonly" }) as any)
+      .result.content[0].text,
+  );
+  assert.deepEqual(overview.freshness, {
+    analyzedAt: "2026-12-28T12:00:00.000Z",
+    stale: true,
+    staleLanguages: ["fake"],
+    incremental: true,
+    git: { commitSha: "0123456789abcdef0123456789abcdef01234567", branch: "main", dirty: true },
+  });
+
+  // Without snapshot.json, read freshness from iris-ci's summary.json
+  const ciDir = path.join(root, ".iris-ci");
+  fs.mkdirSync(ciDir, { recursive: true });
+  fs.writeFileSync(path.join(ciDir, "fake.facts.json"), JSON.stringify(facts()));
+  fs.writeFileSync(
+    path.join(ciDir, "summary.json"),
+    JSON.stringify({
+      freshness: {
+        analyzedAt: "2026-12-28T12:05:00.000Z",
+        stale: false,
+        staleLanguages: [],
+        incremental: false,
+        git: { commitSha: "abcdef", branch: "release", dirty: false },
+      },
+    }),
+  );
+  const fromCi = readSnapshot(ciDir);
+  assert.equal(fromCi.analyzedAt, "2026-12-28T12:05:00.000Z");
+  assert.equal(fromCi.stale, false);
+  assert.deepEqual(fromCi.git, { commitSha: "abcdef", branch: "release", dirty: false });
+});

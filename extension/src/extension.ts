@@ -160,6 +160,7 @@ export function activate(context: vscode.ExtensionContext): IrisApi {
   }
   setExcludedModulesProvider(() => excludedModules);
   let stale = false;
+  let lastIncremental = false;
   setGraphStaleProvider(() => stale);
   let errors: string[] = [];
   let running: AbortController | undefined;
@@ -621,6 +622,7 @@ export function activate(context: vscode.ExtensionContext): IrisApi {
       lastDeltas = diffRuns(previousRuns, scopedFresh);
     }
     stale = hasPendingDirty();
+    lastIncremental = false;
     rawRuns = fresh;
     runs = scopedFresh;
     errors = failures;
@@ -719,6 +721,7 @@ export function activate(context: vscode.ExtensionContext): IrisApi {
     runs = merged;
     errors = failures;
     stale = hasPendingDirty();
+    lastIncremental = true;
     const folders = workspaceFolders();
     if (folders.length && merged.length) {
       try { saveSnapshot(snapshotPath(storage, folders), merged, snapshotGlobs()); } catch { /* cache is best-effort */ }
@@ -956,7 +959,11 @@ export function activate(context: vscode.ExtensionContext): IrisApi {
   }
 
   const api: IrisApi = { runs: () => runs, previousRuns: () => previousRuns, isStale: () => stale, errors: () => errors, registry, onDidAnalyze: analyzedEvent.event };
-  registerAi(context, api);
+  registerAi(context, {
+    ...api,
+    staleLanguages: () => [...new Set(pendingAffected().map((a) => a.language))].sort(),
+    wasIncremental: () => lastIncremental,
+  });
   return api;
 }
 

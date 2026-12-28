@@ -1,12 +1,21 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { PassThrough } from "node:stream";
 import { describe, it } from "node:test";
 import {
   computeModuleDependencies,
   createMcpServer,
   findModuleCycles,
+  LiveWorkspaceManager,
   MCP_PROTOCOL_VERSION,
+  parseGitStatusV2,
+  readGitRevision,
   summarizeOverview,
   type AineFacts,
+  type IrisFacts,
   type WorkspaceMcpSnapshot,
 } from "./index.ts";
 import { main as cliMain } from "./cli/index.ts";
@@ -265,5 +274,297 @@ describe("mcp/server", () => {
 
     // CLI rejects facts-readonly without --facts or --snapshot
     assert.equal(await cliMain(["mcp", "--profile", "facts-readonly", "--root", "."]), 2);
+  });
+});
+
+function writeMockAnalyzerScript(
+  dir: string,
+  language: string,
+  incremental: boolean,
+  logFile: string,
+  delayMs: number = 0,
+): string {
+  const facts: IrisFacts = {
+    schemaVersion: "1.3.0",
+    analyzer: { name: `mock-${language}`, version: "1.0.0", language },
+    files: [{ path: language === "go" ? "cmd/main.go" : language === "typescript" ? "src/app.ts" : "app.py", loc: 10, lines: 12, module: `mod-${language}` }],
+    modules: [{ id: `mod-${language}`, name: `mod-${language}`, files: [], loc: 10 }],
+    types: [],
+    functions: [],
+    dependencies: [],
+  };
+  const scriptPath = path.join(dir, `mock-${language}.mjs`);
+  fs.writeFileSync(
+    scriptPath,
+    [
+      'import fs from "node:fs";',
+      "const args = process.argv.slice(2);",
+      `const logFile = ${JSON.stringify(logFile)};`,
+      'if (args[0] === "manifest") {',
+      `  console.log(JSON.stringify({ name: "mock-${language}", language: ${JSON.stringify(language)}, version: "1.0.0", capabilities: { sarif: false, incremental: ${incremental} } }));`,
+      "} else {",
+      `  fs.appendFileSync(logFile, JSON.stringify({ language: ${JSON.stringify(language)}, args }) + "\\n");`,
+      delayMs > 0
+        ? `  setTimeout(() => console.log(${JSON.stringify(JSON.stringify(facts))}), ${delayMs});`
+        : `  console.log(${JSON.stringify(JSON.stringify(facts))});`,
+      "}",
+    ].join("\n"),
+    "utf8",
+  );
+  return scriptPath;
+}
+
+function readLog(logFile: string): { language: string; args: string[] }[] {
+  if (!fs.existsSync(logFile)) return [];
+  return fs.readFileSync(logFile, "utf8").trim().split(/\r?\n/).filter(Boolean).map((l) => JSON.parse(l));
+}
+
+describe("stage 40: incremental MCP refresh, freshness, git metadata", () => {
+  it("refreshes only the changed language with --cache/--changed, coalesces debounce, and ignores docs", async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "iris-mcp-inc-"));
+    const cacheDir = path.join(tmpDir, ".cache");
+    const logFile = path.join(tmpDir, "invocations.jsonl");
+    const goScript = writeMockAnalyzerScript(tmpDir, "go", true, logFile);
+    const tsScript = writeMockAnalyzerScript(tmpDir, "typescript", false, logFile);
+    const pyScript = writeMockAnalyzerScript(tmpDir, "python", false, logFile);
+
+    fs.writeFileSync(
+      path.join(tmpDir, "iris.json"),
+      JSON.stringify({
+        schemaVersion: "1.0.0",
+        analyzers: [
+          { language: "go", command: [process.execPath, goScript] },
+          { language: "typescript", command: [process.execPath, tsScript] },
+          { language: "python", command: [process.execPath, pyScript] },
+        ],
+      }),
+    );
+
+    const manager = new LiveWorkspaceManager({
+      root: tmpDir,
+      refreshPolicy: "lazy",
+      debounceMs: 40,
+      incrementalCacheDir: cacheDir,
+      watch: false,
+      readGit: async () => ({ commitSha: "abc123", branch: "main", dirty: true }),
+    });
+
+    try {
+      // Cold initial analysis runs all 3 languages
+      const initial = await manager.getSnapshot(false);
+      assert.equal(initial.runs.length, 3);
+      assert.equal(initial.freshness?.incremental, false);
+      assert.equal(initial.freshness?.stale, false);
+      assert.deepEqual(initial.freshness?.git, { commitSha: "abc123", branch: "main", dirty: true });
+      const initialLog = readLog(logFile);
+      assert.equal(initialLog.length, 3);
+
+      // Non-code file edit is ignored
+      assert.equal(manager.notifyFileChange("README.md"), false);
+      assert.equal(manager.getFreshness()?.stale, false);
+
+      // Editing a Go file marks only Go stale
+      assert.equal(manager.notifyFileChange("cmd/main.go"), true);
+      assert.equal(manager.notifyFileChange("cmd/helper.go"), true);
+      assert.equal(manager.getFreshness()?.stale, true);
+      assert.deepEqual(manager.getFreshness()?.staleLanguages, ["go"]);
+
+      // Two concurrent lazy calls coalesce via single-flight lock into ONE Go-only incremental run
+      const [snapA, snapB] = await Promise.all([manager.getSnapshot(false), manager.getSnapshot(false)]);
+      assert.equal(snapA.runs.length, 3);
+      assert.equal(snapB.runs.length, 3);
+      assert.equal(snapA.freshness?.incremental, true);
+      assert.equal(snapA.freshness?.stale, false);
+      assert.deepEqual(snapA.freshness?.staleLanguages, []);
+
+      const afterLog = readLog(logFile);
+      assert.equal(afterLog.length, 4);
+      const goRetry = afterLog[3];
+      assert.equal(goRetry.language, "go");
+      assert.ok(goRetry.args.includes("--cache"), `expected --cache in ${goRetry.args.join(" ")}`);
+      const changedIdx = goRetry.args.indexOf("--changed");
+      assert.ok(changedIdx >= 0, `expected --changed in ${goRetry.args.join(" ")}`);
+      assert.equal(goRetry.args[changedIdx + 1], "cmd/helper.go,cmd/main.go");
+    } finally {
+      manager.close();
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("coalesces rapid edits into one background run under eager policy", async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "iris-mcp-eager-"));
+    const cacheDir = path.join(tmpDir, ".cache");
+    const logFile = path.join(tmpDir, "invocations.jsonl");
+    const goScript = writeMockAnalyzerScript(tmpDir, "go", true, logFile);
+    fs.writeFileSync(
+      path.join(tmpDir, "iris.json"),
+      JSON.stringify({
+        schemaVersion: "1.0.0",
+        analyzers: [{ language: "go", command: [process.execPath, goScript] }],
+      }),
+    );
+
+    const updates: WorkspaceMcpSnapshot[] = [];
+    const manager = new LiveWorkspaceManager({
+      root: tmpDir,
+      refreshPolicy: "eager",
+      debounceMs: 60,
+      incrementalCacheDir: cacheDir,
+      watch: false,
+      readGit: async () => null,
+      onSnapshotUpdated: (snap) => updates.push(snap),
+    });
+
+    try {
+      await manager.getSnapshot(false);
+      assert.equal(readLog(logFile).length, 1);
+
+      for (let i = 0; i < 5; i++) {
+        manager.notifyFileChange(`pkg/file${i}.go`);
+      }
+
+      // Wait for debounce + analyzer completion
+      await new Promise<void>((resolve) => setTimeout(resolve, 350));
+
+      const log = readLog(logFile);
+      assert.equal(log.length, 2, `expected exactly 1 coalesced incremental run, got ${log.length}`);
+      const changedIdx = log[1].args.indexOf("--changed");
+      assert.ok(changedIdx >= 0);
+      assert.equal(log[1].args[changedIdx + 1], "pkg/file0.go,pkg/file1.go,pkg/file2.go,pkg/file3.go,pkg/file4.go");
+      assert.equal(updates.length, 2);
+      assert.equal(updates[1].freshness?.incremental, true);
+    } finally {
+      manager.close();
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("answers ping in <50ms while an analyzer run is in progress over stdio", async () => {
+    const server = createMcpServer(
+      async () => {
+        await new Promise<void>((resolve) => setTimeout(resolve, 300));
+        return sampleAineFacts();
+      },
+      { profile: "workspace-live", refreshPolicy: "lazy", watcherEnabled: false },
+    );
+
+    const input = new PassThrough();
+    const output = new PassThrough();
+    const responses: { id: number; at: number; body: Record<string, unknown> }[] = [];
+    let buffer = "";
+    output.on("data", (chunk: Buffer) => {
+      buffer += chunk.toString("utf8");
+      const lines = buffer.split("\n");
+      buffer = lines.pop()!;
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        const parsed = JSON.parse(line) as { id: number } & Record<string, unknown>;
+        responses.push({ id: parsed.id, at: Date.now(), body: parsed });
+      }
+    });
+
+    const serving = server.serveStdio(input, output);
+    const start = Date.now();
+    input.write(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "iris_overview", arguments: {} } }) + "\n");
+    input.write(JSON.stringify({ jsonrpc: "2.0", id: 2, method: "ping" }) + "\n");
+    input.end();
+
+    await serving;
+
+    assert.equal(responses.length, 2);
+    assert.equal(responses[0].id, 2, "ping should reply before slow iris_overview finishes");
+    assert.equal(responses[1].id, 1);
+    const pingElapsedMs = responses[0].at - start;
+    assert.ok(pingElapsedMs < 50, `expected ping <50ms, got ${pingElapsedMs}ms`);
+  });
+
+  it("reads git revision metadata and returns null outside git repos", async () => {
+    assert.deepEqual(
+      parseGitStatusV2("# branch.oid 0123456789abcdef0123456789abcdef01234567\n# branch.head main\n"),
+      { commitSha: "0123456789abcdef0123456789abcdef01234567", branch: "main", dirty: false },
+    );
+    assert.deepEqual(
+      parseGitStatusV2("# branch.oid (initial)\n# branch.head (detached)\n? untracked.go\n"),
+      { commitSha: "", branch: null, dirty: true },
+    );
+
+    const nonGit = fs.mkdtempSync(path.join(os.tmpdir(), "iris-nogit-"));
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), "iris-git-"));
+    try {
+      assert.equal(await readGitRevision(nonGit), null);
+
+      const run = (...args: string[]) => execFileSync("git", args, { cwd: repo, stdio: "pipe" });
+      run("init", "-q", "-b", "main");
+      run("config", "user.email", "test@example.com");
+      run("config", "user.name", "test");
+      fs.writeFileSync(path.join(repo, "main.go"), "package main\n");
+      run("add", ".");
+      run("commit", "-q", "-m", "init");
+
+      const clean = await readGitRevision(repo);
+      assert.ok(clean);
+      assert.match(clean.commitSha, /^[0-9a-f]{40}$/);
+      assert.equal(clean.branch, "main");
+      assert.equal(clean.dirty, false);
+
+      fs.writeFileSync(path.join(repo, "main.go"), "package main\n// dirty\n");
+      const dirty = await readGitRevision(repo);
+      assert.equal(dirty?.dirty, true);
+    } finally {
+      fs.rmSync(nonGit, { recursive: true, force: true });
+      fs.rmSync(repo, { recursive: true, force: true });
+    }
+  });
+
+  it("disables watcher, refresh policies, and git subprocesses in facts-readonly", async () => {
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), "iris-ro-git-"));
+    try {
+      const run = (...args: string[]) => execFileSync("git", args, { cwd: repo, stdio: "pipe" });
+      run("init", "-q", "-b", "main");
+      run("config", "user.email", "test@example.com");
+      run("config", "user.name", "test");
+      const snapDir = path.join(repo, ".iris");
+      fs.mkdirSync(snapDir, { recursive: true });
+      fs.writeFileSync(path.join(snapDir, "go.facts.json"), JSON.stringify(sampleAineFacts()));
+      run("add", ".");
+      run("commit", "-q", "-m", "snapshot");
+
+      // CLI rejects eager/lazy policies in facts-readonly
+      assert.equal(await cliMain(["mcp", "--snapshot", snapDir, "--profile", "facts-readonly", "--refresh-policy", "eager"]), 2);
+      assert.equal(await cliMain(["mcp", "--snapshot", snapDir, "--profile", "facts-readonly", "--refresh-policy", "lazy"]), 2);
+
+      // facts-readonly declares manual policy and watcher: false
+      const server = createMcpServer(async () => ({ runs: [{ language: "go", facts: sampleAineFacts() }] }), {
+        profile: "facts-readonly",
+        refreshPolicy: "eager",
+        watcherEnabled: true,
+      });
+      const init = (await server.handleRequest({ jsonrpc: "2.0", id: 1, method: "initialize" }))?.result as any;
+      assert.deepEqual(init.capabilities.experimental.irisRefresh, { policy: "manual", watcher: false });
+
+      // Without pre-recorded git metadata in summary.json, facts-readonly reports git: null (never calls git)
+      const origStdin = process.stdin;
+      const origStdout = process.stdout;
+      const lines: string[] = [];
+      const inStream = new PassThrough();
+      const outStream = new PassThrough();
+      outStream.on("data", (chunk: Buffer) => lines.push(chunk.toString("utf8")));
+      Object.defineProperty(process, "stdin", { value: inStream, configurable: true });
+      Object.defineProperty(process, "stdout", { value: outStream, configurable: true });
+      try {
+        inStream.write(JSON.stringify({ jsonrpc: "2.0", id: 10, method: "tools/call", params: { name: "iris_overview", arguments: {} } }) + "\n");
+        inStream.end();
+        const code = await cliMain(["mcp", "--snapshot", snapDir, "--profile", "facts-readonly"]);
+        assert.equal(code, 0);
+      } finally {
+        Object.defineProperty(process, "stdin", { value: origStdin, configurable: true });
+        Object.defineProperty(process, "stdout", { value: origStdout, configurable: true });
+      }
+      const overview = JSON.parse(JSON.parse(lines.join("").trim()).result.content[0].text);
+      assert.equal(overview.freshness.git, null);
+      assert.equal(overview.freshness.stale, false);
+    } finally {
+      fs.rmSync(repo, { recursive: true, force: true });
+    }
   });
 });

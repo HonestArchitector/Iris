@@ -8,7 +8,7 @@ import type { AnalysisRun } from "../core/model";
 import { interfaceTranslator } from "../ui/translate";
 import type { AgentKind, AgentSummary } from "./core/agents";
 import { buildRequest } from "./core/agents";
-import { GitError } from "./core/git";
+import { GitError, readGitRevision } from "./core/git";
 import type { PracticeText, RuleText, Scope, Snapshot } from "./core/model";
 import type { Locale } from "./core/prompts";
 import { ordinal } from "./core/select";
@@ -23,6 +23,8 @@ export interface AiHostApi {
   runs(): AnalysisRun[];
   previousRuns?(): AnalysisRun[];
   isStale?(): boolean;
+  staleLanguages?(): string[];
+  wasIncremental?(): boolean;
   onDidAnalyze: vscode.Event<void>;
 }
 
@@ -54,6 +56,8 @@ export function registerAi(context: vscode.ExtensionContext, api: AiHostApi): vo
     const practices = readCatalog<PracticeText>(path.join(extPath, "practices.json"));
     const analyzedAt = new Date().toISOString();
     const stale = api.isStale?.() ?? false;
+    const staleLanguages = api.staleLanguages?.() ?? [];
+    const incremental = api.wasIncremental?.() ?? false;
     const prevByRoot = new Map<string, Snapshot["runs"]>();
     for (const run of api.previousRuns?.() ?? []) {
       const list = prevByRoot.get(run.root) ?? [];
@@ -63,7 +67,18 @@ export function registerAi(context: vscode.ExtensionContext, api: AiHostApi): vo
     const byRoot = new Map<string, Snapshot>();
     for (const run of api.runs()) {
       const prev = prevByRoot.get(run.root);
-      const snapshot = byRoot.get(run.root) ?? { root: run.root, runs: [], ...(prev?.length ? { previousRuns: prev } : {}), rules, practices, analyzedAt, stale };
+      const snapshot = byRoot.get(run.root) ?? {
+        root: run.root,
+        runs: [],
+        ...(prev?.length ? { previousRuns: prev } : {}),
+        rules,
+        practices,
+        analyzedAt,
+        stale,
+        staleLanguages,
+        incremental,
+        git: readGitRevision(run.root),
+      };
       snapshot.runs.push({ language: run.language, facts: run.facts as unknown as Snapshot["runs"][number]["facts"], findings: run.findings });
       byRoot.set(run.root, snapshot);
     }

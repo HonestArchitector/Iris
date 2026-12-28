@@ -1,7 +1,11 @@
 import { createInterface } from "node:readline";
 import type { AineFacts } from "../domain/aineFacts.ts";
 import type { AnalysisCompleteness } from "../index.ts";
+import type { GitRevisionInfo } from "./git.ts";
 import { computeModuleDependencies, findModuleCycles, summarizeOverview } from "./graph.ts";
+import type { FreshnessInfo, RefreshPolicy } from "./watcher.ts";
+
+export type { FreshnessInfo, GitRevisionInfo, RefreshPolicy };
 
 export const MCP_PROTOCOL_VERSION = "2025-06-18";
 
@@ -44,6 +48,7 @@ export interface WorkspaceMcpRun {
 export interface WorkspaceMcpSnapshot {
   runs: WorkspaceMcpRun[];
   completeness?: AnalysisCompleteness;
+  freshness?: FreshnessInfo;
 }
 
 export type FactsLoader = () => Promise<AineFacts>;
@@ -52,8 +57,16 @@ export type WorkspaceFactsLoader = () => Promise<WorkspaceMcpSnapshot>;
 export interface McpServerOptions {
   version?: string;
   profile?: McpProfile;
+  refreshPolicy?: RefreshPolicy;
+  watcherEnabled?: boolean;
   /** Returns true when a backing snapshot file/folder changed on disk (facts-readonly auto-reload). */
   hasChanged?: () => boolean;
+  /** Returns live freshness metadata (e.g. from LiveWorkspaceManager). */
+  getFreshness?: () => FreshnessInfo | undefined;
+  /** Optional managed refresh handler (e.g. LiveWorkspaceManager.getSnapshot). */
+  refresh?: (forceFull: boolean) => Promise<WorkspaceMcpSnapshot>;
+  /** Called after serveStdio() drains and shuts down. */
+  onClose?: () => void;
 }
 
 export class McpToolInputError extends Error {}
@@ -200,14 +213,29 @@ function isWorkspaceSnapshot(value: AineFacts | WorkspaceMcpSnapshot): value is 
   return "runs" in value && Array.isArray(value.runs);
 }
 
+function defaultFreshness(): FreshnessInfo {
+  return {
+    analyzedAt: new Date().toISOString(),
+    stale: false,
+    staleLanguages: [],
+    incremental: false,
+    git: null,
+  };
+}
+
 function normalizeSnapshot(value: AineFacts | WorkspaceMcpSnapshot): WorkspaceMcpSnapshot {
   if (isWorkspaceSnapshot(value)) {
     const sortedRuns = [...value.runs].sort((a, b) => ordinal(a.language, b.language));
-    return { runs: sortedRuns, ...(value.completeness ? { completeness: value.completeness } : {}) };
+    return {
+      runs: sortedRuns,
+      ...(value.completeness ? { completeness: value.completeness } : {}),
+      freshness: value.freshness ?? defaultFreshness(),
+    };
   }
   const language = value.language ?? "unknown";
   return {
     runs: [{ language, facts: value, partial: false }],
+    freshness: defaultFreshness(),
   };
 }
 
@@ -284,7 +312,7 @@ function filterRuns(snapshot: WorkspaceMcpSnapshot, language: string | undefined
   return snapshot.runs.filter((r) => r.language.toLowerCase() === wanted);
 }
 
-function buildOverview(snapshot: WorkspaceMcpSnapshot, language?: string) {
+function buildOverview(snapshot: WorkspaceMcpSnapshot, freshness: FreshnessInfo, language?: string) {
   const selected = filterRuns(snapshot, language);
   const languages = selected.map((run) => ({
     ...summarizeOverview(run.facts),
@@ -326,6 +354,7 @@ function buildOverview(snapshot: WorkspaceMcpSnapshot, language?: string) {
     counts,
     layers,
     completeness: deriveCompleteness(snapshot),
+    freshness,
   };
 }
 
@@ -343,9 +372,15 @@ function toolsForProfile(profile: McpProfile): McpToolDefinition[] {
 export class IrisMcpServer {
   private readonly loadFacts: FactsLoader | WorkspaceFactsLoader;
   private cached: WorkspaceMcpSnapshot | undefined;
+  private inflight: Promise<WorkspaceMcpSnapshot> | undefined;
   private readonly serverInfo: { name: string; version: string };
   private readonly profile: McpProfile;
+  private readonly refreshPolicy: RefreshPolicy;
+  private readonly watcherEnabled: boolean;
   private readonly hasChanged?: () => boolean;
+  private readonly getFreshnessFn?: () => FreshnessInfo | undefined;
+  private readonly refreshHandler?: (forceFull: boolean) => Promise<WorkspaceMcpSnapshot>;
+  private readonly onClose?: () => void;
 
   constructor(loadFacts: FactsLoader | WorkspaceFactsLoader, optionsOrVersion: string | McpServerOptions = "0.1.0") {
     const opts: McpServerOptions = typeof optionsOrVersion === "string"
@@ -354,14 +389,63 @@ export class IrisMcpServer {
     this.loadFacts = loadFacts;
     this.serverInfo = { name: "iris-sdk", version: opts.version ?? "0.1.0" };
     this.profile = opts.profile ?? "workspace-live";
+    this.refreshPolicy = this.profile === "facts-readonly"
+      ? "manual"
+      : (opts.refreshPolicy ?? "lazy");
+    this.watcherEnabled = this.profile === "facts-readonly"
+      ? false
+      : (opts.watcherEnabled ?? false);
     this.hasChanged = opts.hasChanged;
+    this.getFreshnessFn = opts.getFreshness;
+    this.refreshHandler = opts.refresh;
+    this.onClose = opts.onClose;
+  }
+
+  /** Replaces the cached snapshot (used by eager background watcher refreshes). */
+  updateSnapshot(snapshot: WorkspaceMcpSnapshot): void {
+    this.cached = normalizeSnapshot(snapshot);
+  }
+
+  private resolveFreshness(snapshot: WorkspaceMcpSnapshot): FreshnessInfo {
+    return this.getFreshnessFn?.() ?? snapshot.freshness ?? defaultFreshness();
   }
 
   private async getSnapshot(forceRefresh: boolean = false): Promise<WorkspaceMcpSnapshot> {
+    if (this.refreshHandler) {
+      if (forceRefresh) {
+        const refreshed = normalizeSnapshot(await this.refreshHandler(true));
+        this.cached = refreshed;
+        return refreshed;
+      }
+      if (!this.cached) {
+        const loaded = normalizeSnapshot(await this.refreshHandler(false));
+        this.cached = loaded;
+        return loaded;
+      }
+      const isStale = Boolean(this.getFreshnessFn?.()?.stale || this.hasChanged?.());
+      if (this.refreshPolicy === "lazy" && isStale) {
+        const refreshed = normalizeSnapshot(await this.refreshHandler(false));
+        this.cached = refreshed;
+        return refreshed;
+      }
+      return this.cached;
+    }
+
     const changed = !forceRefresh && this.cached !== undefined && Boolean(this.hasChanged?.());
     if (!this.cached || forceRefresh || changed) {
-      const loaded = await this.loadFacts();
-      this.cached = normalizeSnapshot(loaded);
+      if (this.inflight) return this.inflight;
+      const promise = (async () => {
+        const loaded = await this.loadFacts();
+        const normalized = normalizeSnapshot(loaded);
+        this.cached = normalized;
+        return normalized;
+      })();
+      this.inflight = promise;
+      try {
+        return await promise;
+      } finally {
+        if (this.inflight === promise) this.inflight = undefined;
+      }
     }
     return this.cached;
   }
@@ -387,6 +471,10 @@ export class IrisMcpServer {
                     profile: this.profile,
                     sourceAccess: false,
                     subprocessExecution: this.profile === "workspace-live",
+                  },
+                  irisRefresh: {
+                    policy: this.refreshPolicy,
+                    watcher: this.watcherEnabled,
                   },
                 },
               },
@@ -467,16 +555,18 @@ export class IrisMcpServer {
         throw new McpToolInputError("Tool iris_refresh is disabled in MCP profile facts-readonly");
       }
       const refreshed = await this.getSnapshot(true);
-      return { refreshed: true, overview: buildOverview(refreshed) };
+      const freshness = this.resolveFreshness(refreshed);
+      return { refreshed: true, overview: buildOverview(refreshed, freshness), freshness };
     }
 
     const snapshot = await this.getSnapshot(false);
+    const freshness = this.resolveFreshness(snapshot);
     const language = parseOptionalString(args, "language");
     const runs = filterRuns(snapshot, language);
 
     switch (name) {
       case "iris_overview":
-        return buildOverview(snapshot, language);
+        return buildOverview(snapshot, freshness, language);
 
       case "iris_modules": {
         const layer = parseOptionalString(args, "layer")?.toLowerCase() ?? "";
@@ -510,6 +600,7 @@ export class IrisMcpServer {
           offset: page.offset,
           limit: page.limit,
           hasMore: page.hasMore,
+          freshness,
           modules: page.items,
         };
       }
@@ -544,6 +635,7 @@ export class IrisMcpServer {
           offset: blastPage.offset,
           limit: blastPage.limit,
           hasMore: blastPage.hasMore,
+          freshness,
           blastRadiusModules: blastPage.items,
         };
       }
@@ -565,6 +657,7 @@ export class IrisMcpServer {
           offset: page.offset,
           limit: page.limit,
           hasMore: page.hasMore,
+          freshness,
           cycles: page.items,
         };
       }
@@ -603,6 +696,7 @@ export class IrisMcpServer {
           offset: page.offset,
           limit: page.limit,
           hasMore: page.hasMore,
+          freshness,
           types: page.items,
           typeEdges,
         };
@@ -635,6 +729,7 @@ export class IrisMcpServer {
           offset: page.offset,
           limit: page.limit,
           hasMore: page.hasMore,
+          freshness,
           resourceBindings: page.items,
         };
       }
@@ -644,28 +739,61 @@ export class IrisMcpServer {
     }
   }
 
-  /** Serves newline-delimited JSON-RPC 2.0 over stdin/stdout (standard MCP stdio transport). */
-  async serveStdio(): Promise<void> {
-    const rl = createInterface({ input: process.stdin, crlfDelay: Infinity });
-    for await (const rawLine of rl) {
-      const line = rawLine.trim();
-      if (!line) continue;
-      let req: JsonRpcRequest;
-      try {
-        req = JSON.parse(line) as JsonRpcRequest;
-      } catch (err) {
-        const errResp: JsonRpcResponse = {
-          jsonrpc: "2.0",
-          id: null,
-          error: { code: -32700, message: `Parse error: ${err instanceof Error ? err.message : String(err)}` },
-        };
-        process.stdout.write(JSON.stringify(errResp) + "\n");
-        continue;
-      }
-      const resp = await this.handleRequest(req);
-      if (resp) {
-        process.stdout.write(JSON.stringify(resp) + "\n");
-      }
+  /**
+   * Serves newline-delimited JSON-RPC 2.0 over streams (standard MCP stdio transport).
+   * Requests are dispatched concurrently so `ping`, `initialize`, and `tools/list` never
+   * block behind an active analyzer run (D-084).
+   */
+  async serveStdio(
+    input: NodeJS.ReadableStream = process.stdin,
+    output: NodeJS.WritableStream = process.stdout,
+  ): Promise<void> {
+    const rl = createInterface({ input, crlfDelay: Infinity });
+    const pending = new Set<Promise<void>>();
+    const write = (payload: JsonRpcResponse) => {
+      output.write(JSON.stringify(payload) + "\n");
+    };
+
+    try {
+      await new Promise<void>((resolve) => {
+        rl.on("line", (rawLine) => {
+          const line = rawLine.trim();
+          if (!line) return;
+          let req: JsonRpcRequest;
+          try {
+            req = JSON.parse(line) as JsonRpcRequest;
+          } catch (err) {
+            write({
+              jsonrpc: "2.0",
+              id: null,
+              error: { code: -32700, message: `Parse error: ${err instanceof Error ? err.message : String(err)}` },
+            });
+            return;
+          }
+          const task = this.handleRequest(req)
+            .then((resp) => {
+              if (resp) write(resp);
+            })
+            .catch((err) => {
+              if (req.id !== undefined) {
+                write({
+                  jsonrpc: "2.0",
+                  id: req.id,
+                  error: { code: -32000, message: err instanceof Error ? err.message : String(err) },
+                });
+              }
+            })
+            .finally(() => {
+              pending.delete(task);
+            });
+          pending.add(task);
+        });
+        rl.on("close", () => {
+          void Promise.allSettled([...pending]).then(() => resolve());
+        });
+      });
+    } finally {
+      this.onClose?.();
     }
   }
 }
