@@ -66,8 +66,7 @@ jobs:
           - { target: alpine-x64, os: ubuntu-latest, rust_target: x86_64-unknown-linux-musl }
           - { target: win32-x64, os: windows-latest }
           - { target: win32-arm64, os: windows-11-arm }
-          - { target: darwin-x64, os: macos-15-intel }
-          - { target: darwin-arm64, os: macos-15-intel, rust_target: aarch64-apple-darwin }
+          - { target: darwin, os: macos-15-intel, rust_target: aarch64-apple-darwin }
     name: build iris-rust (${{ matrix.target }})
     runs-on: ${{ matrix.os }}
     steps:
@@ -81,7 +80,15 @@ jobs:
       - if: ${{ matrix.target == 'alpine-x64' }}
         name: Install musl tools
         run: sudo apt-get update && sudo apt-get install -y musl-tools
-      - name: Package iris-rust for ${{ matrix.target }}
+      - if: ${{ matrix.target == 'darwin' }}
+        name: Package iris-rust for darwin-x64 and darwin-arm64
+        working-directory: extension
+        run: |
+          npm ci
+          npm run package -- --target darwin-x64 --only iris-rust
+          IRIS_RUST_TARGET=aarch64-apple-darwin npm run package -- --target darwin-arm64 --only iris-rust
+      - if: ${{ matrix.target != 'darwin' }}
+        name: Package iris-rust for ${{ matrix.target }}
         working-directory: extension
         env:
           IRIS_RUST_TARGET: ${{ matrix.rust_target }}
@@ -106,7 +113,7 @@ jobs:
           - { target: win32-x64, os: windows-latest, e2e: true }
           - { target: win32-arm64, os: windows-11-arm }
           - { target: darwin-x64, os: macos-15-intel }
-          - { target: darwin-arm64, os: macos-15-intel, verify_only: true }
+          - { target: darwin-arm64, os: ubuntu-latest, verify_only: true }
     name: check ${{ matrix.target }}
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.container }}
@@ -137,14 +144,15 @@ jobs:
         run: |
           set -euo pipefail
           for pkg in iris-go iris-rust; do
+            folder="${pkg#iris-}"
             vsix=$(ls dist/${pkg}-${{ matrix.target }}-*.vsix)
             tmp="$RUNNER_TEMP/verify-${pkg}"
             rm -rf "$tmp" && unzip -q "$vsix" -d "$tmp"
-            bin="$tmp/extension/bin/${pkg}"
+            bin="$tmp/extension/bundle/${folder}/${pkg}"
             test -x "$bin"
             info=$(file "$bin")
             echo "$info"
-            echo "$info" | grep -q "Mach-O 64-bit executable arm64"
+            echo "$info" | grep -qiE "Mach-O 64-bit.*arm64"
           done
       # Stage 18: a real VS Code with the core and the packs of this target installed into a clean profile, on a folder
       # without iris.json with files of every language (npm run e2e -- <folder> --packs, D-062).
