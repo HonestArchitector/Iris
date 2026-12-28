@@ -6,7 +6,7 @@
   "description": "Iris (by All In Eye) — platform-independent static architecture CLI (iris / iris-cli) and optional SDK for exporting facts.json (1.0.0) and publishing service snapshots to All In Eye (AINE).",
   "repository": {
     "type": "git",
-    "url": "https://github.com/HonestArchitector/Iris.git",
+    "url": "git+https://github.com/HonestArchitector/Iris.git",
     "directory": "sdk"
   },
   "homepage": "https://github.com/HonestArchitector/Iris/tree/main/sdk#readme",
@@ -34,8 +34,8 @@
     }
   },
   "bin": {
-    "iris": "./dist/cli/index.js",
-    "iris-cli": "./dist/cli/index.js"
+    "iris": "dist/cli/index.js",
+    "iris-cli": "dist/cli/index.js"
   },
   "files": [
     "dist/**",
