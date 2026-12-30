@@ -905,7 +905,19 @@ export async function main(argv: string[]): Promise<number> {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// npm's Unix bin entries are symlinks. Node resolves the ESM module URL to
+// the actual file, while argv[1] can retain the bin symlink path.
+function invokedAsMain(entry: string | undefined): boolean {
+  if (!entry) return false;
+  try {
+    return fs.realpathSync(entry) === fs.realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    // Importing the CLI as a module must stay inert even if argv[1] is not a file.
+    return false;
+  }
+}
+
+if (invokedAsMain(process.argv[1])) {
   main(process.argv.slice(2)).then((code) => {
     process.exitCode = code;
   });

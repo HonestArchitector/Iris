@@ -47,8 +47,17 @@ jobs:
           cd "$RUNNER_TEMP/smoke"
           npm init -y >/dev/null
           npm install "$tarball"
-          npx --no-install iris --help
-          npx --no-install iris-cli --help
+          for bin in iris iris-cli; do
+            help=$(npx --no-install "$bin" --help)
+            grep -F 'Usage: iris <command> [options]' <<< "$help"
+            # Exit 0 without running main() must never pass the tarball smoke test.
+            if npx --no-install "$bin" not-a-command; then
+              echo "$bin accepted an unknown command" >&2
+              exit 1
+            else
+              test "$?" -eq 2
+            fi
+          done
       - if: ${{ github.event_name != 'workflow_dispatch' || !inputs.dry_run }}
         name: Publish @all-in-eye/iris-sdk to npm
         shell: bash
